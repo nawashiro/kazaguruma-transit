@@ -199,15 +199,15 @@ describe('DiscussionManagePage', () => {
     render(<DiscussionManagePage />);
     
     // ページのタイトルが表示されることを確認
-    expect(screen.getByText('会話管理')).toBeInTheDocument();
+    expect(screen.getByText('投稿承認管理')).toBeInTheDocument();
     
-    // 承認待ちタブが表示されることを確認
+    // セクションヘッダーが表示されることを確認
     await waitFor(() => {
-      expect(screen.getByText(/承認待ち会話/)).toBeInTheDocument();
+      expect(screen.getByText(/承認待ち投稿/)).toBeInTheDocument();
     });
 
-    // 承認済みタブが表示されることを確認
-    expect(screen.getByText(/承認済み会話/)).toBeInTheDocument();
+    // 承認済み投稿セクションが表示されることを確認
+    expect(screen.getByText(/承認済み投稿/)).toBeInTheDocument();
   });
 
   test('承認待ちの会話が表示され、承認ボタンがあること', async () => {
@@ -215,8 +215,8 @@ describe('DiscussionManagePage', () => {
 
     await waitFor(() => {
       // 基本的なページ要素が存在することを確認（会話データがない場合も想定）
-      expect(screen.getByText('会話管理')).toBeInTheDocument();
-      expect(screen.getByText(/承認待ち会話/)).toBeInTheDocument();
+      expect(screen.getByText('投稿承認管理')).toBeInTheDocument();
+      expect(screen.getByText(/承認待ち投稿/)).toBeInTheDocument();
     });
 
     // 実装が完成した時の動作を確認（現在はデータが空なのでスキップ）
@@ -226,22 +226,18 @@ describe('DiscussionManagePage', () => {
     }
   });
 
-  test('承認済みタブに切り替えて承認済み会話を表示できること', async () => {
+  test('承認済み投稿セクションが表示されること', async () => {
     render(<DiscussionManagePage />);
 
-    // 承認済みタブをクリック
-    const approvedTab = await waitFor(() => screen.getByText(/承認済み会話/));
-    fireEvent.click(approvedTab);
-
     await waitFor(() => {
-      // 承認済みタブがアクティブになることを確認
-      expect(screen.getByText(/承認済み会話/)).toBeInTheDocument();
+      // 承認済み投稿セクションが表示されることを確認
+      expect(screen.getByText(/承認済み投稿/)).toBeInTheDocument();
     });
 
     // 実装が完成した時の動作を確認（現在はデータが空なのでスキップ）
     if (screen.queryByText('Approved Discussion')) {
       expect(screen.getByText('This is an approved discussion')).toBeInTheDocument();
-      expect(screen.getByText('一覧から削除')).toBeInTheDocument();
+      expect(screen.getByText('承認を撤回')).toBeInTheDocument();
     }
   });
 
@@ -258,7 +254,7 @@ describe('DiscussionManagePage', () => {
     render(<DiscussionManagePage />);
 
     await waitFor(() => {
-      expect(screen.getByText('会話管理')).toBeInTheDocument();
+      expect(screen.getByText('投稿承認管理')).toBeInTheDocument();
     });
 
     // 実装が完成し承認ボタンが存在する場合のみテスト
@@ -289,16 +285,13 @@ describe('DiscussionManagePage', () => {
 
     render(<DiscussionManagePage />);
 
-    // 承認済みタブに切り替え
-    const approvedTab = await waitFor(() => screen.getByText(/承認済み会話/));
-    fireEvent.click(approvedTab);
-
+    // 承認済み投稿セクションを確認（タブ不要）
     await waitFor(() => {
-      expect(screen.getByText(/承認済み会話/)).toBeInTheDocument();
+      expect(screen.getByText(/承認済み投稿/)).toBeInTheDocument();
     });
 
     // 実装が完成し削除ボタンが存在する場合のみテスト
-    const revokeButton = screen.queryByText('一覧から削除');
+    const revokeButton = screen.queryByText('承認を撤回');
     if (revokeButton) {
       fireEvent.click(revokeButton);
 

@@ -4,8 +4,40 @@ import "@testing-library/jest-dom";
 
 // Mock next/navigation
 const mockPathname = jest.fn();
+const mockParams = jest.fn();
 jest.mock("next/navigation", () => ({
   usePathname: () => mockPathname(),
+  useParams: () => mockParams(),
+}));
+
+// Mock Nostr services and utilities
+jest.mock("@/lib/nostr/nostr-service", () => ({
+  createNostrService: jest.fn(() => ({
+    streamDiscussionMeta: jest.fn(() => jest.fn()), // Returns cleanup function
+  })),
+}));
+jest.mock("@/lib/config/discussion-config", () => ({
+  getNostrServiceConfig: jest.fn(() => ({
+    relays: ["wss://relay.example.com"],
+  })),
+}));
+jest.mock("@/lib/test/test-data-loader", () => ({
+  loadTestData: jest.fn(),
+  isTestMode: jest.fn(() => false),
+}));
+jest.mock("@/lib/nostr/naddr-utils", () => ({
+  extractDiscussionFromNaddr: () => null, // Return null for basic tests
+}));
+jest.mock("@/lib/nostr/nostr-utils", () => ({
+  parseDiscussionEvent: jest.fn(() => null),
+}));
+jest.mock("@/utils/logger", () => ({
+  logger: {
+    error: jest.fn(),
+    warn: jest.fn(),
+    info: jest.fn(),
+    debug: jest.fn(),
+  },
 }));
 
 // Import after mocking
@@ -15,6 +47,7 @@ describe("DiscussionTabLayout", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockPathname.mockReturnValue("/discussions/naddr123");
+    mockParams.mockReturnValue({ naddr: "naddr123" });
   });
 
   describe("ARIA attributes", () => {

@@ -1,25 +1,16 @@
 "use client";
-import {
-  useEffect,
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-  type Dispatch,
-  type SetStateAction,
-} from "react";
+import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useDiscussionMeta } from "@/components/discussion/DiscussionTabLayout";
+import { useDiscussionDetail } from "@/components/discussion/DiscussionDetailProvider";
 import { ModeratorManagementSection } from "@/components/discussion/ModeratorManagementSection";
 import { buildLoginRoute } from "@/lib/navigation/auth-route";
 import { createNostrService, type Event } from "@/lib/nostr/nostr-service";
 import { createDiscussionNdkGateway } from "@/lib/nostr/discussion-ndk-gateway";
 import {
-  getDiscussionReadStrategyConfig,
   getNostrServiceConfig,
 } from "@/lib/config/discussion-config";
-import { executeDiscussionRead } from "@/lib/discussion/discussion-read-executor";
 import { createModeratorPromotionRequestEvent } from "@/lib/discussion/user-creation-flow";
 import {
   calculateModeratorUpdateTimestamp,
@@ -34,9 +25,6 @@ import {
 import { logger } from "@/utils/logger";
 import { NpubDisplay } from "@/components/ui/NpubDisplay";
 const config = getNostrServiceConfig();
-const readStrategy = typeof getDiscussionReadStrategyConfig === "function"
-  ? getDiscussionReadStrategyConfig()
-  : { idleTimeoutMs: config.defaultTimeout, hardTimeoutMs: config.defaultTimeout * 3 };
 const service = createNostrService(config);
 const gateway = createDiscussionNdkGateway(config);
 
@@ -63,8 +51,17 @@ export default function ModeratorsPage() {
   const naddrParam = getDiscussionRouteParam(params);
   const { user, signEvent } = useAuth();
   const meta = useDiscussionMeta();
-  const discussion = meta?.discussion;
-  const [events, setEvents] = useState<Event[]>([]),
+  const detail = useDiscussionDetail();
+  const legacyStateOverridesDetail = Boolean(
+    meta && (meta.isLoading || meta.discussion === null),
+  );
+  const hasDetailSession = !legacyStateOverridesDetail && Boolean(
+    detail.snapshot || detail.error || detail.state !== "loading",
+  );
+  const discussion = hasDetailSession
+    ? detail.snapshot?.discussion ?? null
+    : meta?.discussion;
+  const [localEvents, setLocalEvents] = useState<Event[]>([]),
     [reason, setReason] = useState(""),
     [approved, setApproved] = useState(new Set<string>()),
     [removed, setRemoved] = useState(new Set<string>()),
@@ -73,51 +70,24 @@ export default function ModeratorsPage() {
     [directError, setDirectError] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const [applicationReadState, setApplicationReadState] = useState<
-    "loading" | "eose" | "partial"
-  >("loading");
-  const applicationReadGenerationRef = useRef(0);
-  const loadModeratorApplications = useCallback(async () => {
-    const readGeneration = ++applicationReadGenerationRef.current;
-    if (!discussion) {
-      setEvents([]);
-      setApplicationReadState("eose");
-      return;
-    }
-    setApplicationReadState("loading");
-    try {
-      const result = await executeDiscussionRead(gateway, {
-        plan: {
-          target: "discussion-edit",
-          filters: [{
-            kinds: [1111],
-            "#a": [discussion.id],
-            "#t": ["moderator-request"],
-            limit: 50,
-          }],
-          idleTimeoutMs: readStrategy.idleTimeoutMs,
-          hardTimeoutMs: readStrategy.hardTimeoutMs,
-        },
-        relayUrls: (config.relays ?? []).filter((relay) => relay.read).map((relay) => relay.url),
-      });
-      if (applicationReadGenerationRef.current !== readGeneration) return;
-      setEvents(result.events);
-      setApplicationReadState(
-        result.completionReason === "eose" ? "eose" : "partial",
-      );
-    } catch (readError) {
-      if (applicationReadGenerationRef.current !== readGeneration) return;
-      logger.error("Failed to load moderator applications:", readError);
-      setEvents([]);
-      setApplicationReadState("partial");
-    }
-  }, [discussion]);
-  useEffect(() => {
-    void loadModeratorApplications();
-    return () => {
-      applicationReadGenerationRef.current += 1;
-    };
-  }, [loadModeratorApplications]);
+  const events = useMemo(() => {
+    const snapshotEvents = detail.snapshot?.moderatorRequests.map((request) => request.event) ?? [];
+    const byId = new Map<string, Event>();
+    [...snapshotEvents, ...localEvents].forEach((event) => byId.set(event.id, event));
+    return Array.from(byId.values());
+  }, [detail.snapshot?.moderatorRequests, localEvents]);
+  const applicationReadState: "loading" | "eose" | "partial" = hasDetailSession
+    ? detail.state === "loading"
+      ? "loading"
+      : detail.state === "ready"
+        ? "eose"
+        : "partial"
+    : meta?.isLoading
+      ? "loading"
+      : meta?.completionReason === "eose"
+        ? "eose"
+        : "partial";
+  const reload = hasDetailSession ? detail.reload : meta?.reload ?? (async () => undefined);
   const applications = useMemo(
     () =>
       discussion ? derivePendingModeratorApplications(discussion, events) : [],
@@ -176,7 +146,7 @@ export default function ModeratorsPage() {
         ) as unknown as Record<string, unknown>,
       );
       if (!(await service.publishSignedEvent(signed))) throw new Error();
-      setEvents((old) => [signed as Event, ...old]);
+      setLocalEvents((old) => [signed as Event, ...old]);
       setReason("");
     } catch {
       setError("モデレーター申請の送信に失敗しました。");
@@ -241,7 +211,7 @@ export default function ModeratorsPage() {
       setDirectModerators([]);
       setDirect("");
       setDirectError("");
-      await meta?.reload();
+      await reload();
     } catch (error) {
       logger.error(error);
       setError("モデレーター変更の確定に失敗しました。");
@@ -249,15 +219,16 @@ export default function ModeratorsPage() {
       setBusy(false);
     }
   };
-  if (!discussion && meta?.isLoading !== false)
+  if (!discussion && applicationReadState === "loading")
     return (
       <div role="status">
         <span className="ruby-text">会話情報を読み込み中...</span>
       </div>
     );
   if (!discussion) {
-    const completionReason = meta?.completionReason;
-    const isPartial = completionReason === "idle-timeout" || completionReason === "hard-timeout" || completionReason === "cancelled";
+    const completionReason = detail.completionReason ?? meta?.completionReason;
+    const isPartial = detail.state === "partial" || detail.state === "error" ||
+      completionReason === "idle-timeout" || completionReason === "hard-timeout" || completionReason === "cancelled";
     return (
       <div
         className={
@@ -270,13 +241,13 @@ export default function ModeratorsPage() {
       >
         <span className="ruby-text">
           {isPartial
-            ? `会話データの取得に時間がかかっています（${completionReason}）。受信待機中または relay 応答遅延の可能性があります。`
-            : meta?.error ?? "会話情報が見つかりませんでした。"}
+            ? `会話データの取得に時間がかかっています（${completionReason ?? "unknown"}）。受信待機中または relay 応答遅延の可能性があります。`
+            : detail.error ?? meta?.error ?? "会話情報が見つかりませんでした。"}
         </span>
         <button
           type="button"
           className="btn text-base btn-outline min-h-[44px] rounded-full dark:rounded-sm"
-          onClick={() => void meta?.reload()}
+          onClick={() => void reload()}
         >
           <span className="ruby-text">再読み込み</span>
         </button>
@@ -306,13 +277,6 @@ export default function ModeratorsPage() {
           <span className="ruby-text">
             モデレーター申請の取得が完了していないため、申請がないとは断定できません。
           </span>
-          <button
-            type="button"
-            className="btn text-base btn-outline min-h-[44px] rounded-full dark:rounded-sm"
-            onClick={() => void loadModeratorApplications()}
-          >
-            <span className="ruby-text">モデレーター申請を再取得</span>
-          </button>
         </div>
       ) : (
         <div role="status" className="ruby-text">モデレーター申請を読み込み中...</div>

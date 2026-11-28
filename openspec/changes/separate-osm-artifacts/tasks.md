@@ -46,14 +46,14 @@
 ## 8. 履歴の分離
 
 - [x] 8.1 `docs/how-to/separate-osm-history.md`を新設し、`git bundle`での退避、`uvx git-filter-repo`の実行、タグ`v2.3.0`の書き換え、force push、作業者への再クローン依頼を手順として書く。実行前の確認として、`git log --all -- data/walk-network.json data/geocode-index.json`の件数を記録する手順を入れる。
-- [ ] 8.2 追跡から2ファイルを外すコミットを作り、`npm run prepare-data`後に`data/state/`だけが生成され、`git status`が汚れないことを確認する。
+- [x] 8.2 追跡から2ファイルを外すコミットを作り、`npm run prepare-data`後に`data/state/`だけが生成され、`git status`が汚れないことを確認する。
 - [ ] 8.3 clone上で手順を一度通し、`git filter-repo`の後に`git log --all -- data/walk-network.json data/geocode-index.json`が空になり、`git count-objects -vH`の`size-pack`が減ることを確認する。
 
 ## 9. 統合確認
 
-- [ ] 9.1 `npm run test`、`npx tsc --noEmit --incremental false`、`npm run lint`を通す。
-- [ ] 9.2 `data/state/`を消した状態から`npm run start`を実行し、索引と徒歩ネットワークが生成され、地点検索と経路検索が応答することを確認する。続けてもう一度`npm run start`を実行し、生成が走らないことをログで確認する。
-- [ ] 9.3 `npm run start`の直後に`/api/transit`と`/api/geocode`へ問い合わせ、`walkMeters`を含む応答が返ることを確認する。
+- [x] 9.1 `npm run test`、`npx tsc --noEmit --incremental false`、`npm run lint`を通す。
+- [x] 9.2 `data/state/`を消した状態から`npm run start`を実行し、索引と徒歩ネットワークが生成され、地点検索と経路検索が応答することを確認する。続けてもう一度`npm run start`を実行し、生成が走らないことをログで確認する。
+- [x] 9.3 `npm run start`の直後に`/api/transit`と`/api/geocode`へ問い合わせ、`walkMeters`を含む応答が返ることを確認する。
 
 ## Workflow follow-up
 

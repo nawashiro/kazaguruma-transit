@@ -25,6 +25,8 @@ export default function RouteSearchResults({ result }: RouteSearchResultsProps) 
           destLng={result.query.destination.lng}
           originWalkMeters={result.routeInfo.originWalkMeters}
           destinationWalkMeters={result.routeInfo.destinationWalkMeters}
+          originWalkHasSteps={result.routeInfo.originWalkHasSteps}
+          destinationWalkHasSteps={result.routeInfo.destinationWalkHasSteps}
           blockedBy={result.routeInfo.blockedBy}
         />
         {result.routeInfo.type !== "none" && <RouteResultActions routeInfo={result.routeInfo} query={result.query} />}

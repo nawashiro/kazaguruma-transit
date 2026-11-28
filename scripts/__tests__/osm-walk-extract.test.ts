@@ -184,3 +184,80 @@ describe("extractWalkNetwork", () => {
     ]);
   });
 });
+
+describe("extractWalkNetworkの階段", () => {
+  it("highway=stepsの道を階段にする", async () => {
+    const result = await extractWalkNetwork(
+      stream([
+        node(nodeAt(INSIDE, 1, 0)),
+        node(nodeAt(INSIDE, 2, 0.02)),
+        way(60, [1, 2], { highway: "steps" }),
+      ]),
+      TOWN,
+      [],
+    );
+
+    expect(result.steps).toEqual([{ a: 1, b: 2 }]);
+  });
+
+  it("conveying=yesの道を階段にしない", async () => {
+    const result = await extractWalkNetwork(
+      stream([
+        node(nodeAt(INSIDE, 1, 0)),
+        node(nodeAt(INSIDE, 2, 0.02)),
+        way(61, [1, 2], { highway: "steps", conveying: "yes" }),
+      ]),
+      TOWN,
+      [],
+    );
+
+    expect(result.edges).toEqual([{ a: 1, b: 2 }]);
+    expect(result.steps).toEqual([]);
+  });
+
+  it("footwayを階段にしない", async () => {
+    const result = await extractWalkNetwork(
+      stream([
+        node(nodeAt(INSIDE, 1, 0)),
+        node(nodeAt(INSIDE, 2, 0.02)),
+        way(62, [1, 2], { highway: "footway" }),
+      ]),
+      TOWN,
+      [],
+    );
+
+    expect(result.steps).toEqual([]);
+  });
+
+  it("最大の連結成分から落ちた階段を含めない", async () => {
+    const result = await extractWalkNetwork(
+      stream([
+        node(nodeAt(INSIDE, 1, 0)),
+        node(nodeAt(INSIDE, 2, 0.02)),
+        node(nodeAt(INSIDE, 21, 0.2, 0.3)),
+        node(nodeAt(INSIDE, 22, 0.22, 0.3)),
+        way(63, [1, 2], { highway: "footway" }),
+        way(64, [21, 22], { highway: "steps" }),
+      ]),
+      TOWN,
+      [],
+    );
+
+    expect(result.steps).toEqual([]);
+  });
+
+  it("階段と併走するエッジは階段として残す", async () => {
+    const result = await extractWalkNetwork(
+      stream([
+        node(nodeAt(INSIDE, 1, 0)),
+        node(nodeAt(INSIDE, 2, 0.02)),
+        way(65, [1, 2], { highway: "footway" }),
+        way(66, [2, 1], { highway: "steps" }),
+      ]),
+      TOWN,
+      [],
+    );
+
+    expect(result.steps).toEqual([{ a: 1, b: 2 }]);
+  });
+});

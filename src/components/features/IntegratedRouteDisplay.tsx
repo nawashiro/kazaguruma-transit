@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import type { RouteDetailInfo, RouteDisplayStop } from "@/lib/transit/route-result-model";
 import { hasWalkWarning } from "@/lib/transit/walk-access-level";
-import { WalkDistance, WalkWarning } from "./WalkDistance";
+import { StepsWarning, WalkDistance, WalkWarning } from "./WalkDistance";
 import { generateGoogleMapDirectionLink, generateGoogleMapPointLink } from "@/utils/maps";
 import StopTimeDisplay from "./StopTimeDisplay";
 import { calculateArrivalTime } from "@/lib/transit/route-display-model";
@@ -19,6 +19,10 @@ interface IntegratedRouteDisplayProps {
   originWalkMeters?: number;
   /** 降車停留所から目的地までの徒歩距離（メートル）。 */
   destinationWalkMeters?: number;
+  /** 出発地から乗車停留所までの徒歩経路が階段を通るか。 */
+  originWalkHasSteps?: boolean;
+  /** 降車停留所から目的地までの徒歩経路が階段を通るか。 */
+  destinationWalkHasSteps?: boolean;
   /** 停留所まで遠すぎて経路を検索できなかった地点。 */
   blockedBy?: { field: "origin" | "destination"; meters: number };
 }
@@ -78,15 +82,24 @@ function TransferLabel() {
   return <p className="py-1">ここで乗り換え</p>;
 }
 
-function WalkLink({ href, walkMeters }: { href: string; walkMeters?: number }) {
-  if (walkMeters === undefined) {
+function WalkLink({
+  href,
+  walkMeters,
+  containsSteps,
+}: {
+  href: string;
+  walkMeters?: number;
+  containsSteps?: boolean;
+}) {
+  if (walkMeters === undefined && !containsSteps) {
     return <a href={href} target="_blank" rel="noopener noreferrer" className="link">徒歩で移動(Googleマップ)</a>;
   }
   return (
     <div className="min-w-0">
       <a href={href} target="_blank" rel="noopener noreferrer" className="link">徒歩で移動(Googleマップ)</a>
       <p className="flex flex-wrap items-center gap-2 text-base">
-        {hasWalkWarning(walkMeters) && <WalkWarning walkMeters={walkMeters} />}
+        <StepsWarning containsSteps={containsSteps} />
+        {walkMeters !== undefined && hasWalkWarning(walkMeters) && <WalkWarning walkMeters={walkMeters} />}
         <WalkDistance walkMeters={walkMeters} />
       </p>
     </div>
@@ -95,7 +108,8 @@ function WalkLink({ href, walkMeters }: { href: string; walkMeters?: number }) {
 
 export default function IntegratedRouteDisplay({
   originStop, destinationStop, routes, type, originLat, originLng, destLat, destLng,
-  originWalkMeters, destinationWalkMeters, blockedBy,
+  originWalkMeters, destinationWalkMeters,
+  originWalkHasSteps, destinationWalkHasSteps, blockedBy,
 }: IntegratedRouteDisplayProps) {
   if (type === "none" && blockedBy !== undefined) {
     const place = blockedBy.field === "origin" ? "出発地" : "目的地";
@@ -148,7 +162,7 @@ export default function IntegratedRouteDisplay({
         <AccentEdge />
         <div className="timeline-middle w-4"></div>
         <div className="timeline-end min-w-0 w-full">
-          <WalkLink href={originMap} walkMeters={originWalkMeters} />
+          <WalkLink href={originMap} walkMeters={originWalkMeters} containsSteps={originWalkHasSteps} />
         </div>
         <AccentEdge />
       </li>}
@@ -224,7 +238,7 @@ export default function IntegratedRouteDisplay({
         <AccentEdge />
         <div className="timeline-middle w-4"></div>
         <div className="timeline-end min-w-0 w-full">
-          <WalkLink href={destinationMap} walkMeters={destinationWalkMeters} />
+          <WalkLink href={destinationMap} walkMeters={destinationWalkMeters} containsSteps={destinationWalkHasSteps} />
         </div>
         <AccentEdge />
       </li>}

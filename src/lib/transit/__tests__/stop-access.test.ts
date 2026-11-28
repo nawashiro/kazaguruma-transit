@@ -8,10 +8,13 @@ import {
 import { walkAccessLevel } from "../walk-access-level";
 import { createGridWalkGraph, gridPoint } from "../test-support/walk-network-fixture";
 import {
+  buildWalkGraph,
   getWalkNetwork,
   prepareWalkSearch,
   walkLeg,
+  WALK_NETWORK_VERSION,
   type WalkGraph,
+  type WalkNetworkArtifact,
 } from "../walk-network";
 
 const CENTER = { lat: 35.69, lng: 139.75 };
@@ -69,6 +72,56 @@ describe("WalkAccessIndex", () => {
     const index = new WalkAccessIndex([stopAt("north-100m", 0.1)], graph);
 
     expect(index.measure(0, 0)).toBeNull();
+  });
+});
+
+describe("WalkAccessIndexの階段判定", () => {
+  const KM_PER_LAT_DEGREE = 111.195;
+  const KM_PER_LNG_DEGREE = 111.195 * Math.cos((35.69 * Math.PI) / 180);
+
+  function micro(northKm: number, eastKm = 0): [number, number] {
+    return [
+      Math.round((CENTER.lat + northKm / KM_PER_LAT_DEGREE) * 1e6),
+      Math.round((CENTER.lng + eastKm / KM_PER_LNG_DEGREE) * 1e6),
+    ];
+  }
+
+  function stopOnNode(id: string, northKm: number, eastKm = 0): WalkAccessStop {
+    const [lat, lng] = micro(northKm, eastKm);
+    return { id, lat: lat / 1e6, lon: lng / 1e6 };
+  }
+
+  /**
+   * 中心のノード1から北東と北西へ、経線について鏡写しの道が伸びる。2つの道の
+   * 長さは同じで、北東の道だけが階段である。
+   */
+  function mirroredArtifact(): WalkNetworkArtifact {
+    const [lat, lng] = micro(0);
+    const [northEastLat, northEastLng] = micro(0.01, 0.005);
+    const [northWestLat, northWestLng] = micro(0.01, -0.005);
+    return {
+      version: WALK_NETWORK_VERSION,
+      nodes: [
+        [1, lat, lng],
+        [2, northEastLat, northEastLng],
+        [3, northWestLat, northWestLng],
+      ],
+      edges: [
+        [1, 2],
+        [1, 3],
+      ],
+      steps: [[1, 2]],
+    };
+  }
+
+  it("同じ距離なら階段を通らない停留所を選ぶ", () => {
+    const mirrored = buildWalkGraph(mirroredArtifact());
+    const index = new WalkAccessIndex(
+      [stopOnNode("steps", 0.01, 0.005), stopOnNode("flat", 0.01, -0.005)],
+      mirrored,
+    );
+
+    expect(index.measure(CENTER.lat, CENTER.lng)?.stopId).toBe("flat");
   });
 });
 

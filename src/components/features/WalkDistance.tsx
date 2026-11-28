@@ -32,3 +32,16 @@ export function WalkWarning({ walkMeters }: { walkMeters?: number }) {
     </span>
   );
 }
+
+/**
+ * 階段を通る徒歩区間の警告。道のりに階段があることは、徒歩距離や遠さとは
+ * 別の障害なので、独立したバッジにする。文字を含むため色だけに頼らない。
+ */
+export function StepsWarning({ containsSteps }: { containsSteps?: boolean }) {
+  if (!containsSteps) {
+    return null;
+  }
+  return (
+    <span className="badge badge-lg whitespace-nowrap badge-warning">階段あり</span>
+  );
+}

@@ -7,8 +7,11 @@ import { join } from "node:path";
  *
  * エッジの長さは保存しない。両端の座標からハバーサインで求めるため、
  * 座標と長さが食い違う余地を残さない。
+ *
+ * version 2は階段を`steps`に持つ。`edges`の行は変えないため、階段の付け替え
+ * だけが差分になる。version 1のartifactは階段の情報を持たないため受け付けない。
  */
-export const WALK_NETWORK_VERSION = 1;
+export const WALK_NETWORK_VERSION = 2;
 
 export const WALK_NETWORK_PATH = join("data", "walk-network.json");
 
@@ -22,6 +25,8 @@ export interface WalkNetworkArtifact {
   version: number;
   nodes: WalkNetworkNodeRow[];
   edges: WalkNetworkEdgeRow[];
+  /** 階段であるエッジ。`edges`の部分集合。 */
+  steps: WalkNetworkEdgeRow[];
 }
 
 export interface LatLng {
@@ -45,6 +50,8 @@ export interface WalkGraph {
   readonly offsets: Int32Array;
   readonly targets: Int32Array;
   readonly weights: Float64Array;
+  /** 有向エッジが階段か。両方向に同じ値が入る。 */
+  readonly steps: Uint8Array;
   readonly indexOfId: Map<number, number>;
   readonly cells: Map<string, number[]>;
 }
@@ -53,10 +60,21 @@ export interface WalkRoute {
   distanceKm: number;
   /** 起点、通過したノード、終点の順。 */
   path: LngLat[];
+  /** 道の上の部分が階段を通るか。接続区間は判定に含めない。 */
+  containsSteps: boolean;
 }
 
 const EARTH_RADIUS_KM = 6371;
 const SNAP_CELL_DEGREES = 0.001;
+
+/**
+ * 階段1本ぶんの探索上の重み（キロメートル）。同じ距離の経路があれば階段を
+ * 通らない方を選ぶために足す。表示する距離には含めない。
+ */
+const STEPS_PENALTY_KM = 1e-6;
+
+/** 階段の有無だけが違う経路を、距離の丸め誤差で取り違えないためのしきい値。 */
+const DISTANCE_EPSILON_KM = 1e-12;
 
 function toRadians(degrees: number): number {
   return degrees * (Math.PI / 180);
@@ -112,19 +130,20 @@ function readEdgeRow(
   value: unknown,
   index: number,
   known: Set<number>,
+  label: string,
 ): WalkNetworkEdgeRow {
   if (!Array.isArray(value) || value.length !== 2) {
-    fail(`edges[${index}] は [a, b] である必要があります`);
+    fail(`${label}[${index}] は [a, b] である必要があります`);
   }
   const [a, b] = value;
   if (!isCoordinate(a) || !isCoordinate(b)) {
-    fail(`edges[${index}] の両端は数値のOSMノードIDである必要があります`);
+    fail(`${label}[${index}] の両端は数値のOSMノードIDである必要があります`);
   }
   if (!known.has(a) || !known.has(b)) {
-    fail(`edges[${index}] の端点が nodes にありません`);
+    fail(`${label}[${index}] の端点が nodes にありません`);
   }
   if (a === b) {
-    fail(`edges[${index}] の両端が同じノードです`);
+    fail(`${label}[${index}] の両端が同じノードです`);
   }
   return [Math.min(a, b), Math.max(a, b)];
 }
@@ -142,6 +161,9 @@ export function parseWalkNetwork(value: unknown): WalkNetworkArtifact {
   if (!Array.isArray(value.edges)) {
     fail("edges は配列である必要があります");
   }
+  if (!Array.isArray(value.steps)) {
+    fail("steps は配列である必要があります");
+  }
   if (value.nodes.length === 0) {
     fail("nodes が空です");
   }
@@ -153,8 +175,16 @@ export function parseWalkNetwork(value: unknown): WalkNetworkArtifact {
     }
     ids.add(id);
   }
-  const edges = value.edges.map((row, index) => readEdgeRow(row, index, ids));
-  return { version: WALK_NETWORK_VERSION, nodes, edges };
+  const edges = value.edges.map((row, index) => readEdgeRow(row, index, ids, "edges"));
+  const edgeKeys = new Set(edges.map(([a, b]) => `${a}:${b}`));
+  const steps = value.steps.map((row, index) => {
+    const [a, b] = readEdgeRow(row, index, ids, "steps");
+    if (!edgeKeys.has(`${a}:${b}`)) {
+      fail(`steps[${index}] の組が edges にありません`);
+    }
+    return [a, b] as WalkNetworkEdgeRow;
+  });
+  return { version: WALK_NETWORK_VERSION, nodes, edges, steps };
 }
 
 /**
@@ -166,8 +196,12 @@ export function serializeWalkNetwork(artifact: WalkNetworkArtifact): string {
   const edges = [...artifact.edges]
     .map(([a, b]): WalkNetworkEdgeRow => [Math.min(a, b), Math.max(a, b)])
     .sort((first, second) => first[0] - second[0] || first[1] - second[1]);
+  const steps = [...artifact.steps]
+    .map(([a, b]): WalkNetworkEdgeRow => [Math.min(a, b), Math.max(a, b)])
+    .sort((first, second) => first[0] - second[0] || first[1] - second[1]);
   const nodeLines = nodes.map((row) => `    ${JSON.stringify(row)}`);
   const edgeLines = edges.map((row) => `    ${JSON.stringify(row)}`);
+  const stepLines = steps.map((row) => `    ${JSON.stringify(row)}`);
   return [
     "{",
     `  "version": ${WALK_NETWORK_VERSION},`,
@@ -176,6 +210,9 @@ export function serializeWalkNetwork(artifact: WalkNetworkArtifact): string {
     "  ],",
     '  "edges": [',
     edgeLines.join(",\n"),
+    "  ],",
+    '  "steps": [',
+    stepLines.join(",\n"),
     "  ]",
     "}",
     "",
@@ -228,8 +265,10 @@ export function buildWalkGraph(artifact: WalkNetworkArtifact): WalkGraph {
     offsets[index + 1] += offsets[index];
   }
 
+  const stepKeys = new Set(artifact.steps.map(([a, b]) => `${a}:${b}`));
   const targets = new Int32Array(offsets[nodeCount]);
   const weights = new Float64Array(offsets[nodeCount]);
+  const steps = new Uint8Array(offsets[nodeCount]);
   const cursor = offsets.slice(0, nodeCount);
   for (const [a, b] of artifact.edges) {
     const first = indexOfId.get(a) as number;
@@ -238,15 +277,18 @@ export function buildWalkGraph(artifact: WalkNetworkArtifact): WalkGraph {
       { lat: latitude[first], lng: longitude[first] },
       { lat: latitude[second], lng: longitude[second] },
     );
+    const isSteps = stepKeys.has(`${a}:${b}`) ? 1 : 0;
     targets[cursor[first]] = second;
     weights[cursor[first]] = distance;
+    steps[cursor[first]] = isSteps;
     cursor[first] += 1;
     targets[cursor[second]] = first;
     weights[cursor[second]] = distance;
+    steps[cursor[second]] = isSteps;
     cursor[second] += 1;
   }
 
-  return { latitude, longitude, offsets, targets, weights, indexOfId, cells };
+  return { latitude, longitude, offsets, targets, weights, steps, indexOfId, cells };
 }
 
 function nodePosition(graph: WalkGraph, node: number): LatLng {
@@ -366,8 +408,11 @@ export interface WalkSearchOptions {
 }
 
 export interface WalkSearchResult {
+  /** 実際に歩く距離（キロメートル）。階段のペナルティを含まない。 */
   distances: Float64Array;
   previous: Int32Array | null;
+  /** 各ノードへ最短で到達する経路が階段を通るか。未到達は0。 */
+  stepsOnPath: Uint8Array;
 }
 
 /** 多点探索の種。`km`は種のノードまでの接続区間の距離。 */
@@ -382,12 +427,17 @@ interface RelaxedSearch {
   owners: Int32Array;
   /** 経路を復元するための直前ノード。記録しないときは`null`。 */
   previous: Int32Array | null;
+  stepsOnPath: Uint8Array;
 }
 
 /**
- * 種のノードから全ノードへの最短距離を1回のダイクストラで求める。種への
+ * 種のノードから全ノードへの最短経路を1回のダイクストラで求める。種への
  * 接続区間を初期距離に含めるため、返る距離は利用者の地点からの距離になる。
  * 種の距離が同じノードで競合するときは、先に現れた種を残す。
+ *
+ * 経路の選択は階段1本につき`STEPS_PENALTY_KM`を足した費用で行う。距離が
+ * 同じなら階段を通らない経路が選ばれる。返す`distances`は実際の距離なので、
+ * ペナルティは表示へ流れない。打ち切りも実際の距離で判定する。
  */
 function relaxFromSources(
   graph: WalkGraph,
@@ -397,13 +447,16 @@ function relaxFromSources(
   const nodeCount = graph.latitude.length;
   const limitKm = options.limitKm ?? Number.POSITIVE_INFINITY;
   const distances = new Float64Array(nodeCount).fill(Number.POSITIVE_INFINITY);
+  const costs = new Float64Array(nodeCount).fill(Number.POSITIVE_INFINITY);
   const owners = new Int32Array(nodeCount).fill(-1);
   const previous = options.trackPrevious ? new Int32Array(nodeCount).fill(-1) : null;
+  const stepsOnPath = new Uint8Array(nodeCount);
   const settled = new Uint8Array(nodeCount);
   const heap: Heap = { distances: [], nodes: [] };
 
   sources.forEach((source, index) => {
-    if (source.km < distances[source.node]) {
+    if (source.km < costs[source.node]) {
+      costs[source.node] = source.km;
       distances[source.node] = source.km;
       owners[source.node] = index;
       heapPush(heap, source.km, source.node);
@@ -411,29 +464,36 @@ function relaxFromSources(
   });
 
   while (heap.distances.length > 0) {
-    const [distance, node] = heapPop(heap);
-    if (settled[node] === 1) {
+    const [cost, node] = heapPop(heap);
+    if (settled[node] === 1 || cost > costs[node] + DISTANCE_EPSILON_KM) {
       continue;
     }
     settled[node] = 1;
-    if (distance >= limitKm) {
+    if (distances[node] >= limitKm) {
       continue;
     }
     for (let edge = graph.offsets[node]; edge < graph.offsets[node + 1]; edge += 1) {
       const target = graph.targets[edge];
-      const next = distance + graph.weights[edge];
-      if (next <= limitKm && next < distances[target] - 1e-12) {
-        distances[target] = next;
+      const nextDistance = distances[node] + graph.weights[edge];
+      const nextCost =
+        cost + graph.weights[edge] + STEPS_PENALTY_KM * graph.steps[edge];
+      if (nextDistance > limitKm) {
+        continue;
+      }
+      if (nextCost < costs[target] - DISTANCE_EPSILON_KM) {
+        costs[target] = nextCost;
+        distances[target] = nextDistance;
         owners[target] = owners[node];
+        stepsOnPath[target] = graph.steps[edge] === 1 ? 1 : stepsOnPath[node];
         if (previous !== null) {
           previous[target] = node;
         }
-        heapPush(heap, next, target);
+        heapPush(heap, nextCost, target);
       }
     }
   }
 
-  return { distances, owners, previous };
+  return { distances, owners, previous, stepsOnPath };
 }
 
 /**
@@ -445,18 +505,20 @@ export function searchFrom(
   source: number,
   options: WalkSearchOptions = {},
 ): WalkSearchResult {
-  const { distances, previous } = relaxFromSources(
+  const { distances, previous, stepsOnPath } = relaxFromSources(
     graph,
     [{ node: source, km: 0 }],
     options,
   );
-  return { distances, previous };
+  return { distances, previous, stepsOnPath };
 }
 
 export interface MultiSourceSearchResult {
   distances: Float64Array;
   /** 各ノードへ最短で到達する種の添字。未到達は-1。 */
   owners: Int32Array;
+  /** 各ノードへ最短で到達する経路が階段を通るか。未到達は0。 */
+  stepsOnPath: Uint8Array;
 }
 
 /**
@@ -468,8 +530,12 @@ export function searchFromMany(
   sources: readonly WalkSource[],
   options: WalkSearchOptions = {},
 ): MultiSourceSearchResult {
-  const { distances, owners } = relaxFromSources(graph, sources, options);
-  return { distances, owners };
+  const { distances, owners, stepsOnPath } = relaxFromSources(
+    graph,
+    sources,
+    options,
+  );
+  return { distances, owners, stepsOnPath };
 }
 
 /**
@@ -527,13 +593,15 @@ export function walkLeg(
   if (!Number.isFinite(networkKm)) {
     return null;
   }
-  const distanceKm =
-    prepared.snap.node === toSnap.node
-      ? haversineKm(prepared.from, to)
-      : prepared.snap.km + networkKm + toSnap.km;
+  const sameNode = prepared.snap.node === toSnap.node;
+  const distanceKm = sameNode
+    ? haversineKm(prepared.from, to)
+    : prepared.snap.km + networkKm + toSnap.km;
+  const containsSteps =
+    sameNode ? false : prepared.search.stepsOnPath[toSnap.node] === 1;
   const withPath = options.path ?? true;
   if (!withPath) {
-    return { distanceKm, path: [] };
+    return { distanceKm, path: [], containsSteps };
   }
   const previous = prepared.search.previous;
   const path: LngLat[] = [];
@@ -553,7 +621,7 @@ export function walkLeg(
   for (const node of nodes) {
     path.push([graph.longitude[node], graph.latitude[node]]);
   }
-  return { distanceKm, path };
+  return { distanceKm, path, containsSteps };
 }
 
 /** 徒歩距離だけを返す。到達できないときは`Infinity`。 */

@@ -38,3 +38,29 @@ it("停留所の徒歩時間は直線距離からではなく経路検索の値�
   expect(routeInfo.destinationStop.walkingTimeMinutes).toBe(9);
   expect(routeInfo.originStop.distance).toBe(0.2);
 });
+
+it("階段を通る徒歩区間の警告を結果画面へ渡す", () => {
+  const data = {
+    journeys: [
+      {
+        departure: "09:30:00",
+        arrival: "10:15:00",
+        duration: 45,
+        transfers: 0,
+        from: "出発バス停",
+        to: "到着バス停",
+      },
+    ],
+    stops: [
+      { id: "origin", name: "出発バス停", distance: 0.2, stop_lat: 35, stop_lon: 139 },
+      { id: "destination", name: "到着バス停", distance: 0.3, stop_lat: 36, stop_lon: 140 },
+    ],
+    originWalkMeters: 320,
+    destinationWalkMeters: 120,
+    originWalkHasSteps: true,
+    destinationWalkHasSteps: false,
+  };
+  render(<RouteSearchResults result={{ status: "success", query, routeInfo: createRouteResultViewModel(data, query.origin, query.destination) }} />);
+
+  expect(screen.getAllByText("階段あり")).toHaveLength(1);
+});

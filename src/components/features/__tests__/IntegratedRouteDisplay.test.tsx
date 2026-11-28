@@ -276,6 +276,58 @@ describe("IntegratedRouteDisplay", () => {
     expect(screen.getAllByText("バス停から遠い")).toHaveLength(1);
   });
 
+  it("階段を通る徒歩区間にだけ階段の警告を付ける", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkMeters={537}
+        destinationWalkMeters={120}
+        originWalkHasSteps
+        destinationWalkHasSteps={false}
+      />,
+    );
+
+    expect(screen.getAllByText("階段あり")).toHaveLength(1);
+    const warning = screen.getByText("階段あり");
+    expect(warning.closest("p")).toHaveTextContent("537m");
+    expect(warning.closest("p")).toHaveTextContent("バス停から遠い");
+  });
+
+  it("階段の情報がなければ階段の警告を出さない", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkMeters={120}
+        destinationWalkMeters={120}
+      />,
+    );
+
+    expect(screen.queryByText("階段あり")).not.toBeInTheDocument();
+  });
+
+  it("徒歩距離がなくても階段の警告は出す", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkHasSteps
+      />,
+    );
+
+    expect(screen.getAllByText("階段あり")).toHaveLength(1);
+  });
+
   it("徒歩距離がなければ距離も警告も表示しない", () => {
     render(
       <IntegratedRouteDisplay

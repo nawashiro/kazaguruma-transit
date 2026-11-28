@@ -60,6 +60,41 @@ describe("createRouteResultViewModelの徒歩距離", () => {
   });
 });
 
+describe("createRouteResultViewModelの階段", () => {
+  it("区間ごとの階段の有無を引き継ぐ", () => {
+    const view = createRouteResultViewModel(
+      data({ originWalkHasSteps: true, destinationWalkHasSteps: false }),
+      ORIGIN,
+      DESTINATION,
+    );
+
+    expect(view.originWalkHasSteps).toBe(true);
+    expect(view.destinationWalkHasSteps).toBe(false);
+  });
+
+  it("階段の情報が無ければundefinedのままにする", () => {
+    const view = createRouteResultViewModel(data(), ORIGIN, DESTINATION);
+
+    expect(view.originWalkHasSteps).toBeUndefined();
+    expect(view.destinationWalkHasSteps).toBeUndefined();
+  });
+
+  it("経路が無いときも階段の有無を引き継ぐ", () => {
+    const view = createRouteResultViewModel(
+      {
+        journeys: [],
+        stops: [],
+        blockedBy: { field: "destination", meters: 939 },
+        originWalkHasSteps: true,
+      },
+      ORIGIN,
+      DESTINATION,
+    );
+
+    expect(view.originWalkHasSteps).toBe(true);
+  });
+});
+
 describe("createRouteResultViewModelのblockedBy", () => {
   it("経路が無いときもblockedByを引き継ぐ", () => {
     const view = createRouteResultViewModel(

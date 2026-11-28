@@ -1,5 +1,6 @@
 import {
   buildWalkGraph,
+  WALK_NETWORK_VERSION,
   walkDistanceKm,
   type WalkNetworkArtifact,
 } from "../walk-network";
@@ -46,7 +47,12 @@ function crossArtifact(): WalkNetworkArtifact {
     connect(previous, next);
     previous = next;
   }
-  return { version: 1, nodes: nodes as [number, number, number][], edges };
+  return {
+    version: WALK_NETWORK_VERSION,
+    nodes: nodes as [number, number, number][],
+    edges,
+    steps: [],
+  };
 }
 
 const graph = buildWalkGraph(crossArtifact());
@@ -178,5 +184,60 @@ describe("selectNearbyStops", () => {
         (stop) => stop.id,
       ).sort(),
     ).toEqual(["east-400m", "north-400m"]);
+  });
+});
+
+describe("selectNearbyStopsの階段判定", () => {
+  const CENTER = { lat: 35.69, lng: 139.75 };
+
+  function micro(northKm: number, eastKm = 0): [number, number] {
+    return [
+      Math.round((CENTER.lat + northKm / KM_PER_LAT_DEGREE) * 1e6),
+      Math.round((CENTER.lng + eastKm / KM_PER_LNG_DEGREE) * 1e6),
+    ];
+  }
+
+  function stopAt(id: string, northKm: number, eastKm = 0): StopPosition {
+    const [lat, lng] = micro(northKm, eastKm);
+    return { id, name: id, lat: lat / 1e6, lon: lng / 1e6 };
+  }
+
+  /**
+   * 中心のノード1から北東と北西へ、経線について鏡写しの道が伸びる。2つの道の
+   * 長さは同じで、北東の道だけが階段である。
+   */
+  function mirroredArtifact(): WalkNetworkArtifact {
+    const [lat, lng] = micro(0);
+    const [northEastLat, northEastLng] = micro(0.01, 0.005);
+    const [northWestLat, northWestLng] = micro(0.01, -0.005);
+    return {
+      version: WALK_NETWORK_VERSION,
+      nodes: [
+        [1, lat, lng],
+        [2, northEastLat, northEastLng],
+        [3, northWestLat, northWestLng],
+      ],
+      edges: [
+        [1, 2],
+        [1, 3],
+      ],
+      steps: [[1, 2]],
+    };
+  }
+
+  it("同じ距離なら階段を通らない停留所を先に並べる", () => {
+    const mirrored = buildWalkGraph(mirroredArtifact());
+    const steps = stopAt("north-east-steps", 0.01, 0.005);
+    const flat = stopAt("north-west-flat", 0.01, -0.005);
+
+    expect(
+      selectNearbyStops(
+        [steps, flat],
+        CENTER.lat,
+        CENTER.lng,
+        0.5,
+        mirrored,
+      ).map((stop) => stop.id),
+    ).toEqual(["north-west-flat", "north-east-steps"]);
   });
 });

@@ -1,5 +1,6 @@
 import {
   buildWalkGraph,
+  WALK_NETWORK_VERSION,
   type WalkGraph,
   type WalkNetworkArtifact,
 } from "../walk-network";
@@ -10,36 +11,51 @@ const KM_PER_LNG_DEGREE = 111.195 * Math.cos((35.69 * Math.PI) / 180);
 /**
  * 試験用に、中心から10メートル間隔の格子状の道を作る。実際のOSM抽出に
  * 依存せず、徒歩距離が格子の歩行距離になることを固定できる。
+ *
+ * `stepsNorthFromColumn`を渡すと、その列より東にある南北のエッジを階段に
+ * する。東西の移動では階段を避けられないが、西側の南北の移動では避けられる。
  */
 export function createGridWalkGraph(
   center: { lat: number; lng: number } = { lat: 35.69, lng: 139.75 },
   radiusKm = 1.5,
   stepKm = 0.01,
+  options: { stepsNorthFromColumn?: number } = {},
 ): WalkGraph {
-  const steps = Math.round(radiusKm / stepKm);
+  const rings = Math.round(radiusKm / stepKm);
   const nodes: Array<[number, number, number]> = [];
   const edges: Array<[number, number]> = [];
-  const idOf = (row: number, column: number) => (row + steps) * (steps * 2 + 1) + column + steps + 1;
+  const steps: Array<[number, number]> = [];
+  const idOf = (row: number, column: number) => (row + rings) * (rings * 2 + 1) + column + rings + 1;
 
-  for (let row = -steps; row <= steps; row += 1) {
-    for (let column = -steps; column <= steps; column += 1) {
+  for (let row = -rings; row <= rings; row += 1) {
+    for (let column = -rings; column <= rings; column += 1) {
       const lat = Math.round((center.lat + (row * stepKm) / KM_PER_LAT_DEGREE) * 1e6);
       const lng = Math.round((center.lng + (column * stepKm) / KM_PER_LNG_DEGREE) * 1e6);
       nodes.push([idOf(row, column), lat, lng]);
     }
   }
-  for (let row = -steps; row <= steps; row += 1) {
-    for (let column = -steps; column <= steps; column += 1) {
+  for (let row = -rings; row <= rings; row += 1) {
+    for (let column = -rings; column <= rings; column += 1) {
       const id = idOf(row, column);
-      if (column < steps) {
+      if (column < rings) {
         edges.push([id, idOf(row, column + 1)]);
       }
-      if (row < steps) {
-        edges.push([id, idOf(row + 1, column)]);
+      if (row < rings) {
+        const edge: [number, number] = [id, idOf(row + 1, column)];
+        edges.push(edge);
+        const fromColumn = options.stepsNorthFromColumn;
+        if (fromColumn !== undefined && column >= fromColumn) {
+          steps.push(edge);
+        }
       }
     }
   }
-  const artifact: WalkNetworkArtifact = { version: 1, nodes, edges };
+  const artifact: WalkNetworkArtifact = {
+    version: WALK_NETWORK_VERSION,
+    nodes,
+    edges,
+    steps,
+  };
   return buildWalkGraph(artifact);
 }
 

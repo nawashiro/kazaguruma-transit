@@ -59,6 +59,10 @@ interface RouteSearchOutcome {
   originWalkMeters?: number;
   /** 降車停留所から目的地までの徒歩距離（メートル）。 */
   destinationWalkMeters?: number;
+  /** 出発地から乗車停留所までの徒歩経路が階段を通るか。 */
+  originWalkHasSteps?: boolean;
+  /** 降車停留所から目的地までの徒歩経路が階段を通るか。 */
+  destinationWalkHasSteps?: boolean;
 }
 
 /**
@@ -616,6 +620,12 @@ export class TransitService {
           ...(result.destinationWalkMeters === undefined
             ? {}
             : { destinationWalkMeters: result.destinationWalkMeters }),
+          ...(result.originWalkHasSteps === undefined
+            ? {}
+            : { originWalkHasSteps: result.originWalkHasSteps }),
+          ...(result.destinationWalkHasSteps === undefined
+            ? {}
+            : { destinationWalkHasSteps: result.destinationWalkHasSteps }),
         },
       };
     } catch (error) {
@@ -962,6 +972,8 @@ export class TransitService {
         stops,
         originWalkMeters: walkToFirstStop * 1000,
         destinationWalkMeters: walkFromLastStop * 1000,
+        originWalkHasSteps: toFirstStop.containsSteps,
+        destinationWalkHasSteps: fromLastStop.containsSteps,
       };
     } catch (error) {
       logger.error("[TransitService] 従来型経路検索エラー:", error);
@@ -1026,6 +1038,8 @@ export class TransitService {
         transfers: number;
         originWalkMeters: number;
         destWalkMeters: number;
+        originWalkHasSteps: boolean;
+        destinationWalkHasSteps: boolean;
       }[] = [];
 
       // 時刻表ベースのルーター
@@ -1132,6 +1146,8 @@ export class TransitService {
                 journey: routeResult.journey,
                 originWalkMeters: walkToFirstStop * 1000,
                 destWalkMeters: walkFromLastStop * 1000,
+                originWalkHasSteps: toFirstStop.containsSteps,
+                destinationWalkHasSteps: fromLastStop.containsSteps,
                 originStop: {
                   ...originStop,
                   walkingTimeMinutes: Math.ceil(walkTimeToFirstStop),
@@ -1211,6 +1227,8 @@ export class TransitService {
         stops,
         originWalkMeters: bestResult.originWalkMeters,
         destinationWalkMeters: bestResult.destWalkMeters,
+        originWalkHasSteps: bestResult.originWalkHasSteps,
+        destinationWalkHasSteps: bestResult.destinationWalkHasSteps,
       };
     } catch (error) {
       logger.error(

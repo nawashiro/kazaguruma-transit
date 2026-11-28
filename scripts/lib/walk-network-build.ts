@@ -16,6 +16,7 @@ export const WALK_NETWORK_SOURCE = {
 export interface WalkNetworkContents {
   nodes: WalkNode[];
   edges: WalkEdge[];
+  steps: WalkEdge[];
 }
 
 /** 座標は約11センチの精度で十分なため、10^6倍した整数に丸める。 */
@@ -33,13 +34,15 @@ export function buildWalkNetworkArtifact(
       toMicroDegrees(entry.lng),
     ])
     .sort((first, second) => first[0] - second[0]);
-  const edges = [...contents.edges]
-    .map((edge): [number, number] => [
-      Math.min(edge.a, edge.b),
-      Math.max(edge.a, edge.b),
-    ])
-    .sort((first, second) => first[0] - second[0] || first[1] - second[1]);
-  return { version: WALK_NETWORK_VERSION, nodes, edges };
+  const toRow = (edge: WalkEdge): [number, number] => [
+    Math.min(edge.a, edge.b),
+    Math.max(edge.a, edge.b),
+  ];
+  const byId = (first: [number, number], second: [number, number]) =>
+    first[0] - second[0] || first[1] - second[1];
+  const edges = [...contents.edges].map(toRow).sort(byId);
+  const steps = [...contents.steps].map(toRow).sort(byId);
+  return { version: WALK_NETWORK_VERSION, nodes, edges, steps };
 }
 
 /**
@@ -47,7 +50,7 @@ export function buildWalkNetworkArtifact(
  * 差分として現れ、レビューで本当の変更を見分けられなくなる。
  */
 export function walkNetworkDigest(artifact: WalkNetworkArtifact): string {
-  return `${artifact.nodes.length}:${artifact.edges.length}:${serializeWalkNetwork(
+  return `${artifact.nodes.length}:${artifact.edges.length}:${artifact.steps.length}:${serializeWalkNetwork(
     artifact,
   ).length}`;
 }

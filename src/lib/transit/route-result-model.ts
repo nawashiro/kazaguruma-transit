@@ -55,6 +55,10 @@ export interface RouteResultViewModel {
   originWalkMeters?: number;
   /** 降車停留所から目的地までの徒歩距離（メートル）。 */
   destinationWalkMeters?: number;
+  /** 出発地から乗車停留所までの徒歩経路が階段を通るか。 */
+  originWalkHasSteps?: boolean;
+  /** 降車停留所から目的地までの徒歩経路が階段を通るか。 */
+  destinationWalkHasSteps?: boolean;
   /** 停留所まで遠すぎて経路を検索できなかった地点。 */
   blockedBy?: RouteBlockedBy;
 }
@@ -65,6 +69,8 @@ export interface RouteResultData {
   message?: string;
   originWalkMeters?: number;
   destinationWalkMeters?: number;
+  originWalkHasSteps?: boolean;
+  destinationWalkHasSteps?: boolean;
   blockedBy?: RouteBlockedBy;
 }
 
@@ -147,6 +153,12 @@ export function createRouteResultViewModel(
         stopName: "目的地最寄りバス停",
         distance: 0,
       },
+      ...(data?.originWalkHasSteps === undefined
+        ? {}
+        : { originWalkHasSteps: data.originWalkHasSteps }),
+      ...(data?.destinationWalkHasSteps === undefined
+        ? {}
+        : { destinationWalkHasSteps: data.destinationWalkHasSteps }),
       ...(data?.blockedBy === undefined ? {} : { blockedBy: data.blockedBy }),
     };
   }
@@ -168,6 +180,12 @@ export function createRouteResultViewModel(
     ...(data?.destinationWalkMeters === undefined
       ? {}
       : { destinationWalkMeters: data.destinationWalkMeters }),
+    ...(data?.originWalkHasSteps === undefined
+      ? {}
+      : { originWalkHasSteps: data.originWalkHasSteps }),
+    ...(data?.destinationWalkHasSteps === undefined
+      ? {}
+      : { destinationWalkHasSteps: data.destinationWalkHasSteps }),
     ...(data?.blockedBy === undefined ? {} : { blockedBy: data.blockedBy }),
     originStop: {
       stopId: originStopInfo?.id || "unknown",

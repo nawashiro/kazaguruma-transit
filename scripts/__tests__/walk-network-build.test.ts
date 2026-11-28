@@ -4,31 +4,48 @@ import {
   writeWalkNetworkIfChanged,
   WALK_NETWORK_SOURCE,
 } from "../lib/walk-network-build";
+import { WALK_NETWORK_VERSION } from "../../src/lib/transit/walk-network";
 
 const CONTENTS = {
   nodes: [
     { id: 20, lat: 35.6951, lng: 139.7551 },
     { id: 10, lat: 35.695, lng: 139.755 },
+    { id: 30, lat: 35.6952, lng: 139.7551 },
   ],
-  edges: [{ a: 20, b: 10 }],
+  edges: [
+    { a: 20, b: 10 },
+    { a: 20, b: 30 },
+  ],
+  steps: [{ a: 30, b: 20 }],
 };
 
 describe("buildWalkNetworkArtifact", () => {
   it("ノードをIDの昇順に並べ、座標を10^6倍した整数にする", () => {
     const artifact = buildWalkNetworkArtifact(CONTENTS);
 
-    expect(artifact.version).toBe(1);
+    expect(artifact.version).toBe(WALK_NETWORK_VERSION);
     expect(artifact.nodes).toEqual([
       [10, 35695000, 139755000],
       [20, 35695100, 139755100],
+      [30, 35695200, 139755100],
     ]);
-    expect(artifact.edges).toEqual([[10, 20]]);
+    expect(artifact.edges).toEqual([
+      [10, 20],
+      [20, 30],
+    ]);
+  });
+
+  it("階段をIDの昇順に並べる", () => {
+    const artifact = buildWalkNetworkArtifact(CONTENTS);
+
+    expect(artifact.steps).toEqual([[20, 30]]);
   });
 
   it("エッジの両端を小さい順に直す", () => {
     const artifact = buildWalkNetworkArtifact({
       nodes: CONTENTS.nodes,
       edges: [{ a: 20, b: 10 }],
+      steps: [],
     });
 
     expect(artifact.edges).toEqual([[10, 20]]);
@@ -39,9 +56,17 @@ describe("buildWalkNetworkArtifact", () => {
     const second = buildWalkNetworkArtifact({
       nodes: [...CONTENTS.nodes].reverse(),
       edges: [...CONTENTS.edges].reverse(),
+      steps: [...CONTENTS.steps].reverse(),
     });
 
     expect(walkNetworkDigest(second)).toBe(walkNetworkDigest(first));
+  });
+
+  it("階段が変わるとdigestが変わる", () => {
+    const first = buildWalkNetworkArtifact(CONTENTS);
+    const second = buildWalkNetworkArtifact({ ...CONTENTS, steps: [] });
+
+    expect(walkNetworkDigest(second)).not.toBe(walkNetworkDigest(first));
   });
 });
 

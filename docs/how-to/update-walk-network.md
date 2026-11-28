@@ -31,7 +31,7 @@
 3. 生成結果を確認します。
 
    ```bash
-   node -e "const n=require('./data/walk-network.json');console.log('ノード',n.nodes.length,'エッジ',n.edges.length)"
+   node -e "const n=require('./data/walk-network.json');console.log('ノード',n.nodes.length,'エッジ',n.edges.length,'階段',n.steps.length)"
    ```
 
    内容が前回と同じ場合、コマンドは `徒歩ネットワークに変更はありません` と報告し、ファイルを書き換えません。
@@ -52,12 +52,21 @@ GEOCODE_OSM_PBF=/path/to/JP-13-latest.osm.pbf npm run update-walk-network
 
 - `nodes`: `[OSMノードID, 緯度×10^6, 経度×10^6]` の配列。
 - `edges`: 両端のOSMノードIDの組 `[a, b]` の配列。長さは座標から計算します。
+- `steps`: `edges`のうち階段であるものの組 `[a, b]` の配列。`edges`の部分集合です。
 - 対象範囲: 千代田区の町字ポリゴンの内側、またはいずれかの停留所から300メートル以内
 - 残す範囲: 最大の連結成分だけ
+
+`steps`は、`highway=steps`の道が作るエッジです。ただし`conveying=yes`の道は動く歩道として扱い、含めません。歩いて登る階段と動く歩道では、歩行の負担が違うためです。`ramp:wheelchair=yes`は階段から外しません。階段の横にスロープがあることを示すタグであり、そのエッジ自体を車いすで通れる保証にならないためです。
+
+`steps`を`edges`と別の配列にしているのは、エッジの行を変えないためです。エッジの行に階段の真偽値を足すと、既存の全行が差分になり、階段の付け替えだけを見分けられなくなります。
 
 エッジの長さを保存しないのは、座標と長さが食い違う余地を残さないためです。ノードを通し番号ではなくOSMノードIDで書くのは、ノードが1つ増えただけで全行が差分になるのを避けるためです。
 
 配列の要素は1行ずつ書き出します。1行のJSONでは差分が全体の置換になり、どの道が変わったかをレビューできないためです。
+
+## artifactのversion
+
+`version`は2です。version 1のartifactは階段の情報を持たないため、読み込みに失敗します。コードを更新したら、`npm run update-walk-network`でartifactを作り直してください。
 
 ## 使うhighway
 

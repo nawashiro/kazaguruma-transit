@@ -18,6 +18,8 @@ function buildIndex(overrides: Partial<GeocodeIndex> = {}): GeocodeIndex {
   return {
     version: GEOCODE_INDEX_VERSION,
     generatedAt: "2026-11-24T00:00:00.000Z",
+    osmExtractAt: "2026-11-20T00:00:00.000Z",
+    inputsDigest: "0123456789abcdef",
     source: {
       isj: {
         name: "位置参照情報",
@@ -209,6 +211,48 @@ describe("parseGeocodeIndex", () => {
     expect(() =>
       parseGeocodeIndex({ ...index, version: GEOCODE_INDEX_VERSION + 1 }),
     ).toThrow(/version/);
+  });
+
+  it("版1の索引を拒否する", () => {
+    const index = buildIndex();
+    expect(() => parseGeocodeIndex({ ...index, version: 1 })).toThrow(/version/);
+  });
+
+  it("封筒の4項目を持たない索引を拒否する", () => {
+    const index = buildIndex();
+    const withoutDigest = { ...index } as Record<string, unknown>;
+    delete withoutDigest.inputsDigest;
+    expect(() => parseGeocodeIndex(withoutDigest)).toThrow(/inputsDigest/);
+  });
+
+  it("OSM抽出の取得日時を持たない索引を拒否する", () => {
+    const index = buildIndex();
+    const withoutExtract = { ...index } as Record<string, unknown>;
+    delete withoutExtract.osmExtractAt;
+    expect(() => parseGeocodeIndex(withoutExtract)).toThrow(/osmExtractAt/);
+  });
+
+  it("封筒を索引の先頭に書き出す", () => {
+    const lines = serializeGeocodeIndex(buildIndex()).split("\n");
+
+    expect(lines[1]).toBe('  "version": 2,');
+    expect(lines[2]).toContain('"generatedAt"');
+    expect(lines[3]).toContain('"osmExtractAt"');
+    expect(lines[4]).toContain('"inputsDigest"');
+  });
+
+  it("生成日時が違っても、配列の行は変わらない", () => {
+    const index = buildIndex();
+    const regenerated = {
+      ...index,
+      generatedAt: "2026-11-30T00:00:00.000Z",
+    };
+    const before = serializeGeocodeIndex(index).split("\n").filter((line) => /^    \{"/u.test(line));
+    const after = serializeGeocodeIndex(regenerated)
+      .split("\n")
+      .filter((line) => /^    \{"/u.test(line));
+
+    expect(after).toEqual(before);
   });
 
   it("種別が未知の名前を拒否する", () => {

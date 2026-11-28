@@ -22,3 +22,4 @@ Dockerfile*
 **/*.sqlite3
 **/*.sqlite3-*
 prisma/.temp
+data/state

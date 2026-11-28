@@ -2,7 +2,7 @@
 
 ## 0. 前提 ([Issue #165](https://github.com/nawashiro/kazaguruma-transit/issues/165))
 
-- [ ] 0.1 `data/walk-network.json`の保管がビルド時の生成とキャッシュへ移っていることを、`.gitignore`、ビルド手順（`Dockerfile.prod`、`package.json`）と`docs/how-to/update-walk-network.md`を読んで確認する。#165が未反映の場合は、この変更の実装を始めず、#165の反映を待つ。
+- [ ] 0.1 `data/state/walk-network.json`の保管が起動時の生成とキャッシュへ移っていることを、`.gitignore`、`package.json`の`prepare-data`と`docs/how-to/prepare-data.md`を読んで確認する。#165が未反映の場合は、この変更の実装を始めず、#165の反映を待つ。
 
 ## 1. 標高タイルの取得
 
@@ -15,9 +15,9 @@
 - [ ] 2.2 同じテストで、窓を1ノードずつずらすと、坂の途中にある短いエッジも坂になることを確認する。エッジ1本の標高差だけで判定すると数百%の値が出ることを、階段状の標高を与えたfixtureで示し、窓の判定がそれを避けることをテストする。
 - [ ] 2.3 `scripts/update-walk-network.ts`の`updateWalkNetwork`へ標高の取得と坂の判定を足し、`WalkNetworkContents`へ`steep`を渡す。`scripts/__tests__/update-walk-network.cli.test.ts`へ、生成の報告に坂エッジの件数が入るテスト、標高の取得に失敗したときに生成が失敗して書き出さないテストを先に書き、REDを確認してから実装する。
 
-## 3. artifact v3
+## 3. artifact v4
 
-- [ ] 3.1 `src/lib/transit/walk-network.ts`で`WALK_NETWORK_VERSION`を3にし、`WalkNetworkArtifact`へ`steep: WalkNetworkEdgeRow[]`を足す。`parseWalkNetwork`が`steep`を必須の配列として読み、両端が`nodes`にあり、組が`edges`に含まれることを検査する。`src/lib/transit/__tests__/walk-network.test.ts`へ、`steep`を持つartifactを受け付けるテスト、`steep`が`edges`にない組を拒否するテスト、`steep`がないartifactを拒否するテストを先に書き、REDを確認してから実装する。
+- [ ] 3.1 `src/lib/transit/walk-network.ts`で`WALK_NETWORK_VERSION`を4にし、`WalkNetworkArtifact`へ`steep: WalkNetworkEdgeRow[]`を足す。`parseWalkNetwork`が`steep`を必須の配列として読み、両端が`nodes`にあり、組が`edges`に含まれることを検査する。`src/lib/transit/__tests__/walk-network.test.ts`へ、`steep`を持つartifactを受け付けるテスト、`steep`が`edges`にない組を拒否するテスト、`steep`がないartifactを拒否するテスト、`version`が3のartifactを拒否するテストを先に書き、REDを確認してから実装する。
 - [ ] 3.2 `serializeWalkNetwork`が`steep`を`steps`と同じ規則（1行1要素、`a`、`b`の昇順）で書き出すテストを`src/lib/transit/__tests__/walk-network.test.ts`へ先に書き、REDを確認してから実装する。`src/lib/transit/test-support/walk-network-fixture.ts`の`createGridWalkGraph`へ坂を指定する任意引数を足し、既存のfixtureへ空の`steep`を足して`npm run test:unit -- walk-network`が通ることを確認する。
 - [ ] 3.3 `scripts/lib/walk-network-build.ts`の`buildWalkNetworkArtifact`が`contents.steep`からartifactの`steep`を作り、IDの昇順に並べるテストを`scripts/__tests__/walk-network-build.test.ts`へ先に書き、REDを確認してから実装する。`walkNetworkDigest`が坂の変更で変わることも同じテストで確認する。
 
@@ -40,18 +40,18 @@
 ## 7. 出典とドキュメント
 
 - [ ] 7.1 `src/lib/license/openDataLicenses.json`へ標高タイルの出典（国土地理院、基盤地図情報 数値標高モデル、地理院タイル一覧へのリンク）を足し、`src/app/license/__tests__`の既存テストが通ることを確認する。
-- [ ] 7.2 `docs/how-to/update-walk-network.md`の出典表へ標高タイルの行を足し、「ネットワークの中身」へ`steep`の説明、20mの窓と8%の閾値、階段・トンネル・橋を除外する判断、標高タイルのキャッシュの場所を書く。artifactのversionを3へ直す。記述が実際の出力と一致することを、生成結果の件数と照らして確認する。
+- [ ] 7.2 `docs/how-to/update-walk-network.md`の出典表へ標高タイルの行を足し、「ネットワークの中身」へ`steep`の説明、20mの窓と8%の閾値、階段・トンネル・橋を除外する判断、標高タイルのキャッシュの場所を書く。artifactのversionを4へ直す。記述が実際の出力と一致することを、生成結果の件数と照らして確認する。
 
 ## 8. 統合確認
 
-- [ ] 8.1 `npm run update-walk-network`を実行してartifactを作り直し、`steep`が700本から900本、`edges`と`nodes`の件数が再生成前と同じであることを確認する。
+- [ ] 8.1 `npm run prepare-data -- --force`を実行してartifactを作り直し、`steep`が700本から900本、`edges`と`nodes`の件数が再生成前と同じであることを確認する。
 - [ ] 8.2 `npm run test`、`npx tsc --noEmit --incremental false`、`npm run lint`を通す。
 - [ ] 8.3 開発サーバーで坂を含む徒歩区間の経路を検索し、結果ページの「徒歩で移動(Googleマップ)」の直下で、階段の警告の次の行に「勾配8%超の坂あり」が出ることを確認する。`/api/transit`の応答に`originWalkHasSteepSlope`または`destinationWalkHasSteepSlope`が入ることも同じ操作で確認する。
 
 ## Workflow follow-up
 
 - プロジェクトのレビュー要件を満たした後、変更をアーカイブする。
-- #165のdeltaが`walk-network`のartifact保管の記述（リポジトリに置くか、ビルド時に生成するか）を変えている場合は、本変更のMODIFIEDをその記述に合わせて直してからアーカイブする。保管の記述を戻さない。
+- #165で`walk-network`のartifact保管の記述は起動時の生成へ変わった。本変更のMODIFIEDはその記述を前提にし、保管の記述を戻さない。
 - 生成したartifactの`steep`の件数と、警告の確認に使った経路を記録する。
 - 測量法の手続きの要否を国土地理院の地図利用手続で確認し、結果を`docs/how-to/update-walk-network.md`へ残す。
-- `chore: prepare v<版>`の際に`docs/reference/releases/`へ、坂の警告とartifact v3の再生成が必要なことを書く。
+- `chore: prepare v<版>`の際に`docs/reference/releases/`へ、坂の警告とartifact v4の再生成が必要なことを書く。

@@ -126,7 +126,18 @@ export function ensureDatabaseSchema(): void {
   }
 }
 
+/** テストの生成物はリポジトリ直下の`data/state/`と混ぜない。 */
+export const TEST_STATE_DIR = ".jest/state";
+
+export function testStateEnvironment(
+  env: NodeJS.ProcessEnv = process.env,
+): NodeJS.ProcessEnv {
+  return { ...env, DATA_STATE_DIR: TEST_STATE_DIR };
+}
+
 export default async function globalSetup(): Promise<void> {
+  process.env.DATA_STATE_DIR = TEST_STATE_DIR;
+
   if (await probe(1, 0)) {
     return;
   }
@@ -150,6 +161,7 @@ export default async function globalSetup(): Promise<void> {
     ["node_modules/next/dist/bin/next", "start", "-p", String(port)],
     {
       cwd: projectRoot,
+      env: testStateEnvironment(),
       stdio: ["ignore", "inherit", "inherit"],
     },
   );

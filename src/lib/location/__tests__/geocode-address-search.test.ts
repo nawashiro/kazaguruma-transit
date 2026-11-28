@@ -1,12 +1,11 @@
 /** @jest-environment node */
 
-import path from "node:path";
-
 import { loadGeocodeIndex, type GeocodeIndex } from "../geocode-index";
 import { GeocodeSearcher } from "../geocode-search";
 import { arabicNumberToKanji } from "../geocode-address";
+import { resolveGeocodeIndexPath } from "../geocode-index-path";
 
-const INDEX_PATH = path.join(process.cwd(), "data", "geocode-index.json");
+const INDEX_PATH = resolveGeocodeIndexPath();
 
 function loadIndex(): GeocodeIndex {
   const loaded = loadGeocodeIndex(INDEX_PATH);

@@ -1,15 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import path from "node:path";
 
 import { logger } from "../../../utils/logger";
+import { resolveGeocodeIndexPath } from "../../../lib/location/geocode-index-path";
 import { loadGeocodeIndex } from "../../../lib/location/geocode-index";
 import { GeocodeSearcher } from "../../../lib/location/geocode-search";
 import {
   getWalkAccessIndex,
   type WalkAccessStop,
 } from "../../../lib/transit/stop-access";
-
-const GEOCODE_INDEX_PATH = path.join(process.cwd(), "data", "geocode-index.json");
 
 interface GeocodeCandidateResponse {
   name: string;
@@ -53,7 +51,7 @@ function getSearcher(): GeocodeSearcher | null {
     return cachedSearcher;
   }
   const loaded: ReturnType<typeof loadGeocodeIndex> = loadGeocodeIndex(
-    GEOCODE_INDEX_PATH,
+    resolveGeocodeIndexPath(),
   );
   if (loaded.status !== "success") {
     logger.error("地点索引を読み込めません:", loaded.error.message);

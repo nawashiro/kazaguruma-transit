@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 
 /**
  * 索引の形式はビルド時の生成スクリプトと実行時の検索で共有する。
- * data/geocode-index.json はこのモジュールの serializeGeocodeIndex で書き出す。
+ * `data/state/geocode-index.json` はこのモジュールの serializeGeocodeIndex で書き出す。
  */
-export const GEOCODE_INDEX_VERSION = 1;
+export const GEOCODE_INDEX_VERSION = 2;
 
 export const PREFECTURE_PREFIX = "千代田区";
 
@@ -81,6 +81,10 @@ export interface GeocodeBoundary {
 export interface GeocodeIndex {
   version: number;
   generatedAt: string;
+  /** 生成に使ったOSM抽出の取得日時。 */
+  osmExtractAt: string;
+  /** 停留所と場所artifactの地点から作った入力のダイジェスト。 */
+  inputsDigest: string;
   source: GeocodeIndexSource;
   boundary: GeocodeBoundary[];
   blocks: GeocodeBlock[];
@@ -252,6 +256,8 @@ export function parseGeocodeIndex(value: unknown): GeocodeIndex {
   return {
     version,
     generatedAt: requireString(record.generatedAt, "generatedAt"),
+    osmExtractAt: requireString(record.osmExtractAt, "osmExtractAt"),
+    inputsDigest: requireString(record.inputsDigest, "inputsDigest"),
     source: parseSource(record.source),
     boundary: parseBoundary(record.boundary),
     blocks: parseBlocks(record.blocks),
@@ -270,6 +276,8 @@ export function serializeGeocodeIndex(index: GeocodeIndex): string {
   const header = {
     version: index.version,
     generatedAt: index.generatedAt,
+    osmExtractAt: index.osmExtractAt,
+    inputsDigest: index.inputsDigest,
     source: index.source,
   };
   const headerText = JSON.stringify(header, null, 2).slice(0, -2);

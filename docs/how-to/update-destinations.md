@@ -6,7 +6,7 @@
 
 - `app-config.json`（開発中は`app-config.local.json`）に`datasetJsonLdUri`と`osmMirrorUri`を設定します。`npm run update-destinations`は`NODE_ENV`が`production`でない限り開発用の設定を読みます。
 - 経路検索用の交通DBに停留所を取り込みます。目録の徒歩圏判定はこの停留所を使います。
-- 徒歩ネットワーク（`data/walk-network.json`）を最新にします。徒歩ネットワークを更新したら、この目録も更新してください。距離が古いままだと、施設一覧の警告と経路検索の結果が食い違います。
+- 徒歩ネットワーク（`data/state/walk-network.json`）を最新にします。徒歩ネットワークを更新したら、この目録も更新してください。距離が古いままだと、施設一覧の警告と経路検索の結果が食い違います。
 - Node.js 22で実行します。
 
 ## 目録の再生成

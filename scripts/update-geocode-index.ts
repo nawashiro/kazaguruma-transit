@@ -10,10 +10,19 @@ import {
   resolveAppConfigEnvironment,
 } from "../src/lib/config/app-config-environment";
 import {
+  GEOCODE_INDEX_VERSION,
   parseGeocodeIndex,
   serializeGeocodeIndex,
   type GeocodeIndex,
 } from "../src/lib/location/geocode-index";
+import {
+  ARTIFACT_MAX_AGE_DAYS,
+  artifactReuseDecision,
+  createArtifactEnvelope,
+  inputsDigest,
+  readArtifactPlacesForDigest,
+  resolveStatePaths,
+} from "./lib/artifact-state";
 import {
   buildGeocodeIndex,
   indexDigest,
@@ -32,18 +41,22 @@ export const ISJ_URI =
 export const OSM_URI =
   "https://osm.download.movisda.io/admin/JP-13-latest.osm.pbf";
 export const LOCATION_ARTIFACT_PATH = "public/generated/location-data.json";
-export const GEOCODE_INDEX_PATH = "data/geocode-index.json";
-export const OSM_PBF_CACHE_PATH = "data/.cache/JP-13-latest.osm.pbf";
+export const OSM_PBF_CACHE_PATH = "data/state/cache/JP-13-latest.osm.pbf";
+export const ISJ_ZIP_CACHE_PATH = "data/state/cache/13101-24.0a.zip";
 export const USER_AGENT =
   "KazagurumaTransit/1.0 (+https://github.com/nawashiro/kazaguruma-transit)";
 
+/** 索引に載せる停留所。`id`は入力のダイジェストに使う。 */
 export interface StopName {
+  id: string;
   name: string;
   lat: number;
   lng: number;
 }
 
 export interface UpdateGeocodeIndexOptions {
+  /** OSM抽出を取得した日時。生成物の封筒へ写す。 */
+  osmExtractAt: Date;
   readIsj: () => Promise<IsjParseResult>;
   openOsm: () => Promise<AsyncIterable<unknown[]>>;
   readTownGeoJson: () => Promise<unknown>;
@@ -96,8 +109,22 @@ export async function updateGeocodeIndex(
     `OSM ${features.length}件（線形 ${stats.skippedLinear}件、町字外 ${stats.skippedOutside}件を除外）`,
   );
 
+  const now = options.now();
+  const envelope = createArtifactEnvelope({
+    version: GEOCODE_INDEX_VERSION,
+    osmExtractAt: options.osmExtractAt.toISOString(),
+    inputsDigest: inputsDigest({
+      stops: stops.map((stop) => ({
+        id: stop.id,
+        lat: stop.lat,
+        lon: stop.lng,
+      })),
+      places: readArtifactPlacesForDigest(locationArtifact),
+    }),
+    now,
+  });
   const { index, counts } = buildGeocodeIndex({
-    generatedAt: options.now().toISOString(),
+    envelope,
     isjVersion: isj.version,
     blocks: isj.blocks,
     boundary,
@@ -113,6 +140,7 @@ export async function updateGeocodeIndex(
 
   const written = await writeIfChanged(
     index,
+    { version: GEOCODE_INDEX_VERSION, inputsDigest: envelope.inputsDigest, now },
     options.readExistingIndex,
     options.writeIndex,
     options.report,
@@ -138,6 +166,7 @@ export async function updateGeocodeIndex(
  */
 export async function writeIfChanged(
   index: GeocodeIndex,
+  reuse: { version: number; inputsDigest: string; now: Date },
   readExistingIndex: () => Promise<unknown | null>,
   writeIndex: (index: GeocodeIndex) => Promise<void>,
   report: (message: string) => void,
@@ -145,7 +174,14 @@ export async function writeIfChanged(
   const existing = await readExistingIndex();
   if (existing !== null) {
     try {
-      if (indexDigest(parseGeocodeIndex(existing)) === indexDigest(index)) {
+      const parsed = parseGeocodeIndex(existing);
+      const decision = artifactReuseDecision({
+        envelope: parsed,
+        version: reuse.version,
+        inputsDigest: reuse.inputsDigest,
+        now: reuse.now,
+      });
+      if (decision.reuse && indexDigest(parsed) === indexDigest(index)) {
         report("索引に変更はありません");
         return false;
       }
@@ -158,17 +194,16 @@ export async function writeIfChanged(
   return true;
 }
 
-async function fetchBytes(uri: string): Promise<Buffer> {
-  const response = await fetch(uri, { headers: { "User-Agent": USER_AGENT } });
-  if (!response.ok) {
-    throw new Error(`取得に失敗しました: ${uri} (${response.status})`);
-  }
-  return Buffer.from(await response.arrayBuffer());
+export interface EnsureOsmPbfResult {
+  path: string;
+  downloaded: boolean;
+  /** 生成物の封筒へ写す、この抽出を取得した日時。 */
+  osmExtractAt: Date;
 }
 
 /**
- * 133MBの抽出は毎回取得するには重い。索引の更新は明示的なコマンドなので、
- * 既定では同じ日の取得物を再利用し、日付が変わったときだけ取り直す。
+ * 133MBの抽出は毎回取得するには重い。取得物の鮮度だけを理由に生成物を捨てない
+ * ため、再利用の期間は生成物と同じ30日にそろえる。
  */
 export async function ensureOsmPbf(
   targetPath: string,
@@ -181,20 +216,26 @@ export async function ensureOsmPbf(
     fetch: (uri) => fetch(uri, { headers: { "User-Agent": USER_AGENT } }),
     report: (message) => process.stderr.write(`${message}\n`),
   },
-): Promise<{ path: string; downloaded: boolean }> {
+): Promise<EnsureOsmPbfResult> {
   const existing = await stat(targetPath).catch(() => null);
   if (existing !== null) {
     const ageMs = options.now().getTime() - existing.mtimeMs;
-    if (ageMs < 24 * 60 * 60 * 1000) {
+    if (ageMs <= ARTIFACT_MAX_AGE_DAYS * 24 * 60 * 60 * 1000) {
       options.report(`取得済みのOSM抽出を使います: ${targetPath}`);
-      return { path: targetPath, downloaded: false };
+      return {
+        path: targetPath,
+        downloaded: false,
+        osmExtractAt: new Date(existing.mtimeMs),
+      };
     }
   }
 
   options.report(`OSM抽出を取得しています: ${OSM_URI}`);
   const response = await options.fetch(OSM_URI);
   if (!response.ok || response.body === null) {
-    throw new Error(`OSM抽出の取得に失敗しました (${response.status})`);
+    throw new Error(
+      `OSM抽出の取得に失敗しました: ${OSM_URI} (${response.status})`,
+    );
   }
   await mkdir(dirname(targetPath), { recursive: true });
   const temporaryPath = `${targetPath}.${randomUUID()}.tmp`;
@@ -208,7 +249,49 @@ export async function ensureOsmPbf(
     await rm(temporaryPath, { force: true }).catch(() => undefined);
     throw error;
   }
-  return { path: targetPath, downloaded: true };
+  const written = await stat(targetPath);
+  return {
+    path: targetPath,
+    downloaded: true,
+    osmExtractAt: new Date(written.mtimeMs),
+  };
+}
+
+/**
+ * 位置参照情報は33KBで、版は年に数回しか変わらない。起動のたびに外部へ
+ * 依存しないよう、OSM抽出と同じ30日をキャッシュの期間とする。
+ */
+export async function ensureIsjZip(
+  targetPath: string,
+  options: {
+    now: () => Date;
+    fetch: (uri: string) => Promise<Response>;
+    report: (message: string) => void;
+  } = {
+    now: () => new Date(),
+    fetch: (uri) => fetch(uri, { headers: { "User-Agent": USER_AGENT } }),
+    report: (message) => process.stderr.write(`${message}\n`),
+  },
+): Promise<Buffer> {
+  const existing = await stat(targetPath).catch(() => null);
+  if (existing !== null) {
+    const ageMs = options.now().getTime() - existing.mtimeMs;
+    if (ageMs <= ARTIFACT_MAX_AGE_DAYS * 24 * 60 * 60 * 1000) {
+      options.report(`取得済みの位置参照情報を使います: ${targetPath}`);
+      return readFile(targetPath);
+    }
+  }
+  options.report(`位置参照情報を取得しています: ${ISJ_URI}`);
+  const response = await options.fetch(ISJ_URI);
+  if (!response.ok) {
+    throw new Error(
+      `位置参照情報の取得に失敗しました: ${ISJ_URI} (${response.status})`,
+    );
+  }
+  const bytes = Buffer.from(await response.arrayBuffer());
+  await mkdir(dirname(targetPath), { recursive: true });
+  await writeFile(targetPath, bytes);
+  return bytes;
 }
 
 async function readExistingIndexFile(
@@ -263,47 +346,95 @@ async function writeIndexAtomically(
 async function loadStopsFromDatabase(): Promise<StopName[]> {
   const { prisma } = await import("../src/lib/db/prisma");
   const stops = await prisma.stop.findMany({
-    select: { name: true, lat: true, lon: true },
+    select: { id: true, name: true, lat: true, lon: true },
     orderBy: { id: "asc" },
   });
   return stops.map((stop) => ({
+    id: stop.id,
     name: stop.name,
     lat: stop.lat,
     lng: stop.lon,
   }));
 }
 
-async function runCli(): Promise<void> {
-  try {
-    const projectRoot = process.cwd();
-    const appConfigPath = resolve(
-      projectRoot,
-      appConfigFileName(resolveAppConfigEnvironment(process.env)),
-    );
-    const appConfig = (await readJsonFile(appConfigPath)) as {
-      townGeoJsonUri?: unknown;
-    };
-    if (typeof appConfig.townGeoJsonUri !== "string") {
-      throw new Error("公開アプリ設定に townGeoJsonUri がありません");
-    }
-    const townGeoJsonUri = appConfig.townGeoJsonUri;
+export interface GeocodeIndexRunResult {
+  written: boolean;
+  counts: UpdateGeocodeIndexResult["counts"];
+}
 
-    const report = (message: string) => process.stderr.write(`${message}\n`);
-    const override = process.env.GEOCODE_OSM_PBF;
-    const osmPath =
-      override !== undefined && override.length > 0
-        ? resolve(projectRoot, override)
-        : (await ensureOsmPbf(resolve(projectRoot, OSM_PBF_CACHE_PATH), {
-            now: () => new Date(),
-            fetch: (uri) =>
-              fetch(uri, { headers: { "User-Agent": USER_AGENT } }),
-            report,
-          })).path;
+/**
+ * コマンドと起動時の準備から呼ばれる入口。取得物は`data/state/cache/`に置き、
+ * 生成物は`data/state/`へ書く。取得と生成の失敗はそのまま投げ、呼び出し側が
+ * 非ゼロで止める。
+ */
+export async function runGeocodeIndexUpdate(options: {
+  projectRoot: string;
+  /** `GEOCODE_OSM_PBF`の指定。手元のPBFを使うときに、30日キャッシュを飛ばす。 */
+  osmPbfOverride?: string;
+  now?: () => Date;
+  report?: (message: string) => void;
+  /** 状態の置き場所を決める環境変数。既定は`process.env`。 */
+  env?: Record<string, string | undefined>;
+  /** 取得と読み込みを差し替える。試験でネットワークを使わないため。 */
+  osmPbf?: { path: string; osmExtractAt: Date };
+  townGeoJson?: () => Promise<unknown>;
+  isjBytes?: () => Promise<Buffer>;
+  readIsj?: () => Promise<IsjParseResult>;
+  openOsm?: () => Promise<AsyncIterable<unknown[]>>;
+  loadStops?: () => Promise<StopName[]>;
+  readLocationArtifact?: () => Promise<unknown>;
+}): Promise<GeocodeIndexRunResult> {
+  const projectRoot = options.projectRoot;
+  const now = options.now ?? (() => new Date());
+  const report =
+    options.report ?? ((message) => process.stderr.write(`${message}\n`));
+  const paths = resolveStatePaths({
+    cwd: projectRoot,
+    env: options.env ?? process.env,
+  });
 
-    const result = await updateGeocodeIndex({
-      readIsj: async () => readIsjBlocksFromZip(await fetchBytes(ISJ_URI)),
-      openOsm: () => readOsmPbf(osmPath),
-      readTownGeoJson: async () => {
+  const appConfigPath = resolve(
+    projectRoot,
+    appConfigFileName(resolveAppConfigEnvironment(process.env)),
+  );
+  const appConfig = (await readJsonFile(appConfigPath)) as {
+    townGeoJsonUri?: unknown;
+  };
+  if (typeof appConfig.townGeoJsonUri !== "string") {
+    throw new Error("公開アプリ設定に townGeoJsonUri がありません");
+  }
+  const townGeoJsonUri = appConfig.townGeoJsonUri;
+
+  const override = options.osmPbfOverride;
+  const osm =
+    options.osmPbf ??
+    (override !== undefined && override.length > 0
+      ? { path: resolve(projectRoot, override), osmExtractAt: now() }
+      : await ensureOsmPbf(paths.cache + "/JP-13-latest.osm.pbf", {
+          now,
+          fetch: (uri) => fetch(uri, { headers: { "User-Agent": USER_AGENT } }),
+          report,
+        }));
+
+  const result = await updateGeocodeIndex({
+    osmExtractAt: osm.osmExtractAt,
+    readIsj:
+      options.readIsj ??
+      (async () =>
+        readIsjBlocksFromZip(
+          await (options.isjBytes ??
+            (() =>
+              ensureIsjZip(paths.cache + "/13101-24.0a.zip", {
+                now,
+                fetch: (uri) =>
+                  fetch(uri, { headers: { "User-Agent": USER_AGENT } }),
+                report,
+              })))(),
+        )),
+    openOsm: options.openOsm ?? (() => readOsmPbf(osm.path)),
+    readTownGeoJson:
+      options.townGeoJson ??
+      (async () => {
         const response = await fetch(townGeoJsonUri, {
           headers: { "User-Agent": USER_AGENT },
         });
@@ -313,21 +444,27 @@ async function runCli(): Promise<void> {
           );
         }
         return response.json() as Promise<unknown>;
-      },
-      readLocationArtifact: () =>
-        readJsonFile(resolve(projectRoot, LOCATION_ARTIFACT_PATH)),
-      loadStops: loadStopsFromDatabase,
-      readExistingIndex: () =>
-        readExistingIndexFile(resolve(projectRoot, GEOCODE_INDEX_PATH)),
-      writeIndex: (index) =>
-        writeIndexAtomically(index, resolve(projectRoot, GEOCODE_INDEX_PATH)),
-      now: () => new Date(),
-      report,
-    });
+      }),
+    readLocationArtifact:
+      options.readLocationArtifact ??
+      (() => readJsonFile(resolve(projectRoot, LOCATION_ARTIFACT_PATH))),
+    loadStops: options.loadStops ?? loadStopsFromDatabase,
+    readExistingIndex: () => readExistingIndexFile(paths.geocodeIndex),
+    writeIndex: (index) => writeIndexAtomically(index, paths.geocodeIndex),
+    now,
+    report,
+  });
 
-    report(
-      `索引 ${result.counts.names}件の名前、街区 ${result.counts.isjBlocks}件`,
-    );
+  report(`索引 ${result.counts.names}件の名前、街区 ${result.counts.isjBlocks}件`);
+  return { written: result.written, counts: result.counts };
+}
+
+async function runCli(): Promise<void> {
+  try {
+    await runGeocodeIndexUpdate({
+      projectRoot: process.cwd(),
+      osmPbfOverride: process.env.GEOCODE_OSM_PBF,
+    });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     process.stderr.write(`${detail}\n`);

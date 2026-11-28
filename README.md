@@ -56,6 +56,18 @@ git switch dev
 npm ci
 ```
 
+### OSM由来の生成物
+
+地点検索と徒歩距離は、OSMの抽出から作る生成物を使います。生成物はライセンスがコードと異なるため、リポジトリに入れていません。`npm run dev` と `npm start` が起動時に `data/state/` へ作ります。初回だけOSM抽出133MBを取得します。
+
+索引と徒歩ネットワークだけを先に用意するときは、次を実行します。
+
+```bash
+npm run prepare-data
+```
+
+詳細は[OSM由来の生成物の準備](docs/how-to/prepare-data.md)を参照してください。
+
 ### 設定ファイル
 
 記入例は `${filename}.example` のファイルをご覧ください。`app-config.json.example` は開発用の値を持つので、本番用の `app-config.json` はこれをコピーして配布先の値へ書き換えます。

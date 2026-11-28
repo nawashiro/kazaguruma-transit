@@ -1,9 +1,9 @@
 import {
   buildWalkGraph,
-  WALK_NETWORK_VERSION,
   walkDistanceKm,
   type WalkNetworkArtifact,
 } from "../walk-network";
+import { testWalkEnvelope } from "../test-support/walk-network-envelope";
 import {
   calculateHaversineDistanceKm,
   selectNearbyStops,
@@ -48,7 +48,7 @@ function crossArtifact(): WalkNetworkArtifact {
     previous = next;
   }
   return {
-    version: WALK_NETWORK_VERSION,
+    ...testWalkEnvelope(),
     nodes: nodes as [number, number, number][],
     edges,
     steps: [],
@@ -211,7 +211,7 @@ describe("selectNearbyStopsの階段判定", () => {
     const [northEastLat, northEastLng] = micro(0.01, 0.005);
     const [northWestLat, northWestLng] = micro(0.01, -0.005);
     return {
-      version: WALK_NETWORK_VERSION,
+      ...testWalkEnvelope(),
       nodes: [
         [1, lat, lng],
         [2, northEastLat, northEastLng],

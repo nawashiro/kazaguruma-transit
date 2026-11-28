@@ -1,7 +1,29 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import {
   readBoundaryFromGeocodeIndex,
+  runWalkNetworkUpdate,
   updateWalkNetwork,
 } from "../update-walk-network";
+import { parseWalkNetwork } from "../../src/lib/transit/walk-network";
+
+const ENVELOPE = {
+  osmExtractAt: new Date("2026-11-20T00:00:00.000Z"),
+  inputsDigest: "0123456789abcdef",
+};
+
+const ARTIFACT = {
+  sources: {
+    locations: [
+      {
+        categoryId: "1302",
+        locations: [{ id: "urn:uuid:1", name: "千代田区役所", lat: 35.6751, lng: 139.7526 }],
+      },
+    ],
+  },
+};
 
 const TOWN_GEOJSON = {
   boundary: [
@@ -45,9 +67,12 @@ describe("updateWalkNetwork", () => {
   it("OSM抽出から徒歩ネットワークを組み立てて書き出す", async () => {
     let written: string | null = null;
     const result = await updateWalkNetwork({
+      ...ENVELOPE,
       openOsm: async () => stream(OSM_ITEMS),
       readBoundary: async () => TOWN_GEOJSON.boundary,
-      loadStops: async () => [{ name: "試験停留所", lat: 35.695, lng: 139.755 }],
+      loadStops: async () => [
+        { id: "test", name: "試験停留所", lat: 35.695, lng: 139.755 },
+      ],
       readExisting: async () => null,
       write: async (contents) => {
         written = contents;
@@ -70,6 +95,7 @@ describe("updateWalkNetwork", () => {
   it("内容が同じなら書き換えない", async () => {
     let first: string | null = null;
     await updateWalkNetwork({
+      ...ENVELOPE,
       openOsm: async () => stream(OSM_ITEMS),
       readBoundary: async () => TOWN_GEOJSON.boundary,
       loadStops: async () => [],
@@ -83,6 +109,7 @@ describe("updateWalkNetwork", () => {
 
     let secondWritten = false;
     const result = await updateWalkNetwork({
+      ...ENVELOPE,
       openOsm: async () => stream(OSM_ITEMS),
       readBoundary: async () => TOWN_GEOJSON.boundary,
       loadStops: async () => [],
@@ -125,5 +152,76 @@ describe("readBoundaryFromGeocodeIndex", () => {
     await expect(readBoundaryFromGeocodeIndex(target)).rejects.toThrow(
       "地点索引に boundary がありません",
     );
+  });
+});
+
+describe("runWalkNetworkUpdate", () => {
+  function prepareProjectRoot(): string {
+    const root = mkdtempSync(join(tmpdir(), "walk-state-"));
+    writeFileSync(
+      join(root, "app-config.local.json"),
+      JSON.stringify({ townGeoJsonUri: "https://example.test/town.json" }),
+    );
+    return root;
+  }
+
+  it("生成物をdata/stateへ書き出す", async () => {
+    const root = prepareProjectRoot();
+    try {
+      const result = await runWalkNetworkUpdate({
+        projectRoot: root,
+        env: {},
+        now: () => new Date("2026-11-29T00:00:00.000Z"),
+        report: () => undefined,
+        osmPbf: { path: "/dev/null", osmExtractAt: ENVELOPE.osmExtractAt },
+        readBoundary: async () => TOWN_GEOJSON.boundary,
+        loadStops: async () => [],
+        readLocationArtifact: async () => ARTIFACT,
+        openOsm: async () => stream(OSM_ITEMS),
+        readExisting: async () => null,
+      });
+
+      const target = join(root, "data", "state", "walk-network.json");
+      expect(existsSync(target)).toBe(true);
+      expect(result.written).toBe(true);
+      const parsed = parseWalkNetwork(
+        JSON.parse(readFileSync(target, "utf8")) as unknown,
+      );
+      expect(parsed.version).toBe(3);
+      expect(parsed.osmExtractAt).toBe("2026-11-20T00:00:00.000Z");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("取得に失敗したら書き出さない", async () => {
+    const root = prepareProjectRoot();
+    try {
+      let written: string | null = null;
+      await expect(
+        runWalkNetworkUpdate({
+          projectRoot: root,
+          env: {},
+          now: () => new Date("2026-11-29T00:00:00.000Z"),
+          report: () => undefined,
+          osmPbf: { path: "/dev/null", osmExtractAt: ENVELOPE.osmExtractAt },
+          readBoundary: async () => TOWN_GEOJSON.boundary,
+          loadStops: async () => [],
+          readLocationArtifact: async () => ARTIFACT,
+          openOsm: async () => {
+            throw new Error("OSM抽出の取得に失敗しました (503)");
+          },
+          write: async (contents: string) => {
+            written = contents;
+          },
+        }),
+      ).rejects.toThrow(/OSM抽出/);
+      expect(written).toBeNull();
+      expect(existsSync(join(root, "data", "state", "walk-network.json"))).toBe(
+        false,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

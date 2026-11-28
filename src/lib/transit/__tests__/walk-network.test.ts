@@ -14,6 +14,7 @@ import {
   WALK_NETWORK_VERSION,
   type WalkNetworkArtifact,
 } from "../walk-network";
+import { testWalkEnvelope } from "../test-support/walk-network-envelope";
 
 const KM_PER_LAT_DEGREE = 111.195;
 const KM_PER_LNG_DEGREE = 111.195 * Math.cos((35.695 * Math.PI) / 180);
@@ -53,7 +54,7 @@ function lineArtifact(): WalkNetworkArtifact {
     [6, 7],
   ];
   return {
-    version: WALK_NETWORK_VERSION,
+    ...testWalkEnvelope(),
     nodes: points.map((point) => [point.id, ...micro(point)]),
     edges,
     steps: [],
@@ -77,7 +78,7 @@ function equalLengthArtifact(): WalkNetworkArtifact {
     { id: 4, ...at(0.01, -0.005) },
   ];
   return {
-    version: WALK_NETWORK_VERSION,
+    ...testWalkEnvelope(),
     nodes: points.map((point) => [point.id, ...micro(point)]),
     edges: [
       [1, 2],
@@ -101,7 +102,7 @@ function stepsChainArtifact(): WalkNetworkArtifact {
     { id: 4, ...at(0.03) },
   ];
   return {
-    version: WALK_NETWORK_VERSION,
+    ...testWalkEnvelope(),
     nodes: points.map((point) => [point.id, ...micro(point)]),
     edges: [
       [1, 2],
@@ -124,7 +125,7 @@ function stepsOnlyArtifact(): WalkNetworkArtifact {
     { id: 3, ...at(0.02) },
   ];
   return {
-    version: WALK_NETWORK_VERSION,
+    ...testWalkEnvelope(),
     nodes: points.map((point) => [point.id, ...micro(point)]),
     edges: [
       [1, 2],
@@ -152,7 +153,16 @@ describe("parseWalkNetwork", () => {
   it("versionが違えば拒否する", () => {
     expect(() =>
       parseWalkNetwork({
-        version: WALK_NETWORK_VERSION + 1,
+        ...testWalkEnvelope({ version: WALK_NETWORK_VERSION + 1 }),
+        nodes: [],
+        edges: [],
+        steps: [],
+      }),
+    ).toThrow("version");
+
+    expect(() =>
+      parseWalkNetwork({
+        ...testWalkEnvelope({ version: 2 }),
         nodes: [],
         edges: [],
         steps: [],
@@ -163,7 +173,7 @@ describe("parseWalkNetwork", () => {
   it("nodesの要素が3つでなければ拒否する", () => {
     expect(() =>
       parseWalkNetwork({
-        version: WALK_NETWORK_VERSION,
+        ...testWalkEnvelope(),
         nodes: [[1, 2]],
         edges: [],
         steps: [],
@@ -174,7 +184,7 @@ describe("parseWalkNetwork", () => {
   it("edgesの端点がnodesに無ければ拒否する", () => {
     expect(() =>
       parseWalkNetwork({
-        version: WALK_NETWORK_VERSION,
+        ...testWalkEnvelope(),
         nodes: [[1, 35695000, 139755000]],
         edges: [[1, 2]],
         steps: [],
@@ -185,7 +195,7 @@ describe("parseWalkNetwork", () => {
   it("同じノードIDの重複を拒否する", () => {
     expect(() =>
       parseWalkNetwork({
-        version: WALK_NETWORK_VERSION,
+        ...testWalkEnvelope(),
         nodes: [
           [1, 35695000, 139755000],
           [1, 35695100, 139755000],
@@ -199,7 +209,7 @@ describe("parseWalkNetwork", () => {
   it("stepsがなければ拒否する", () => {
     expect(() =>
       parseWalkNetwork({
-        version: WALK_NETWORK_VERSION,
+        ...testWalkEnvelope(),
         nodes: [[1, 35695000, 139755000]],
         edges: [],
       }),
@@ -209,7 +219,7 @@ describe("parseWalkNetwork", () => {
   it("stepsの端点がnodesに無ければ拒否する", () => {
     expect(() =>
       parseWalkNetwork({
-        version: WALK_NETWORK_VERSION,
+        ...testWalkEnvelope(),
         nodes: [[1, 35695000, 139755000]],
         edges: [],
         steps: [[1, 2]],
@@ -220,7 +230,7 @@ describe("parseWalkNetwork", () => {
   it("stepsの組がedgesになければ拒否する", () => {
     expect(() =>
       parseWalkNetwork({
-        version: WALK_NETWORK_VERSION,
+        ...testWalkEnvelope(),
         nodes: [
           [1, 35695000, 139755000],
           [2, 35695100, 139755000],
@@ -233,9 +243,19 @@ describe("parseWalkNetwork", () => {
 });
 
 describe("serializeWalkNetwork", () => {
+  it("封筒を先頭に書き出す", () => {
+    const text = serializeWalkNetwork(lineArtifact());
+    const lines = text.split("\n");
+
+    expect(lines[1]).toBe('  "version": 3,');
+    expect(lines[2]).toBe('  "generatedAt": "2026-11-20T00:00:00.000Z",');
+    expect(lines[3]).toBe('  "osmExtractAt": "2026-11-20T00:00:00.000Z",');
+    expect(lines[4]).toBe('  "inputsDigest": "0123456789abcdef",');
+  });
+
   it("1要素を1行に書き、IDの昇順に並べる", () => {
     const text = serializeWalkNetwork({
-      version: WALK_NETWORK_VERSION,
+      ...testWalkEnvelope(),
       nodes: [
         [9, 35696000, 139755000],
         [1, 35695000, 139755000],
@@ -252,7 +272,7 @@ describe("serializeWalkNetwork", () => {
 
   it("stepsを1要素1行で書き、IDの昇順に並べる", () => {
     const text = serializeWalkNetwork({
-      version: WALK_NETWORK_VERSION,
+      ...testWalkEnvelope(),
       nodes: [
         [1, 35695000, 139755000],
         [2, 35695100, 139755000],
@@ -635,9 +655,31 @@ describe("loadWalkNetwork", () => {
     expect(loaded.status).toBe("error");
   });
 
+  it("封筒がないartifactを拒否する", () => {
+    const loaded = loadWalkNetwork("data/walk-network.json", () =>
+      JSON.stringify({
+        ...testWalkEnvelope(),
+        nodes: [[1, 35695000, 139755000]],
+        edges: [],
+        steps: [],
+      }),
+    );
+
+    expect(loaded.status).toBe("success");
+
+    const withoutEnvelope = loadWalkNetwork("data/walk-network.json", () =>
+      JSON.stringify({
+        nodes: [[1, 35695000, 139755000]],
+        edges: [],
+        steps: [],
+      }),
+    );
+    expect(withoutEnvelope.status).toBe("error");
+  });
+
   it("必須の配列がないときは失敗を返す", () => {
     const loaded = loadWalkNetwork("data/walk-network.json", () =>
-      JSON.stringify({ version: WALK_NETWORK_VERSION }),
+      JSON.stringify(testWalkEnvelope()),
     );
 
     expect(loaded.status).toBe("error");
@@ -649,7 +691,7 @@ describe("loadWalkNetwork", () => {
   it("端点が欠けたエッジを拒否する", () => {
     const loaded = loadWalkNetwork("data/walk-network.json", () =>
       JSON.stringify({
-        version: WALK_NETWORK_VERSION,
+        ...testWalkEnvelope(),
         nodes: [[1, 35695000, 139755000]],
         edges: [[1, 99]],
         steps: [],

@@ -23,13 +23,15 @@ chmod 600 .env.local transit-config.json
 - `app-config.json`: 本番のクライアントアプリ設定です。`compose.prod.yml`と`npm run build`が読みます。テンプレートの開発用の値を配布先の値へ書き換えてください。
 - `app-config.local.json`: 開発のクライアントアプリ設定です。`compose.yml`と`npm run dev`が読みます。
 
+`npm run build` は場所artifactを生成します。OSM抽出から作る地点索引と徒歩ネットワークは、サーバの起動時に作ります。初回の起動は、OSM抽出133MBを取得するため時間がかかります。生成物の条件は[OSM由来の生成物の準備](prepare-data.md)を参照してください。
+
 以下は秘密を含む設定です。コミットをしないでください。権限を狭めてください。
 
 - `.env.local`: 開発用のサーバー設定です。秘密値を置きます。本番では必要ありません。
 - `.env`: 本番用のサーバー設定です。`compose.prod.yml`が読みます。開発では必要ありません。
 - `transit-config.json`: GTFS用のサーバー設定です。本番でも開発でも必要です。
 
-起動のたびに交通DBを破棄し、スキーマ作成・GTFS取込・検証後に配信を始めます。APIレート制限のカウンターもリセットします。GTFSの取得先は起動時に利用可能である必要があります。`sqlitePath` はコンテナ内の書込可能な場所を指定してください。ホストのDBをイメージへコピーしないよう、`.dockerignore` でSQLiteファイルを除外しています。独自の拡張子を使う場合は、その保存先も除外してください。
+起動のたびに交通DBを破棄し、スキーマ作成・GTFS取込・検証・OSM由来の生成物の準備のあとに配信を始めます。APIレート制限のカウンターもリセットします。GTFSの取得先は起動時に利用可能である必要があります。`sqlitePath` はコンテナ内の書込可能な場所を指定してください。ホストのDBをイメージへコピーしないよう、`.dockerignore` でSQLiteファイルを除外しています。独自の拡張子を使う場合は、その保存先も除外してください。
 
 ローカルGTFSを使う場合は、Composeの `volumes` にGTFS入力ディレクトリの読取専用マウントを追加し、`agencies[].path` にコンテナ内のパスを指定してください。設定ファイルだけをマウントしても、ホストのGTFSは参照できません。DBを入力ディレクトリへ配置しないでください。
 
@@ -61,6 +63,7 @@ docker compose restart app
 - `.env`をcontainerの環境変数へ渡します。
 - `NODE_ENV=production`を設定します。
 - `cloudflared`を同じnetworkで起動し、`CLOUDFLARE_TUNNEL_TOKEN`を使います。
+- `data/state`を名前付きボリューム `data-state` に載せます。生成物と取得物がコンテナの作り直しをまたいで残ります。
 
 以下のコマンドで本番コンテナをビルド・起動します。
 
@@ -74,13 +77,19 @@ docker compose -f compose.prod.yml up --build -d
 docker compose -f compose.prod.yml down
 ```
 
+生成物と取得物を消すときは `-v` を付けます。次の起動でOSM抽出を取得し直します。
+
+```bash
+docker compose -f compose.prod.yml down -v
+```
+
 時刻表の更新後は、次を実行してください。
 
 ```bash
 docker compose -f compose.prod.yml restart app
 ```
 
-取込・検証に失敗した起動では配信を始めません。旧DBへは戻りません。ログで原因を確認して入力や権限を直し、起動し直してください。`restart: unless-stopped` の本番構成は失敗後も再起動を試みるため、調査中は `docker compose -f compose.prod.yml stop app` で停止できます。
+取込・検証・生成物の準備に失敗した起動では配信を始めません。旧DBへは戻りません。ログで原因を確認して入力や権限を直し、起動し直してください。`restart: unless-stopped` の本番構成は失敗後も再起動を試みるため、調査中は `docker compose -f compose.prod.yml stop app` で停止できます。
 
 ## セキュリティ更新時の再取得と確認
 

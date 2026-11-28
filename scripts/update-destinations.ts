@@ -23,7 +23,11 @@ import {
 import type { StopPosition } from "../src/lib/transit/stop-selection";
 import { getWalkAccessIndex, type WalkAccessStop } from "../src/lib/transit/stop-access";
 import { walkAccessLevel } from "../src/lib/transit/walk-access-level";
-import { getWalkNetwork, type WalkGraph } from "../src/lib/transit/walk-network";
+import {
+  getWalkNetwork,
+  WALK_NETWORK_PATH,
+  type WalkGraph,
+} from "../src/lib/transit/walk-network";
 
 export interface DestinationCatalogTransportResponse {
   ok: boolean;
@@ -383,7 +387,7 @@ async function runCli(): Promise<void> {
       transport: fetchFromNetwork,
       loadStops: loadStopsFromDatabase,
       walkGraph: () =>
-        getWalkNetwork(resolve(projectRoot, "data", "walk-network.json")),
+        getWalkNetwork(resolve(projectRoot, WALK_NETWORK_PATH)),
       readExistingCatalog: () => readExistingCatalogFile(catalogPath),
       writeCatalog: (catalog) => writeCatalogAtomically(catalog, catalogPath),
       report: (message) => {

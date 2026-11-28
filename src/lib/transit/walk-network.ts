@@ -8,12 +8,12 @@ import { join } from "node:path";
  * エッジの長さは保存しない。両端の座標からハバーサインで求めるため、
  * 座標と長さが食い違う余地を残さない。
  *
- * version 2は階段を`steps`に持つ。`edges`の行は変えないため、階段の付け替え
- * だけが差分になる。version 1のartifactは階段の情報を持たないため受け付けない。
+ * version 2で階段を`steps`に持たせ、version 3で封筒を足した。封筒は先頭に置き、
+ * 生成物を使い回すかを判定する。封筒を持たないartifactは受け付けない。
  */
-export const WALK_NETWORK_VERSION = 2;
+export const WALK_NETWORK_VERSION = 3;
 
-export const WALK_NETWORK_PATH = join("data", "walk-network.json");
+export const WALK_NETWORK_PATH = join("data", "state", "walk-network.json");
 
 /** `[OSMノードID, 緯度×10^6, 経度×10^6]`。 */
 export type WalkNetworkNodeRow = [number, number, number];
@@ -21,8 +21,16 @@ export type WalkNetworkNodeRow = [number, number, number];
 /** 両端のOSMノードIDの組。`a`は`b`より小さい。 */
 export type WalkNetworkEdgeRow = [number, number];
 
-export interface WalkNetworkArtifact {
+export interface WalkNetworkEnvelope {
   version: number;
+  generatedAt: string;
+  /** 生成に使ったOSM抽出の取得日時。 */
+  osmExtractAt: string;
+  /** 停留所と場所artifactの地点から作った入力のダイジェスト。 */
+  inputsDigest: string;
+}
+
+export interface WalkNetworkArtifact extends WalkNetworkEnvelope {
   nodes: WalkNetworkNodeRow[];
   edges: WalkNetworkEdgeRow[];
   /** 階段であるエッジ。`edges`の部分集合。 */
@@ -155,6 +163,7 @@ export function parseWalkNetwork(value: unknown): WalkNetworkArtifact {
   if (value.version !== WALK_NETWORK_VERSION) {
     fail(`version は ${WALK_NETWORK_VERSION} である必要があります`);
   }
+  const envelope = readEnvelope(value);
   if (!Array.isArray(value.nodes)) {
     fail("nodes は配列である必要があります");
   }
@@ -184,7 +193,22 @@ export function parseWalkNetwork(value: unknown): WalkNetworkArtifact {
     }
     return [a, b] as WalkNetworkEdgeRow;
   });
-  return { version: WALK_NETWORK_VERSION, nodes, edges, steps };
+  return { ...envelope, nodes, edges, steps };
+}
+
+function readEnvelope(value: Record<string, unknown>): WalkNetworkEnvelope {
+  for (const key of ["generatedAt", "osmExtractAt", "inputsDigest"] as const) {
+    const raw = value[key];
+    if (typeof raw !== "string" || raw.trim().length === 0) {
+      fail(`${key} は空でない文字列である必要があります`);
+    }
+  }
+  return {
+    version: WALK_NETWORK_VERSION,
+    generatedAt: value.generatedAt as string,
+    osmExtractAt: value.osmExtractAt as string,
+    inputsDigest: value.inputsDigest as string,
+  };
 }
 
 /**
@@ -205,6 +229,9 @@ export function serializeWalkNetwork(artifact: WalkNetworkArtifact): string {
   return [
     "{",
     `  "version": ${WALK_NETWORK_VERSION},`,
+    `  "generatedAt": ${JSON.stringify(artifact.generatedAt)},`,
+    `  "osmExtractAt": ${JSON.stringify(artifact.osmExtractAt)},`,
+    `  "inputsDigest": ${JSON.stringify(artifact.inputsDigest)},`,
     '  "nodes": [',
     nodeLines.join(",\n"),
     "  ],",

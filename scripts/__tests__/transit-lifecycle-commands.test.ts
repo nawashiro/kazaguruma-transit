@@ -16,11 +16,21 @@ async function waitFor(predicate: () => boolean): Promise<void> {
   }
 }
 
+it.each(["dev", "start"])("%s runs GTFS import, data preparation, then the server", async (command) => {
+  expect(scripts[command]).toContain("npm run prepare-data");
+  expect(scripts[command].indexOf("npm run import-gtfs")).toBeLessThan(
+    scripts[command].indexOf("npm run prepare-data"),
+  );
+  expect(scripts[command].indexOf("npm run prepare-data")).toBeLessThan(
+    scripts[command].indexOf("next "),
+  );
+});
+
 it.each(["dev", "start"])("%s waits for rebuild and refuses to serve after failure", async (command) => {
   const cwd = mkdtempSync(path.join(tmpdir(), "transit-command-"));
   const bin = path.join(cwd, "node_modules/.bin");
   mkdirSync(bin, { recursive: true });
-  writeFileSync(path.join(cwd, "package.json"), JSON.stringify({scripts: { [command]: scripts[command], "import-gtfs": scripts["import-gtfs"] }}));
+  writeFileSync(path.join(cwd, "package.json"), JSON.stringify({scripts: { [command]: scripts[command], "import-gtfs": scripts["import-gtfs"], "prepare-data": "tsx scripts/prepare-data.ts" }}));
   const events = path.join(cwd, "events");
   const release = path.join(cwd, "release");
   for (const name of ["prisma", "tsx", "next"]) {
@@ -31,7 +41,8 @@ it.each(["dev", "start"])("%s waits for rebuild and refuses to serve after failu
       const event = ${JSON.stringify(name)} + ':' + args.join(' ');
       fs.appendFileSync(${JSON.stringify(events)}, event + '\\n');
       if (${JSON.stringify(name)} === 'tsx') {
-        if (args[0] !== 'scripts/import-gtfs.ts') process.exit(9);
+        if (args[0] !== 'scripts/import-gtfs.ts' && args[0] !== 'scripts/prepare-data.ts') process.exit(9);
+        if (args[0] === 'scripts/prepare-data.ts') process.exit(0);
         const timer = setInterval(() => {
           if (fs.existsSync(${JSON.stringify(release)})) {
             clearInterval(timer);
@@ -61,10 +72,12 @@ it.each(["dev", "start"])("%s waits for rebuild and refuses to serve after failu
         const recorded = readFileSync(events, "utf8");
         if (status === 0) {
           expect({exitStatus, output: output.join("")}).toEqual({exitStatus: 0, output: expect.any(String)});
-          expect(recorded.indexOf("next:")).toBeGreaterThan(recorded.indexOf("rebuild:0"));
+          expect(recorded.indexOf("tsx:scripts/prepare-data.ts")).toBeGreaterThan(recorded.indexOf("rebuild:0"));
+          expect(recorded.indexOf("next:")).toBeGreaterThan(recorded.indexOf("tsx:scripts/prepare-data.ts"));
         } else {
           expect(exitStatus).not.toBe(0);
           expect(recorded).not.toContain("next:");
+          expect(recorded).not.toContain("tsx:scripts/prepare-data.ts");
         }
       } finally {
         child.kill();
@@ -74,6 +87,59 @@ it.each(["dev", "start"])("%s waits for rebuild and refuses to serve after failu
     rmSync(cwd, {recursive: true, force: true});
   }
 }, 30_000);
+
+it.each(["dev", "start"])(
+  "%s refuses to serve and names the source when data preparation fails",
+  async (command) => {
+    const cwd = mkdtempSync(path.join(tmpdir(), "transit-prepare-failure-"));
+    const bin = path.join(cwd, "node_modules/.bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(
+      path.join(cwd, "package.json"),
+      JSON.stringify({
+        scripts: {
+          [command]: scripts[command],
+          "import-gtfs": scripts["import-gtfs"],
+          "prepare-data": "tsx scripts/prepare-data.ts",
+        },
+      }),
+    );
+    const events = path.join(cwd, "events");
+    for (const name of ["prisma", "tsx", "next"]) {
+      const filename = path.join(bin, name);
+      writeFileSync(
+        filename,
+        `#!${process.execPath}\n
+        const fs = require('node:fs');
+        const args = process.argv.slice(2);
+        fs.appendFileSync(${JSON.stringify(events)}, ${JSON.stringify(name)} + ':' + args.join(' ') + '\\n');
+        if (${JSON.stringify(name)} === 'tsx' && args[0] === 'scripts/prepare-data.ts') {
+          process.stderr.write('OSM抽出の取得に失敗しました (503): https://osm.download.movisda.io/admin/JP-13-latest.osm.pbf\\n');
+          process.exit(1);
+        }
+      `,
+      );
+      chmodSync(filename, 0o755);
+    }
+    try {
+      const child = spawn("npm", ["run", command], { cwd, stdio: "pipe" });
+      const output: string[] = [];
+      child.stdout.on("data", (data) => output.push(String(data)));
+      child.stderr.on("data", (data) => output.push(String(data)));
+      const exitStatus = await new Promise<number | null>((resolve) =>
+        child.on("close", resolve),
+      );
+      const recorded = readFileSync(events, "utf8");
+
+      expect(exitStatus).not.toBe(0);
+      expect(recorded).not.toContain("next:");
+      expect(output.join("")).toContain("osm.download.movisda.io");
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  },
+  30_000,
+);
 
 it("build does not invoke GTFS or modify the runtime database", async () => {
   const cwd = mkdtempSync(path.join(tmpdir(), "transit-build-"));

@@ -26,7 +26,12 @@ export const OSM_SOURCE: GeocodeIndexSource["osm"] = {
 };
 
 export interface BuildIndexInput {
-  generatedAt: string;
+  envelope: {
+    version: number;
+    generatedAt: string;
+    osmExtractAt: string;
+    inputsDigest: string;
+  };
   isjVersion: string | null;
   blocks: GeocodeIndex["blocks"];
   boundary: TownBoundary[];
@@ -84,7 +89,9 @@ export function buildGeocodeIndex(input: BuildIndexInput): BuildIndexResult {
   return {
     index: {
       version: GEOCODE_INDEX_VERSION,
-      generatedAt: input.generatedAt,
+      generatedAt: input.envelope.generatedAt,
+      osmExtractAt: input.envelope.osmExtractAt,
+      inputsDigest: input.envelope.inputsDigest,
       source: {
         isj: {
           ...ISJ_SOURCE,

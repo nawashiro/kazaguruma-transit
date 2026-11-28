@@ -1,9 +1,9 @@
 import {
   buildWalkGraph,
-  WALK_NETWORK_VERSION,
   type WalkGraph,
   type WalkNetworkArtifact,
 } from "../walk-network";
+import { testWalkEnvelope } from "./walk-network-envelope";
 
 const KM_PER_LAT_DEGREE = 111.195;
 const KM_PER_LNG_DEGREE = 111.195 * Math.cos((35.69 * Math.PI) / 180);
@@ -51,7 +51,7 @@ export function createGridWalkGraph(
     }
   }
   const artifact: WalkNetworkArtifact = {
-    version: WALK_NETWORK_VERSION,
+    ...testWalkEnvelope(),
     nodes,
     edges,
     steps,

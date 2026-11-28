@@ -1,8 +1,8 @@
 # 地点索引の更新
 
-住所・名前の検索とGPSの逆引きは、`data/geocode-index.json` に置いた索引だけを使います。実行時に外部のジオコーディングサービスへ問い合わせません。
+住所・名前の検索とGPSの逆引きは、`data/state/geocode-index.json` に置いた索引だけを使います。実行時に外部のジオコーディングサービスへ問い合わせません。
 
-索引はリポジトリで管理しています。クローン直後から検索が動くようにするためで、ビルドや起動のたびに外部から取り直しません。
+索引はOSM抽出から作る派生物で、ライセンスがコードと異なるため、リポジトリでは管理しません。`data/state/` はGit管理外で、本番コンテナではボリュームに載せます。生成の条件と置き場所は[OSM由来の生成物](prepare-data.md)を参照してください。
 
 ## 出典
 
@@ -34,7 +34,7 @@
 3. 生成結果を確認します。
 
    ```bash
-   node -e "const i=require('./data/geocode-index.json');console.log('街区',i.blocks.length,'名前',i.names.length)"
+   node -e "const i=require('./data/state/geocode-index.json');console.log('街区',i.blocks.length,'名前',i.names.length,'生成',i.generatedAt,'抽出',i.osmExtractAt)"
    ```
 
    索引の内容が前回と同じ場合、コマンドは `索引に変更はありません` と報告し、ファイルを書き換えません。`generatedAt` だけが変わることを理由に差分は出ません。
@@ -43,12 +43,14 @@
 
 ## OSM抽出のキャッシュ
 
-OSM抽出は133MBあるため、`data/.cache/JP-13-latest.osm.pbf` に取得物を置き、24時間以内なら再利用します。`data/.cache/` はGit管理外です。同じ抽出は[徒歩ネットワークの更新](update-walk-network.md)でも使います。
+OSM抽出は133MBあるため、`data/state/cache/JP-13-latest.osm.pbf` に取得物を置き、30日以内なら再利用します。`data/state/` はGit管理外です。同じ抽出は[徒歩ネットワークの更新](update-walk-network.md)でも使います。
+
+位置参照情報のZIP（33KB）も `data/state/cache/` に置き、同じく30日再利用します。
 
 取得をやり直すときは、キャッシュを消してから実行します。
 
 ```bash
-rm -rf data/.cache
+rm -rf data/state/cache
 npm run update-geocode-index
 ```
 
@@ -60,10 +62,14 @@ GEOCODE_OSM_PBF=/path/to/JP-13-latest.osm.pbf npm run update-geocode-index
 
 ## 索引の中身
 
+- `version`: 形式の版。現在は2です。
+- `generatedAt`: 索引を生成した日時。
+- `osmExtractAt`: 生成に使ったOSM抽出を取得した日時。
+- `inputsDigest`: 停留所と場所artifactの地点から作った入力のダイジェスト。値が変われば索引を作り直します。
 - `blocks`: 位置参照情報の街区代表点。町名・丁目・街区符号・座標を持ちます。
 - `names`: 名前索引。`name` と別名（`official_name`、`alt_name`、`short_name`、`name:ja`）、座標、種別を持ちます。
 - `boundary`: 町字ポリゴン。千代田区の内外を判定し、逆引きの対象を区外へ広げません。
-- `source` / `generatedAt`: 出典と生成日時。
+- `source`: 出典。
 
 配列の要素は1行ずつ書き出します。1行のJSONでは差分が全体の置換になり、どの地点が変わったかをレビューできないためです。git のリポジトリサイズへの影響はありません（圧縮チャンク単位で差分を取るため）。
 
@@ -75,18 +81,18 @@ GEOCODE_OSM_PBF=/path/to/JP-13-latest.osm.pbf npm run update-geocode-index
 
 ## 索引が古い場合
 
-索引は生成時点のスナップショットです。次のような場合は再生成してください。
+索引は生成時点のスナップショットです。起動の準備は、版・30日・入力のダイジェストを確かめ、食い違えば作り直します。次のような場合は `npm run prepare-data` で明示的に作り直してください。
 
 - 公開データセットに施設が追加された
 - OSMで施設名や住所が修正された
 - 位置参照情報の新しい版が出た（`scripts/update-geocode-index.ts` の `ISJ_URI` を更新）
 
-索引が壊れている、または存在しない場合、`/api/geocode` は500を返します。外部サービスへは問い合わせません。
+索引が壊れている、または存在しない場合、`/api/geocode` は500を返します。外部サービスへは問い合わせません。索引が無いのは起動の準備を経ていない場合です。`npm run prepare-data` を実行してください。
 
 ## 地点検索の徒歩距離
 
-`/api/geocode` は、検索候補と逆引きの応答に最寄り停留所までの徒歩距離（メートル、`walkMeters`）を加えます。距離は索引に保存せず、実行時に `data/walk-network.json` と交通DBの停留所から求めます。経路検索の停留所選択と同じ徒歩ネットワークを使います。
+`/api/geocode` は、検索候補と逆引きの応答に最寄り停留所までの徒歩距離（メートル、`walkMeters`）を加えます。距離は索引に保存せず、実行時に `data/state/walk-network.json` と交通DBの停留所から求めます。経路検索の停留所選択と同じ徒歩ネットワークを使います。
 
 徒歩ネットワークを読み込めない、または停留所を読めないときは、`walkMeters` を付けずに地点検索そのものは成功させます。距離を知らせられないことより、地点を選べないことの方が困るためです。
 
-`data/.cache/`（OSM抽出の取得物）はGit管理外です。索引だけを追跡し、133MBの生データは追跡しません。
+`data/state/`（生成物と取得物）はGit管理外です。索引も133MBの生データも追跡しません。

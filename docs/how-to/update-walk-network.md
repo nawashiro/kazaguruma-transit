@@ -1,8 +1,8 @@
 # 徒歩ネットワークの更新
 
-経路検索の徒歩距離は、`data/walk-network.json` に置いた歩行ネットワークを使います。直線距離に係数を掛ける近似は使いません。
+経路検索の徒歩距離は、`data/state/walk-network.json` に置いた歩行ネットワークを使います。直線距離に係数を掛ける近似は使いません。
 
-ネットワークはリポジトリで管理しています。ビルドや起動のたびに外部から取り直しません。
+ネットワークはOSM抽出から作る派生物で、ライセンスがコードと異なるため、リポジトリでは管理しません。`data/state/` はGit管理外で、本番コンテナではボリュームに載せます。生成の条件と置き場所は[OSM由来の生成物](prepare-data.md)を参照してください。
 
 ## 出典
 
@@ -31,16 +31,16 @@
 3. 生成結果を確認します。
 
    ```bash
-   node -e "const n=require('./data/walk-network.json');console.log('ノード',n.nodes.length,'エッジ',n.edges.length,'階段',n.steps.length)"
+   node -e "const n=require('./data/state/walk-network.json');console.log('ノード',n.nodes.length,'エッジ',n.edges.length,'階段',n.steps.length,'生成',n.generatedAt,'抽出',n.osmExtractAt)"
    ```
 
-   内容が前回と同じ場合、コマンドは `徒歩ネットワークに変更はありません` と報告し、ファイルを書き換えません。
+   内容が前回と同じ場合、コマンドは `徒歩ネットワークに変更はありません` と報告し、ファイルを書き換えません。封筒だけが変わっても書き換えません。
 
 4. 経路検索を確認します。開発サーバーを起動し、徒歩時間と使用停留所が表示されることを確かめます。
 
 ## OSM抽出のキャッシュ
 
-OSM抽出は133MBあるため、`data/.cache/JP-13-latest.osm.pbf` を地点索引と共用します。24時間以内の取得物を再利用します。`data/.cache/` はGit管理外です。
+OSM抽出は133MBあるため、`data/state/cache/JP-13-latest.osm.pbf` を地点索引と共用します。30日以内の取得物を再利用します。`data/state/` はGit管理外です。
 
 手元のPBFを使うときは `GEOCODE_OSM_PBF` にパスを指定します。
 
@@ -50,6 +50,10 @@ GEOCODE_OSM_PBF=/path/to/JP-13-latest.osm.pbf npm run update-walk-network
 
 ## ネットワークの中身
 
+- `version`: 形式の版。現在は3です。
+- `generatedAt`: ネットワークを生成した日時。
+- `osmExtractAt`: 生成に使ったOSM抽出を取得した日時。
+- `inputsDigest`: 停留所と場所artifactの地点から作った入力のダイジェスト。値が変われば作り直します。
 - `nodes`: `[OSMノードID, 緯度×10^6, 経度×10^6]` の配列。
 - `edges`: 両端のOSMノードIDの組 `[a, b]` の配列。長さは座標から計算します。
 - `steps`: `edges`のうち階段であるものの組 `[a, b]` の配列。`edges`の部分集合です。
@@ -66,7 +70,7 @@ GEOCODE_OSM_PBF=/path/to/JP-13-latest.osm.pbf npm run update-walk-network
 
 ## artifactのversion
 
-`version`は2です。version 1のartifactは階段の情報を持たないため、読み込みに失敗します。コードを更新したら、`npm run update-walk-network`でartifactを作り直してください。
+`version`は3です。version 2以前のartifactは封筒を持たないため、読み込みに失敗します。コードを更新したら、`npm run prepare-data` か `npm run update-walk-network` でartifactを作り直してください。
 
 ## 使うhighway
 
@@ -74,4 +78,4 @@ GEOCODE_OSM_PBF=/path/to/JP-13-latest.osm.pbf npm run update-walk-network
 
 ## ネットワークが読めない場合
 
-`data/walk-network.json` がない、または形式が不正な場合、`/api/transit` の経路検索はエラーを返します。直線距離による判定へは切り替えません。切り替えると、artifactの更新漏れが精度の低い答えとして静かに現れ、気づけなくなるためです。
+`data/state/walk-network.json` がない、または形式が不正な場合、`/api/transit` の経路検索はエラーを返します。直線距離による判定へは切り替えません。切り替えると、artifactの更新漏れが精度の低い答えとして静かに現れ、気づけなくなるためです。

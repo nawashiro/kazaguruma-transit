@@ -12,10 +12,10 @@ import {
   getWalkNetwork,
   prepareWalkSearch,
   walkLeg,
-  WALK_NETWORK_VERSION,
   type WalkGraph,
   type WalkNetworkArtifact,
 } from "../walk-network";
+import { testWalkEnvelope } from "../test-support/walk-network-envelope";
 
 const CENTER = { lat: 35.69, lng: 139.75 };
 const graph = createGridWalkGraph(CENTER);
@@ -100,7 +100,7 @@ describe("WalkAccessIndexの階段判定", () => {
     const [northEastLat, northEastLng] = micro(0.01, 0.005);
     const [northWestLat, northWestLng] = micro(0.01, -0.005);
     return {
-      version: WALK_NETWORK_VERSION,
+      ...testWalkEnvelope(),
       nodes: [
         [1, lat, lng],
         [2, northEastLat, northEastLng],

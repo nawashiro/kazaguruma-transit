@@ -105,6 +105,15 @@ describe("readArtifactNames", () => {
   });
 });
 
+function ENVELOPE(generatedAt: string) {
+  return {
+    version: 2,
+    generatedAt,
+    osmExtractAt: "2026-11-20T00:00:00.000Z",
+    inputsDigest: "0123456789abcdef",
+  };
+}
+
 describe("buildGeocodeIndex", () => {
   const boundary = readTownBoundary(TOWN);
   const artifactNames = readArtifactNames(ARTIFACT);
@@ -114,7 +123,7 @@ describe("buildGeocodeIndex", () => {
 
   it("出典と生成日時を先頭に持つ索引を作る", () => {
     const { index, counts } = buildGeocodeIndex({
-      generatedAt: "2026-11-24T00:00:00.000Z",
+      envelope: ENVELOPE("2026-11-24T00:00:00.000Z"),
       isjVersion: "24.0a",
       blocks,
       boundary,
@@ -143,7 +152,7 @@ describe("buildGeocodeIndex", () => {
 
   it("版が無ければ既定の版を使う", () => {
     const { index } = buildGeocodeIndex({
-      generatedAt: "2026-11-24T00:00:00.000Z",
+      envelope: ENVELOPE("2026-11-24T00:00:00.000Z"),
       isjVersion: null,
       blocks,
       boundary,
@@ -156,7 +165,7 @@ describe("buildGeocodeIndex", () => {
 
   it("索引のダイジェストは生成日時に依存しない", () => {
     const first = buildGeocodeIndex({
-      generatedAt: "2026-11-24T00:00:00.000Z",
+      envelope: ENVELOPE("2026-11-24T00:00:00.000Z"),
       isjVersion: "24.0a",
       blocks,
       boundary,
@@ -165,7 +174,7 @@ describe("buildGeocodeIndex", () => {
       osm: [],
     });
     const second = buildGeocodeIndex({
-      generatedAt: "2027-01-01T00:00:00.000Z",
+      envelope: ENVELOPE("2027-01-01T00:00:00.000Z"),
       isjVersion: "24.0a",
       blocks,
       boundary,
@@ -178,7 +187,7 @@ describe("buildGeocodeIndex", () => {
 
   it("内容が変わればダイジェストも変わる", () => {
     const base = buildGeocodeIndex({
-      generatedAt: "2026-11-24T00:00:00.000Z",
+      envelope: ENVELOPE("2026-11-24T00:00:00.000Z"),
       isjVersion: "24.0a",
       blocks,
       boundary,
@@ -187,7 +196,7 @@ describe("buildGeocodeIndex", () => {
       osm: [],
     });
     const withStop = buildGeocodeIndex({
-      generatedAt: "2026-11-24T00:00:00.000Z",
+      envelope: ENVELOPE("2026-11-24T00:00:00.000Z"),
       isjVersion: "24.0a",
       blocks,
       boundary,

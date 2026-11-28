@@ -95,7 +95,7 @@ function WalkLink({
     return <a href={href} target="_blank" rel="noopener noreferrer" className="link">徒歩で移動(Googleマップ)</a>;
   }
   return (
-    <div className="min-w-0">
+    <div className="flex min-w-0 flex-col gap-2">
       <a href={href} target="_blank" rel="noopener noreferrer" className="link">徒歩で移動(Googleマップ)</a>
       {walkMeters !== undefined && (
         <p className="flex flex-wrap items-center gap-2 text-base">

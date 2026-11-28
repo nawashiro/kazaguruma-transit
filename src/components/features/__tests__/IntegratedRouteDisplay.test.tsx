@@ -322,6 +322,30 @@ describe("IntegratedRouteDisplay", () => {
     );
   });
 
+  it("徒歩区間の行と行の間に余白を空ける", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkMeters={537}
+        destinationWalkMeters={120}
+        originWalkHasSteps
+      />,
+    );
+
+    const distanceLine = screen.getByText("537m").closest("p") as HTMLElement;
+    const stepsLine = screen.getByText("階段あり").closest("p") as HTMLElement;
+    const block = distanceLine.parentElement as HTMLElement;
+
+    // リンク、距離の行、階段の行を縦に積み、行の間をgapで空ける。
+    expect(stepsLine.parentElement).toBe(block);
+    expect(stepsLine).not.toBe(distanceLine);
+    expect(block).toHaveClass("flex-col", "gap-2");
+  });
+
   it("距離も遠さもない区間では階段の警告だけを1行で出す", () => {
     render(
       <IntegratedRouteDisplay

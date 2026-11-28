@@ -43,7 +43,7 @@ npm run prepare-data -- --force
 
 ## 起動時の流れ
 
-`npm run dev` と `npm start` は、GTFSの取込のあとに `npm run prepare-data` を実行し、そのあとでサーバを起動します。停留所はGTFSの取込のあとでしか確定しないため、この順序を変えません。
+`npm run dev` と `npm start` はGTFSの取込のあとに `npm run prepare-data` を実行し、そのあとでサーバを起動します。停留所はGTFSの取込のあとでしか確定しないため、この順序を変えません。
 
 ```
 prisma generate
@@ -56,7 +56,7 @@ next start
 
 ## 生成物の中身
 
-両方の生成物は、先頭に封筒を持ちます。
+両方の生成物は先頭に封筒を持ちます。
 
 - `version`: 形式の版。
 - `generatedAt`: 生成した日時。

@@ -47,7 +47,7 @@
 
 - [x] 8.1 `docs/how-to/separate-osm-history.md`を新設し、`git bundle`での退避、`uvx git-filter-repo`の実行、タグ`v2.3.0`の書き換え、force push、作業者への再クローン依頼を手順として書く。実行前の確認として、`git log --all -- data/walk-network.json data/geocode-index.json`の件数を記録する手順を入れる。
 - [x] 8.2 追跡から2ファイルを外すコミットを作り、`npm run prepare-data`後に`data/state/`だけが生成され、`git status`が汚れないことを確認する。
-- [ ] 8.3 clone上で手順を一度通し、`git filter-repo`の後に`git log --all -- data/walk-network.json data/geocode-index.json`が空になり、`git count-objects -vH`の`size-pack`が減ることを確認する。
+- [x] 8.3 clone上で手順を一度通し、`git filter-repo`の後に`git log --all -- data/walk-network.json data/geocode-index.json`が空になり、`git count-objects -vH`の`size-pack`が減ることを確認する。
 
 ## 9. 統合確認
 

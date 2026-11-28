@@ -97,11 +97,17 @@ function WalkLink({
   return (
     <div className="min-w-0">
       <a href={href} target="_blank" rel="noopener noreferrer" className="link">徒歩で移動(Googleマップ)</a>
-      <p className="flex flex-wrap items-center gap-2 text-base">
-        <StepsWarning containsSteps={containsSteps} />
-        {walkMeters !== undefined && hasWalkWarning(walkMeters) && <WalkWarning walkMeters={walkMeters} />}
-        <WalkDistance walkMeters={walkMeters} />
-      </p>
+      {walkMeters !== undefined && (
+        <p className="flex flex-wrap items-center gap-2 text-base">
+          {hasWalkWarning(walkMeters) && <WalkWarning walkMeters={walkMeters} />}
+          <WalkDistance walkMeters={walkMeters} />
+        </p>
+      )}
+      {containsSteps && (
+        <p className="text-base">
+          <StepsWarning containsSteps={containsSteps} />
+        </p>
+      )}
     </div>
   );
 }

@@ -96,7 +96,7 @@ export interface WalkRoute {
 
 `Journey`には持たせない。`Journey`の`originWalkPath`はPDFが折れ線を必要とするため乗せているが、階段の有無は結果画面だけが使う。`originWalkMeters`と同じ1か所に置けば、2つの値が食い違う余地が残らない。
 
-`IntegratedRouteDisplay`の`WalkLink`は`walkMeters`に加えて`containsSteps`を受け取る。表示は「バス停から遠い」と同じ行に、`badge badge-warning`の`階段あり`を置く。バッジは文字を含むため、色だけで伝えない。距離を求めた区間だけがバッジを持つ。
+`IntegratedRouteDisplay`の`WalkLink`は`walkMeters`に加えて`containsSteps`を受け取る。距離と「バス停から遠い」を1行にまとめ、`badge badge-warning`の`階段あり`はその次の行に置く。1行に3つの要素を並べると、狭い画面でどれが距離の注記か読み取りにくい。階段は遠さとは別の障害なので、行を分けて読ませる。バッジは文字を含むため、色だけで伝えない。距離を求めた区間だけが距離の行を持ち、階段の警告は距離がなくても出る。
 
 PDFは`walkPaths`だけを受け取る今の契約を変えない。
 

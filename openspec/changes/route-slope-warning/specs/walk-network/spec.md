@@ -4,15 +4,16 @@
 
 ### Requirement: 徒歩ネットワークartifactの形式
 
-徒歩ネットワークは、リポジトリに置く生成物`data/walk-network.json`として保持しなければならない（MUST）。ファイルはノード、エッジ、階段エッジ、坂エッジの4つの配列を持ち、ノードは`[OSMノードID, 緯度×10^6, 経度×10^6]`、エッジは両端のOSMノードIDの組`[a, b]`、階段エッジと坂エッジは該当するエッジの組`[a, b]`とする（MUST）。階段エッジと坂エッジは必ずエッジにも含まれる（MUST）。エッジの長さは両端の座標からハバーサインで求める。1要素を1行に書き、要素の並びはIDの昇順とする（MUST）。
+徒歩ネットワークは、Git管理外の`data/state/walk-network.json`へ起動時に生成する生成物として保持しなければならない（MUST）。ファイルはノード、エッジ、階段エッジ、坂エッジの4つの配列を持ち、ノードは`[OSMノードID, 緯度×10^6, 経度×10^6]`、エッジは両端のOSMノードIDの組`[a, b]`、階段エッジと坂エッジは該当するエッジの組`[a, b]`とする（MUST）。階段エッジと坂エッジは必ずエッジにも含まれる（MUST）。エッジの長さは両端の座標からハバーサインで求める。1要素を1行に書き、要素の並びはIDの昇順とする（MUST）。ファイルは、`version`、`generatedAt`、`osmExtractAt`、`inputsDigest` を持つ封筒を含む（MUST）。`version`は読み込み側のコードが定める版と一致しなければならない（MUST）。
 
 #### Scenario: 徒歩ネットワークを読む
 
-- **WHEN** 実行時が`data/walk-network.json`を読む
+- **WHEN** 実行時が`data/state/walk-network.json`を読む
 - **THEN** ノードのOSMノードIDと座標、およびエッジの両端のIDが得られる
 - **THEN** エッジのうち階段であるものの一覧が得られる
 - **THEN** エッジのうち勾配8%超の坂を含むものの一覧が得られる
 - **THEN** 各エッジの長さは両端の座標から計算できる
+- **THEN** 封筒から`version`、`generatedAt`、`osmExtractAt`、`inputsDigest` が得られる
 
 #### Scenario: 同じ入力から作り直す
 
@@ -32,6 +33,11 @@
 #### Scenario: 坂エッジの配列がない
 
 - **WHEN** artifactに坂エッジの配列がない
+- **THEN** artifactの形式が不正であるとして読み込みに失敗する
+
+#### Scenario: 封筒のないartifactを読む
+
+- **WHEN** 封筒を持たない、または`version`がコードの版と異なる徒歩ネットワークを読む
 - **THEN** artifactの形式が不正であるとして読み込みに失敗する
 
 ## ADDED Requirements

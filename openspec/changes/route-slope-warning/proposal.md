@@ -7,7 +7,7 @@
 ## What Changes
 
 - 徒歩ネットワークのartifactをv4にし、勾配8%超の坂を含むエッジの一覧`steep`を加える。**BREAKING** 既存のv3 artifactは読み込みに失敗し、`npm run prepare-data` での再生成が必要になる。
-- 起動時の準備（`npm run prepare-data`）の生成で、国土地理院の標高タイル（5mメッシュ。欠測は10mメッシュで補う）を取得し、道に沿った20m区間の高低差から勾配を求める。取得物は`data/state/cache/`へ置き、リポジトリへコミットしない。artifactの保管と再利用は、`osm-artifact-lifecycle`に従う。
+- 起動時の準備（`npm run prepare-data`）の生成で、国土地理院の標高タイル（5mメッシュ。値がない画素は10mメッシュで補う）を取得し、道に沿った20m区間の高低差から勾配を求める。取得物は`data/state/cache/dem/`へ置き、30日以内なら再利用する。置き場所と再利用は、`osm-artifact-lifecycle`に従う。
 - 徒歩経路が坂を通るかを`containsSteepSlope`として返し、経路APIの応答と結果画面へ渡す。既存の項目は変えない。
 - 結果ページの「徒歩で移動(Googleマップ)」の直下で、「階段あり」の次の行に、黄色いバッジ「勾配8%超の坂あり」を出す。
 - 経路の選択は変えない。坂は連続量であり、階段のような同距離の比較に載せない。
@@ -26,8 +26,8 @@
 
 ## Impact
 
-`src/lib/transit/walk-network.ts`、`scripts/lib/osm-walk-extract.ts`、`scripts/lib/dem-tile.ts`（新規）、`scripts/lib/slope-extract.ts`（新規）、`scripts/lib/walk-network-build.ts`、`scripts/update-walk-network.ts`、`src/lib/transit/transit-service.ts`、`src/lib/transit/route-result-model.ts`、`src/types/core.ts`、`src/components/features/IntegratedRouteDisplay.tsx`、`src/components/features/WalkDistance.tsx`、`src/lib/license/openDataLicenses.json`、`docs/how-to/update-walk-network.md`。
+`src/lib/transit/walk-network.ts`、`scripts/lib/osm-walk-extract.ts`、`scripts/lib/dem-tile.ts`（新規）、`scripts/lib/slope-extract.ts`（新規）、`scripts/lib/walk-network-build.ts`、`scripts/lib/artifact-state.ts`、`scripts/update-walk-network.ts`、`src/lib/transit/transit-service.ts`、`src/lib/transit/route-result-model.ts`、`src/types/core.ts`、`src/components/features/IntegratedRouteDisplay.tsx`、`src/components/features/WalkDistance.tsx`、`src/lib/license/openDataLicenses.json`、`docs/how-to/update-walk-network.md`、`docs/how-to/prepare-data.md`。
 
 依存パッケージの追加なし。`sharp`は既存の依存で、PNGの復号に使う。
 
-外部への取得は`npm run prepare-data`と`npm run update-walk-network`だけで行う。実行時にOSMと標高タイルへ問い合わせない。
+外部への取得は`npm run prepare-data`と`npm run update-walk-network`だけで行う。実行時にOSMと標高タイルへ問い合わせない。`data/state/`はGit管理外であり、標高タイルもリポジトリへコミットしない。

@@ -62,5 +62,8 @@ it("階段を通る徒歩区間の警告を結果画面へ渡す", () => {
   };
   render(<RouteSearchResults result={{ status: "success", query, routeInfo: createRouteResultViewModel(data, query.origin, query.destination) }} />);
 
-  expect(screen.getAllByText("階段あり")).toHaveLength(1);
+  expect(screen.getAllByText("階段")).toHaveLength(1);
+  expect(
+    screen.getByText("この道には1つ以上の階段があります。"),
+  ).toBeInTheDocument();
 });

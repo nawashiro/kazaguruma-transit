@@ -33,22 +33,57 @@ export function WalkWarning({ walkMeters }: { walkMeters?: number }) {
   );
 }
 
+/** 階段と坂の警告の文言。バッジは種別、説明は同じ行で何があるかを述べる。 */
+export const STEPS_WARNING = {
+  badge: "階段",
+  description: "この道には1つ以上の階段があります。",
+} as const;
+
+export const SLOPE_WARNING = {
+  badge: "坂道",
+  description: "この道には勾配8%を超える坂があります。",
+} as const;
+
+/**
+ * 道のりの障害のバッジと説明文。バッジは折り返さず、説明文だけが折り返す。
+ * 説明文の文字は16px以上を保つ。
+ */
+function ObstacleWarning({
+  badge,
+  description,
+}: {
+  badge: string;
+  description: string;
+}) {
+  return (
+    <>
+      <span className="badge badge-lg shrink-0 whitespace-nowrap badge-warning">
+        {badge}
+      </span>
+      <span>{description}</span>
+    </>
+  );
+}
+
 /**
  * 階段を通る徒歩区間の警告。道のりに階段があることは、徒歩距離や遠さとは
- * 別の障害なので、独立したバッジにする。文字を含むため色だけに頼らない。
+ * 別の障害なので、独立した行にする。文字を含むため色だけに頼らない。
  */
 export function StepsWarning({ containsSteps }: { containsSteps?: boolean }) {
   if (!containsSteps) {
     return null;
   }
   return (
-    <span className="badge badge-lg whitespace-nowrap badge-warning">階段あり</span>
+    <ObstacleWarning
+      badge={STEPS_WARNING.badge}
+      description={STEPS_WARNING.description}
+    />
   );
 }
 
 /**
  * 勾配8%超の坂を通る徒歩区間の警告。階段と同じく、道のりの障害として
- * 独立したバッジにする。階段の警告の次の行へ置き、文字で伝える。
+ * 独立した行にする。階段の警告の次の行へ置き、文字で伝える。
  */
 export function SlopeWarning({
   containsSteepSlope,
@@ -59,8 +94,9 @@ export function SlopeWarning({
     return null;
   }
   return (
-    <span className="badge badge-lg whitespace-nowrap badge-warning">
-      勾配8%超の坂あり
-    </span>
+    <ObstacleWarning
+      badge={SLOPE_WARNING.badge}
+      description={SLOPE_WARNING.description}
+    />
   );
 }

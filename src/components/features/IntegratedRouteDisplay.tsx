@@ -115,12 +115,12 @@ function WalkLink({
         </p>
       )}
       {containsSteps && (
-        <p className="text-base">
+        <p className="flex items-center gap-2 text-base">
           <StepsWarning containsSteps={containsSteps} />
         </p>
       )}
       {containsSteepSlope && (
-        <p className="text-base">
+        <p className="flex items-center gap-2 text-base">
           <SlopeWarning containsSteepSlope={containsSteepSlope} />
         </p>
       )}

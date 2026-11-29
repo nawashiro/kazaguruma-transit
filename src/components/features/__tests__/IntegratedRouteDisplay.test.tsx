@@ -2,6 +2,11 @@ import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import IntegratedRouteDisplay from "../IntegratedRouteDisplay";
 
+const STEPS_BADGE = "階段";
+const STEPS_DESCRIPTION = "この道には1つ以上の階段があります。";
+const SLOPE_BADGE = "坂道";
+const SLOPE_DESCRIPTION = "この道には勾配8%を超える坂があります。";
+
 describe("IntegratedRouteDisplay", () => {
   const mockOriginStop = {
     stopId: "origin123",
@@ -291,11 +296,69 @@ describe("IntegratedRouteDisplay", () => {
       />,
     );
 
-    expect(screen.getAllByText("階段あり")).toHaveLength(1);
-    const walkBlock = screen.getByText("階段あり").closest("div") as HTMLElement;
+    expect(screen.getAllByText(STEPS_BADGE)).toHaveLength(1);
+    const walkBlock = screen.getByText(STEPS_BADGE).closest("div") as HTMLElement;
     expect(walkBlock).toHaveTextContent("徒歩で移動(Googleマップ)");
     expect(walkBlock).toHaveTextContent("537m");
     expect(walkBlock).toHaveTextContent("バス停から遠い");
+  });
+
+  it("階段の警告はバッジと説明文を同じ行に並べる", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkMeters={537}
+        destinationWalkMeters={120}
+        originWalkHasSteps
+      />,
+    );
+
+    const badge = screen.getByText(STEPS_BADGE);
+    const description = screen.getByText(STEPS_DESCRIPTION);
+    const row = badge.closest("p") as HTMLElement;
+
+    expect(description.closest("p")).toBe(row);
+    expect(badge).toHaveClass(
+      "badge",
+      "badge-lg",
+      "badge-warning",
+      "shrink-0",
+      "whitespace-nowrap",
+    );
+    expect(row).toHaveClass("flex", "items-center", "gap-2");
+    expect(row).not.toHaveClass("flex-wrap");
+  });
+
+  it("坂の警告はバッジと説明文を同じ行に並べる", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkHasSteepSlope
+      />,
+    );
+
+    const badge = screen.getByText(SLOPE_BADGE);
+    const description = screen.getByText(SLOPE_DESCRIPTION);
+    const row = badge.closest("p") as HTMLElement;
+
+    expect(description.closest("p")).toBe(row);
+    expect(badge).toHaveClass(
+      "badge",
+      "badge-lg",
+      "badge-warning",
+      "shrink-0",
+      "whitespace-nowrap",
+    );
+    expect(row).toHaveClass("flex", "items-center", "gap-2");
+    expect(row).not.toHaveClass("flex-wrap");
   });
 
   it("階段の警告は「バス停から遠い 537m」の下の行に置く", () => {
@@ -313,7 +376,7 @@ describe("IntegratedRouteDisplay", () => {
     );
 
     const distanceLine = screen.getByText("537m").closest("p") as HTMLElement;
-    const steps = screen.getByText("階段あり");
+    const steps = screen.getByText(STEPS_BADGE);
 
     // 距離と遠さの行に入れず、その下の行に置く。
     expect(distanceLine).not.toContainElement(steps);
@@ -337,7 +400,7 @@ describe("IntegratedRouteDisplay", () => {
     );
 
     const distanceLine = screen.getByText("537m").closest("p") as HTMLElement;
-    const stepsLine = screen.getByText("階段あり").closest("p") as HTMLElement;
+    const stepsLine = screen.getByText(STEPS_DESCRIPTION).closest("p") as HTMLElement;
     const block = distanceLine.parentElement as HTMLElement;
 
     // リンク、距離の行、階段の行を縦に積み、行の間をgapで空ける。
@@ -358,10 +421,10 @@ describe("IntegratedRouteDisplay", () => {
       />,
     );
 
-    const steps = screen.getByText("階段あり");
+    const steps = screen.getByText(STEPS_BADGE);
     const row = steps.parentElement as HTMLElement;
 
-    expect(row.textContent).toBe("階段あり");
+    expect(row.textContent).toBe(`${STEPS_BADGE}${STEPS_DESCRIPTION}`);
   });
 
   it("坂を通る徒歩区間にだけ坂の警告を付ける", () => {
@@ -379,7 +442,7 @@ describe("IntegratedRouteDisplay", () => {
       />,
     );
 
-    expect(screen.getAllByText("勾配8%超の坂あり")).toHaveLength(1);
+    expect(screen.getAllByText(SLOPE_BADGE)).toHaveLength(1);
   });
 
   it("坂の警告を階段の次の行に置く", () => {
@@ -397,8 +460,8 @@ describe("IntegratedRouteDisplay", () => {
       />,
     );
 
-    const steps = screen.getByText("階段あり");
-    const slope = screen.getByText("勾配8%超の坂あり");
+    const steps = screen.getByText(STEPS_BADGE);
+    const slope = screen.getByText(SLOPE_BADGE);
     const distanceLine = screen.getByText("537m").closest("p") as HTMLElement;
 
     expect(steps.compareDocumentPosition(slope)).toBe(
@@ -421,7 +484,7 @@ describe("IntegratedRouteDisplay", () => {
       />,
     );
 
-    expect(screen.queryByText("勾配8%超の坂あり")).not.toBeInTheDocument();
+    expect(screen.queryByText(SLOPE_BADGE)).not.toBeInTheDocument();
   });
 
   it("遠さと階段と坂が同時に出る", () => {
@@ -439,11 +502,11 @@ describe("IntegratedRouteDisplay", () => {
       />,
     );
 
-    const block = screen.getByText("階段あり").closest("div") as HTMLElement;
+    const block = screen.getByText(STEPS_BADGE).closest("div") as HTMLElement;
     expect(block).toHaveTextContent("バス停から遠い");
     expect(block).toHaveTextContent("537m");
-    expect(block).toHaveTextContent("階段あり");
-    expect(block).toHaveTextContent("勾配8%超の坂あり");
+    expect(block).toHaveTextContent(STEPS_DESCRIPTION);
+    expect(block).toHaveTextContent(SLOPE_DESCRIPTION);
   });
 
   it("階段の情報がなければ階段の警告を出さない", () => {
@@ -459,7 +522,7 @@ describe("IntegratedRouteDisplay", () => {
       />,
     );
 
-    expect(screen.queryByText("階段あり")).not.toBeInTheDocument();
+    expect(screen.queryByText(STEPS_BADGE)).not.toBeInTheDocument();
   });
 
   it("徒歩距離がなくても階段の警告は出す", () => {
@@ -474,7 +537,7 @@ describe("IntegratedRouteDisplay", () => {
       />,
     );
 
-    expect(screen.getAllByText("階段あり")).toHaveLength(1);
+    expect(screen.getAllByText(STEPS_BADGE)).toHaveLength(1);
   });
 
   it("徒歩距離がなければ距離も警告も表示しない", () => {

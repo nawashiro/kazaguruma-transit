@@ -63,6 +63,10 @@ interface RouteSearchOutcome {
   originWalkHasSteps?: boolean;
   /** 降車停留所から目的地までの徒歩経路が階段を通るか。 */
   destinationWalkHasSteps?: boolean;
+  /** 出発地から乗車停留所までの徒歩経路が勾配8%超の坂を通るか。 */
+  originWalkHasSteepSlope?: boolean;
+  /** 降車停留所から目的地までの徒歩経路が勾配8%超の坂を通るか。 */
+  destinationWalkHasSteepSlope?: boolean;
 }
 
 /**
@@ -626,6 +630,15 @@ export class TransitService {
           ...(result.destinationWalkHasSteps === undefined
             ? {}
             : { destinationWalkHasSteps: result.destinationWalkHasSteps }),
+          ...(result.originWalkHasSteepSlope === undefined
+            ? {}
+            : { originWalkHasSteepSlope: result.originWalkHasSteepSlope }),
+          ...(result.destinationWalkHasSteepSlope === undefined
+            ? {}
+            : {
+                destinationWalkHasSteepSlope:
+                  result.destinationWalkHasSteepSlope,
+              }),
         },
       };
     } catch (error) {
@@ -974,6 +987,8 @@ export class TransitService {
         destinationWalkMeters: walkFromLastStop * 1000,
         originWalkHasSteps: toFirstStop.containsSteps,
         destinationWalkHasSteps: fromLastStop.containsSteps,
+        originWalkHasSteepSlope: toFirstStop.containsSteepSlope,
+        destinationWalkHasSteepSlope: fromLastStop.containsSteepSlope,
       };
     } catch (error) {
       logger.error("[TransitService] 従来型経路検索エラー:", error);
@@ -1040,6 +1055,8 @@ export class TransitService {
         destWalkMeters: number;
         originWalkHasSteps: boolean;
         destinationWalkHasSteps: boolean;
+        originWalkHasSteepSlope: boolean;
+        destinationWalkHasSteepSlope: boolean;
       }[] = [];
 
       // 時刻表ベースのルーター
@@ -1148,6 +1165,8 @@ export class TransitService {
                 destWalkMeters: walkFromLastStop * 1000,
                 originWalkHasSteps: toFirstStop.containsSteps,
                 destinationWalkHasSteps: fromLastStop.containsSteps,
+                originWalkHasSteepSlope: toFirstStop.containsSteepSlope,
+                destinationWalkHasSteepSlope: fromLastStop.containsSteepSlope,
                 originStop: {
                   ...originStop,
                   walkingTimeMinutes: Math.ceil(walkTimeToFirstStop),
@@ -1229,6 +1248,8 @@ export class TransitService {
         destinationWalkMeters: bestResult.destWalkMeters,
         originWalkHasSteps: bestResult.originWalkHasSteps,
         destinationWalkHasSteps: bestResult.destinationWalkHasSteps,
+        originWalkHasSteepSlope: bestResult.originWalkHasSteepSlope,
+        destinationWalkHasSteepSlope: bestResult.destinationWalkHasSteepSlope,
       };
     } catch (error) {
       logger.error(

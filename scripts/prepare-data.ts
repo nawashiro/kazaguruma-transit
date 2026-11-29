@@ -18,6 +18,7 @@ import {
   type GeocodeIndexRunResult,
   type StopName,
 } from "./update-geocode-index";
+import type { DemReader } from "./lib/dem-tile";
 import {
   runWalkNetworkUpdate,
   type WalkNetworkRunResult,
@@ -51,6 +52,8 @@ export interface PrepareDataOptions {
   loadStops?: () => Promise<StopName[]>;
   readLocationArtifact?: () => Promise<unknown>;
   readBoundary?: () => Promise<TownBoundary[]>;
+  /** 標高タイルを読む。省略すると`data/state/cache/dem`から作る。 */
+  dem?: DemReader;
 }
 
 /**
@@ -189,6 +192,7 @@ export async function prepareData(
       osmPbf: options.osmPbf,
       openOsm: options.openOsm,
       readBoundary: options.readBoundary,
+      dem: options.dem,
       loadStops: async () =>
         stops.map(
           (stop): WalkStop => ({

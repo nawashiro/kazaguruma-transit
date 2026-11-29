@@ -63,6 +63,14 @@ function prepareProjectRoot(): string {
   return root;
 }
 
+/** 標高タイルを読まずに済ませる偽のDEM。勾配は付けない。 */
+function flatDem() {
+  return {
+    fetchedTiles: 0,
+    elevationAt: async () => 10,
+  };
+}
+
 function options(root: string, overrides: Record<string, unknown> = {}) {
   const events: string[] = [];
   return {
@@ -74,6 +82,7 @@ function options(root: string, overrides: Record<string, unknown> = {}) {
       now: () => new Date(NOW),
       report: (message: string) => events.push(message),
       osmPbf: { path: "/dev/null", osmExtractAt: new Date(NOW) },
+      dem: flatDem(),
       readIsj: async () => ({ blocks: [], version: "24.0a" }),
       townGeoJson: async () => TOWN,
       openOsm: async () =>

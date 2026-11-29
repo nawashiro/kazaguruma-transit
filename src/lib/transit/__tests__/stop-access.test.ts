@@ -111,6 +111,7 @@ describe("WalkAccessIndexの階段判定", () => {
         [1, 3],
       ],
       steps: [[1, 2]],
+      steep: [],
     };
   }
 

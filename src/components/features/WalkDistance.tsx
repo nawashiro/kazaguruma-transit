@@ -45,3 +45,22 @@ export function StepsWarning({ containsSteps }: { containsSteps?: boolean }) {
     <span className="badge badge-lg whitespace-nowrap badge-warning">階段あり</span>
   );
 }
+
+/**
+ * 勾配8%超の坂を通る徒歩区間の警告。階段と同じく、道のりの障害として
+ * 独立したバッジにする。階段の警告の次の行へ置き、文字で伝える。
+ */
+export function SlopeWarning({
+  containsSteepSlope,
+}: {
+  containsSteepSlope?: boolean;
+}) {
+  if (!containsSteepSlope) {
+    return null;
+  }
+  return (
+    <span className="badge badge-lg whitespace-nowrap badge-warning">
+      勾配8%超の坂あり
+    </span>
+  );
+}

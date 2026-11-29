@@ -181,6 +181,10 @@ export interface RouteResponse {
     originWalkHasSteps?: boolean;
     /** 降車停留所から目的地までの徒歩経路が階段を通るか。 */
     destinationWalkHasSteps?: boolean;
+    /** 出発地から乗車停留所までの徒歩経路が勾配8%超の坂を通るか。 */
+    originWalkHasSteepSlope?: boolean;
+    /** 降車停留所から目的地までの徒歩経路が勾配8%超の坂を通るか。 */
+    destinationWalkHasSteepSlope?: boolean;
     /** 停留所まで遠すぎて経路を検索できなかった地点。 */
     blockedBy?: { field: "origin" | "destination"; meters: number };
   };

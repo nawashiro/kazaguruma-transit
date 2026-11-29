@@ -19,6 +19,8 @@ export interface WalkNetworkContents {
   nodes: WalkNode[];
   edges: WalkEdge[];
   steps: WalkEdge[];
+  /** 勾配8%超の坂を含むエッジ。 */
+  steep: WalkEdge[];
 }
 
 /** 座標は約11センチの精度で十分なため、10^6倍した整数に丸める。 */
@@ -45,6 +47,7 @@ export function buildWalkNetworkArtifact(
     first[0] - second[0] || first[1] - second[1];
   const edges = [...contents.edges].map(toRow).sort(byId);
   const steps = [...contents.steps].map(toRow).sort(byId);
+  const steep = [...contents.steep].map(toRow).sort(byId);
   return {
     version: WALK_NETWORK_VERSION,
     generatedAt: envelope.generatedAt,
@@ -53,6 +56,7 @@ export function buildWalkNetworkArtifact(
     nodes,
     edges,
     steps,
+    steep,
   };
 }
 
@@ -65,7 +69,7 @@ export function buildWalkNetworkArtifact(
  * 「変更あり」と報告しないため。
  */
 export function walkNetworkDigest(artifact: WalkNetworkArtifact): string {
-  return `${artifact.nodes.length}:${artifact.edges.length}:${artifact.steps.length}:${serializeWalkNetwork(
+  return `${artifact.nodes.length}:${artifact.edges.length}:${artifact.steps.length}:${artifact.steep.length}:${serializeWalkNetwork(
     {
       ...artifact,
       generatedAt: "",

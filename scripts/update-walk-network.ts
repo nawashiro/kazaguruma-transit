@@ -23,6 +23,8 @@ import {
   readArtifactPlacesForDigest,
   resolveStatePaths,
 } from "./lib/artifact-state";
+import { createDemReader, type DemReader } from "./lib/dem-tile";
+import { extractSteepEdges, type SlopeExtractStats } from "./lib/slope-extract";
 import { WALK_NETWORK_VERSION } from "../src/lib/transit/walk-network";
 
 export interface WalkStop {
@@ -35,6 +37,10 @@ export interface WalkStop {
 export interface UpdateWalkNetworkOptions {
   /** OSM抽出を取得した日時。生成物の封筒へ写す。 */
   osmExtractAt: Date;
+  /** 標高タイルを読む。省略すると`cacheDirectory`から作る。 */
+  dem?: DemReader;
+  /** 標高タイルの取得物を置くディレクトリ。`dem`を渡すときは要らない。 */
+  demCacheDirectory?: string;
   /** 生成した日時。既定は現在。 */
   now?: () => Date;
   /** 入力のダイジェスト。停留所と場所artifactの地点から作る。 */
@@ -53,8 +59,11 @@ export interface UpdateWalkNetworkResult {
     nodes: number;
     edges: number;
     stops: number;
+    /** 坂を含むエッジの数。 */
+    steep: number;
   };
   stats: WalkExtractStats;
+  slopeStats: SlopeExtractStats;
 }
 
 export async function updateWalkNetwork(
@@ -74,7 +83,43 @@ export async function updateWalkNetwork(
     `徒歩ネットワーク ${extracted.nodes.length}ノード、${extracted.edges.length}エッジ（連結成分 ${extracted.stats.components}件、最大 ${extracted.stats.largestComponentNodes}ノード）`,
   );
 
-  const artifact = buildWalkNetworkArtifact(extracted, {
+  let dem = options.dem;
+  if (dem === undefined) {
+    if (options.demCacheDirectory === undefined) {
+      throw new Error("標高タイルの置き場所がありません");
+    }
+    dem = await createDemReader({
+      cacheDirectory: options.demCacheDirectory,
+      now: options.now ?? (() => new Date()),
+      fetch: (uri) => fetch(uri, { headers: { "User-Agent": USER_AGENT } }),
+      report: options.report,
+    });
+  }
+
+  const elevations = new Map<number, number | undefined>();
+  for (const node of extracted.nodes) {
+    elevations.set(node.id, (await dem.elevationAt(node)) ?? undefined);
+  }
+  const slope = extractSteepEdges({
+    ways: extracted.slopeWays,
+    edges: new Set(extracted.edges.map((edge) => `${edge.a}:${edge.b}`)),
+    elevationAt: (id) => elevations.get(id),
+  });
+  const missingElevation = [...elevations.values()].filter(
+    (value) => value === undefined,
+  ).length;
+  options.report(
+    `勾配8%超の坂 ${slope.steep.length}エッジ（対象 ${slope.stats.waysConsidered}道、窓 ${slope.stats.windows}件、全長20m未満 ${slope.stats.waysTooShort}道、標高が取れないノード ${missingElevation}件、取得した標高タイル ${dem.fetchedTiles}枚）`,
+  );
+
+  const artifact = buildWalkNetworkArtifact(
+    {
+      nodes: extracted.nodes,
+      edges: extracted.edges,
+      steps: extracted.steps,
+      steep: slope.steep.map(([a, b]) => ({ a, b })),
+    },
+    {
     generatedAt: (options.now ?? (() => new Date()))().toISOString(),
     osmExtractAt: options.osmExtractAt.toISOString(),
     inputsDigest: options.inputsDigest,
@@ -92,8 +137,10 @@ export async function updateWalkNetwork(
       nodes: artifact.nodes.length,
       edges: artifact.edges.length,
       stops: stops.length,
+      steep: artifact.steep.length,
     },
     stats: extracted.stats,
+    slopeStats: slope.stats,
   };
 }
 
@@ -189,6 +236,8 @@ export async function runWalkNetworkUpdate(options: {
   readLocationArtifact?: () => Promise<unknown>;
   readExisting?: () => Promise<string | null>;
   write?: (contents: string) => Promise<void>;
+  /** 標高タイルを読む。省略すると`data/state/cache/dem`から作る。 */
+  dem?: DemReader;
 }): Promise<WalkNetworkRunResult> {
   const projectRoot = options.projectRoot;
   const now = options.now ?? (() => new Date());
@@ -245,6 +294,8 @@ export async function runWalkNetworkUpdate(options: {
   const result = await updateWalkNetwork({
     osmExtractAt: osm.osmExtractAt,
     inputsDigest: digest,
+    dem: options.dem,
+    demCacheDirectory: `${paths.cache}/dem`,
     now,
     openOsm: options.openOsm ?? (() => readOsmPbf(osm.path)),
     readBoundary,
@@ -255,7 +306,7 @@ export async function runWalkNetworkUpdate(options: {
   });
 
   report(
-    `徒歩ネットワーク ${result.counts.nodes}ノード、${result.counts.edges}エッジ（停留所 ${result.counts.stops}件）`,
+    `徒歩ネットワーク ${result.counts.nodes}ノード、${result.counts.edges}エッジ、坂 ${result.counts.steep}エッジ（停留所 ${result.counts.stops}件）`,
   );
   return { written: result.written, counts: result.counts };
 }

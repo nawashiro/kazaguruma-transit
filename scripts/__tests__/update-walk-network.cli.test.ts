@@ -78,6 +78,7 @@ describe("updateWalkNetwork", () => {
         written = contents;
       },
       report: (message) => reports.push(message),
+      dem: flatDem(),
     });
 
     expect(result.written).toBe(true);
@@ -104,6 +105,7 @@ describe("updateWalkNetwork", () => {
         first = contents;
       },
       report: (message) => reports.push(message),
+      dem: flatDem(),
     });
     expect(first).not.toBeNull();
 
@@ -118,11 +120,91 @@ describe("updateWalkNetwork", () => {
         secondWritten = true;
       },
       report: (message) => reports.push(message),
+      dem: flatDem(),
     });
 
     expect(result.written).toBe(false);
     expect(secondWritten).toBe(false);
     expect(reports).toContain("徒歩ネットワークに変更はありません");
+  });
+});
+
+/** 緯度で標高を引く偽のDEM。ノードは北へ並ぶため、緯度だけで足りる。 */
+/** 標高を一定にして坂を作らない偽のDEM。 */
+function flatDem() {
+  return {
+    fetchedTiles: 0,
+    elevationAt: async () => 10,
+  };
+}
+
+function fakeDem(elevations: Array<[number, number]>) {
+  const byLatitude = new Map(
+    elevations.map(([lat, elevation]) => [lat.toFixed(4), elevation]),
+  );
+  return {
+    fetchedTiles: 1,
+    elevationAt: async (point: { lat: number; lng: number }) => {
+      const value = byLatitude.get(point.lat.toFixed(4));
+      return value === undefined ? null : value;
+    },
+  };
+}
+
+describe("updateWalkNetworkの坂", () => {
+  const reports: string[] = [];
+
+  beforeEach(() => {
+    reports.length = 0;
+  });
+
+  it("生成の報告に坂エッジの件数を入れる", async () => {
+    // ノード1から3へ北へ約44m。標高は0, 2, 4。20mの窓で4m/44m=9%になる。
+    const elevations: Array<[number, number]> = [
+      [35.695, 0],
+      [35.6952, 2],
+      [35.6954, 4],
+    ];
+
+    const result = await updateWalkNetwork({
+      ...ENVELOPE,
+      openOsm: async () => stream(OSM_ITEMS),
+      readBoundary: async () => TOWN_GEOJSON.boundary,
+      loadStops: async () => [],
+      readExisting: async () => null,
+      write: async () => undefined,
+      report: (message) => reports.push(message),
+      dem: fakeDem(elevations),
+    });
+
+    expect(result.counts.steep).toBeGreaterThan(0);
+    expect(reports.some((message) => message.includes("坂"))).toBe(true);
+  });
+
+  it("標高タイルの取得に失敗したときは書き出さない", async () => {
+    let written: string | null = null;
+
+    await expect(
+      updateWalkNetwork({
+        ...ENVELOPE,
+        openOsm: async () => stream(OSM_ITEMS),
+        readBoundary: async () => TOWN_GEOJSON.boundary,
+        loadStops: async () => [],
+        readExisting: async () => null,
+        write: async (contents) => {
+          written = contents;
+        },
+        report: (message) => reports.push(message),
+        dem: {
+          fetchedTiles: 0,
+          elevationAt: async () => {
+            throw new Error("標高タイルの取得に失敗しました");
+          },
+        },
+      }),
+    ).rejects.toThrow(/標高タイル/);
+
+    expect(written).toBeNull();
   });
 });
 
@@ -179,6 +261,7 @@ describe("runWalkNetworkUpdate", () => {
         readLocationArtifact: async () => ARTIFACT,
         openOsm: async () => stream(OSM_ITEMS),
         readExisting: async () => null,
+        dem: flatDem(),
       });
 
       const target = join(root, "data", "state", "walk-network.json");
@@ -187,7 +270,7 @@ describe("runWalkNetworkUpdate", () => {
       const parsed = parseWalkNetwork(
         JSON.parse(readFileSync(target, "utf8")) as unknown,
       );
-      expect(parsed.version).toBe(3);
+      expect(parsed.version).toBe(4);
       expect(parsed.osmExtractAt).toBe("2026-11-20T00:00:00.000Z");
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -211,6 +294,7 @@ describe("runWalkNetworkUpdate", () => {
           openOsm: async () => {
             throw new Error("OSM抽出の取得に失敗しました (503)");
           },
+          dem: flatDem(),
           write: async (contents: string) => {
             written = contents;
           },

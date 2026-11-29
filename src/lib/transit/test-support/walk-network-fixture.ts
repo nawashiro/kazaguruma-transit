@@ -19,12 +19,16 @@ export function createGridWalkGraph(
   center: { lat: number; lng: number } = { lat: 35.69, lng: 139.75 },
   radiusKm = 1.5,
   stepKm = 0.01,
-  options: { stepsNorthFromColumn?: number } = {},
+  options: {
+    stepsNorthFromColumn?: number;
+    steepNorthFromColumn?: number;
+  } = {},
 ): WalkGraph {
   const rings = Math.round(radiusKm / stepKm);
   const nodes: Array<[number, number, number]> = [];
   const edges: Array<[number, number]> = [];
   const steps: Array<[number, number]> = [];
+  const steep: Array<[number, number]> = [];
   const idOf = (row: number, column: number) => (row + rings) * (rings * 2 + 1) + column + rings + 1;
 
   for (let row = -rings; row <= rings; row += 1) {
@@ -47,6 +51,10 @@ export function createGridWalkGraph(
         if (fromColumn !== undefined && column >= fromColumn) {
           steps.push(edge);
         }
+        const steepFromColumn = options.steepNorthFromColumn;
+        if (steepFromColumn !== undefined && column >= steepFromColumn) {
+          steep.push(edge);
+        }
       }
     }
   }
@@ -55,6 +63,7 @@ export function createGridWalkGraph(
     nodes,
     edges,
     steps,
+    steep,
   };
   return buildWalkGraph(artifact);
 }

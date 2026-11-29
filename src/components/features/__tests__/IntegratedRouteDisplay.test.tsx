@@ -364,6 +364,88 @@ describe("IntegratedRouteDisplay", () => {
     expect(row.textContent).toBe("階段あり");
   });
 
+  it("坂を通る徒歩区間にだけ坂の警告を付ける", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkMeters={537}
+        destinationWalkMeters={120}
+        originWalkHasSteepSlope
+        destinationWalkHasSteepSlope={false}
+      />,
+    );
+
+    expect(screen.getAllByText("勾配8%超の坂あり")).toHaveLength(1);
+  });
+
+  it("坂の警告を階段の次の行に置く", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkMeters={537}
+        destinationWalkMeters={120}
+        originWalkHasSteps
+        originWalkHasSteepSlope
+      />,
+    );
+
+    const steps = screen.getByText("階段あり");
+    const slope = screen.getByText("勾配8%超の坂あり");
+    const distanceLine = screen.getByText("537m").closest("p") as HTMLElement;
+
+    expect(steps.compareDocumentPosition(slope)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(distanceLine).not.toContainElement(slope);
+    expect(slope.closest("p")).not.toBe(steps.closest("p"));
+  });
+
+  it("坂の情報がなければ坂の警告を出さない", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkMeters={120}
+        destinationWalkMeters={120}
+      />,
+    );
+
+    expect(screen.queryByText("勾配8%超の坂あり")).not.toBeInTheDocument();
+  });
+
+  it("遠さと階段と坂が同時に出る", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkMeters={537}
+        destinationWalkMeters={120}
+        originWalkHasSteps
+        originWalkHasSteepSlope
+      />,
+    );
+
+    const block = screen.getByText("階段あり").closest("div") as HTMLElement;
+    expect(block).toHaveTextContent("バス停から遠い");
+    expect(block).toHaveTextContent("537m");
+    expect(block).toHaveTextContent("階段あり");
+    expect(block).toHaveTextContent("勾配8%超の坂あり");
+  });
+
   it("階段の情報がなければ階段の警告を出さない", () => {
     render(
       <IntegratedRouteDisplay

@@ -56,5 +56,14 @@
     "licenseUrl": "https://www.digital.go.jp/resources/open_data/public_data_license_v1.0",
     "sourceUrl": "https://nlftp.mlit.go.jp/isj/",
     "description": "地点検索の番地解決と、GPS座標からの住所逆引きに使う街区代表点の出典。千代田区の街区レベル位置参照情報を加工して索引を作成しています。"
+  },
+  {
+    "id": "gsi-dem-tile",
+    "name": "標高タイル（基盤地図情報 数値標高モデル）",
+    "provider": "国土地理院",
+    "licenseName": "公共データ利用規約（第1.0版）",
+    "licenseUrl": "https://www.digital.go.jp/resources/open_data/public_data_license_v1.0",
+    "sourceUrl": "https://maps.gsi.go.jp/development/ichiran.html",
+    "description": "経路検索の徒歩ネットワークへ勾配8%超の坂を記録するための標高の出典。地理院タイルの標高タイル（5mメッシュ、値がない画素は10mメッシュ）を読み、道に沿った20m区間の高低差から勾配を求めます。国土地理院の標高タイルを加工して作成しています。標高タイルは地理院タイル一覧の「基本測量成果以外で出典の記載のみで利用可能なもの」に分類され、測量法の承認申請は要りません。"
   }
 ]

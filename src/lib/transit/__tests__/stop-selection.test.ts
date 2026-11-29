@@ -52,6 +52,7 @@ function crossArtifact(): WalkNetworkArtifact {
     nodes: nodes as [number, number, number][],
     edges,
     steps: [],
+    steep: [],
   };
 }
 
@@ -222,6 +223,7 @@ describe("selectNearbyStopsの階段判定", () => {
         [1, 3],
       ],
       steps: [[1, 2]],
+      steep: [],
     };
   }
 

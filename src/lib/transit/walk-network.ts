@@ -8,10 +8,11 @@ import { join } from "node:path";
  * エッジの長さは保存しない。両端の座標からハバーサインで求めるため、
  * 座標と長さが食い違う余地を残さない。
  *
- * version 2で階段を`steps`に持たせ、version 3で封筒を足した。封筒は先頭に置き、
- * 生成物を使い回すかを判定する。封筒を持たないartifactは受け付けない。
+ * version 2で階段を`steps`に持たせ、version 3で封筒を足し、version 4で坂を
+ * `steep`に持たせた。封筒は先頭に置き、生成物を使い回すかを判定する。
+ * 封筒を持たないartifactは受け付けない。
  */
-export const WALK_NETWORK_VERSION = 3;
+export const WALK_NETWORK_VERSION = 4;
 
 export const WALK_NETWORK_PATH = join("data", "state", "walk-network.json");
 
@@ -35,6 +36,8 @@ export interface WalkNetworkArtifact extends WalkNetworkEnvelope {
   edges: WalkNetworkEdgeRow[];
   /** 階段であるエッジ。`edges`の部分集合。 */
   steps: WalkNetworkEdgeRow[];
+  /** 勾配8%超の坂を含むエッジ。`edges`の部分集合。 */
+  steep: WalkNetworkEdgeRow[];
 }
 
 export interface LatLng {
@@ -60,6 +63,8 @@ export interface WalkGraph {
   readonly weights: Float64Array;
   /** 有向エッジが階段か。両方向に同じ値が入る。 */
   readonly steps: Uint8Array;
+  /** 有向エッジが勾配8%超の坂を含むか。両方向に同じ値が入る。 */
+  readonly steep: Uint8Array;
   readonly indexOfId: Map<number, number>;
   readonly cells: Map<string, number[]>;
 }
@@ -70,6 +75,8 @@ export interface WalkRoute {
   path: LngLat[];
   /** 道の上の部分が階段を通るか。接続区間は判定に含めない。 */
   containsSteps: boolean;
+  /** 道の上の部分が勾配8%超の坂を通るか。接続区間は判定に含めない。 */
+  containsSteepSlope: boolean;
 }
 
 const EARTH_RADIUS_KM = 6371;
@@ -193,7 +200,17 @@ export function parseWalkNetwork(value: unknown): WalkNetworkArtifact {
     }
     return [a, b] as WalkNetworkEdgeRow;
   });
-  return { ...envelope, nodes, edges, steps };
+  if (!Array.isArray(value.steep)) {
+    fail("steep は配列である必要があります");
+  }
+  const steep = value.steep.map((row, index) => {
+    const [a, b] = readEdgeRow(row, index, ids, "steep");
+    if (!edgeKeys.has(`${a}:${b}`)) {
+      fail(`steep[${index}] の組が edges にありません`);
+    }
+    return [a, b] as WalkNetworkEdgeRow;
+  });
+  return { ...envelope, nodes, edges, steps, steep };
 }
 
 function readEnvelope(value: Record<string, unknown>): WalkNetworkEnvelope {
@@ -223,9 +240,13 @@ export function serializeWalkNetwork(artifact: WalkNetworkArtifact): string {
   const steps = [...artifact.steps]
     .map(([a, b]): WalkNetworkEdgeRow => [Math.min(a, b), Math.max(a, b)])
     .sort((first, second) => first[0] - second[0] || first[1] - second[1]);
+  const steep = [...artifact.steep]
+    .map(([a, b]): WalkNetworkEdgeRow => [Math.min(a, b), Math.max(a, b)])
+    .sort((first, second) => first[0] - second[0] || first[1] - second[1]);
   const nodeLines = nodes.map((row) => `    ${JSON.stringify(row)}`);
   const edgeLines = edges.map((row) => `    ${JSON.stringify(row)}`);
   const stepLines = steps.map((row) => `    ${JSON.stringify(row)}`);
+  const steepLines = steep.map((row) => `    ${JSON.stringify(row)}`);
   return [
     "{",
     `  "version": ${WALK_NETWORK_VERSION},`,
@@ -240,6 +261,9 @@ export function serializeWalkNetwork(artifact: WalkNetworkArtifact): string {
     "  ],",
     '  "steps": [',
     stepLines.join(",\n"),
+    "  ],",
+    '  "steep": [',
+    steepLines.join(",\n"),
     "  ]",
     "}",
     "",
@@ -293,9 +317,11 @@ export function buildWalkGraph(artifact: WalkNetworkArtifact): WalkGraph {
   }
 
   const stepKeys = new Set(artifact.steps.map(([a, b]) => `${a}:${b}`));
+  const steepKeys = new Set(artifact.steep.map(([a, b]) => `${a}:${b}`));
   const targets = new Int32Array(offsets[nodeCount]);
   const weights = new Float64Array(offsets[nodeCount]);
   const steps = new Uint8Array(offsets[nodeCount]);
+  const steep = new Uint8Array(offsets[nodeCount]);
   const cursor = offsets.slice(0, nodeCount);
   for (const [a, b] of artifact.edges) {
     const first = indexOfId.get(a) as number;
@@ -305,17 +331,30 @@ export function buildWalkGraph(artifact: WalkNetworkArtifact): WalkGraph {
       { lat: latitude[second], lng: longitude[second] },
     );
     const isSteps = stepKeys.has(`${a}:${b}`) ? 1 : 0;
+    const isSteep = steepKeys.has(`${a}:${b}`) ? 1 : 0;
     targets[cursor[first]] = second;
     weights[cursor[first]] = distance;
     steps[cursor[first]] = isSteps;
+    steep[cursor[first]] = isSteep;
     cursor[first] += 1;
     targets[cursor[second]] = first;
     weights[cursor[second]] = distance;
     steps[cursor[second]] = isSteps;
+    steep[cursor[second]] = isSteep;
     cursor[second] += 1;
   }
 
-  return { latitude, longitude, offsets, targets, weights, steps, indexOfId, cells };
+  return {
+    latitude,
+    longitude,
+    offsets,
+    targets,
+    weights,
+    steps,
+    steep,
+    indexOfId,
+    cells,
+  };
 }
 
 function nodePosition(graph: WalkGraph, node: number): LatLng {
@@ -440,6 +479,8 @@ export interface WalkSearchResult {
   previous: Int32Array | null;
   /** 各ノードへ最短で到達する経路が階段を通るか。未到達は0。 */
   stepsOnPath: Uint8Array;
+  /** 各ノードへ最短で到達する経路が坂を通るか。未到達は0。 */
+  steepOnPath: Uint8Array;
 }
 
 /** 多点探索の種。`km`は種のノードまでの接続区間の距離。 */
@@ -455,6 +496,7 @@ interface RelaxedSearch {
   /** 経路を復元するための直前ノード。記録しないときは`null`。 */
   previous: Int32Array | null;
   stepsOnPath: Uint8Array;
+  steepOnPath: Uint8Array;
 }
 
 /**
@@ -478,6 +520,7 @@ function relaxFromSources(
   const owners = new Int32Array(nodeCount).fill(-1);
   const previous = options.trackPrevious ? new Int32Array(nodeCount).fill(-1) : null;
   const stepsOnPath = new Uint8Array(nodeCount);
+  const steepOnPath = new Uint8Array(nodeCount);
   const settled = new Uint8Array(nodeCount);
   const heap: Heap = { distances: [], nodes: [] };
 
@@ -512,6 +555,7 @@ function relaxFromSources(
         distances[target] = nextDistance;
         owners[target] = owners[node];
         stepsOnPath[target] = graph.steps[edge] === 1 ? 1 : stepsOnPath[node];
+        steepOnPath[target] = graph.steep[edge] === 1 ? 1 : steepOnPath[node];
         if (previous !== null) {
           previous[target] = node;
         }
@@ -520,7 +564,7 @@ function relaxFromSources(
     }
   }
 
-  return { distances, owners, previous, stepsOnPath };
+  return { distances, owners, previous, stepsOnPath, steepOnPath };
 }
 
 /**
@@ -532,12 +576,12 @@ export function searchFrom(
   source: number,
   options: WalkSearchOptions = {},
 ): WalkSearchResult {
-  const { distances, previous, stepsOnPath } = relaxFromSources(
+  const { distances, previous, stepsOnPath, steepOnPath } = relaxFromSources(
     graph,
     [{ node: source, km: 0 }],
     options,
   );
-  return { distances, previous, stepsOnPath };
+  return { distances, previous, stepsOnPath, steepOnPath };
 }
 
 export interface MultiSourceSearchResult {
@@ -546,6 +590,8 @@ export interface MultiSourceSearchResult {
   owners: Int32Array;
   /** 各ノードへ最短で到達する経路が階段を通るか。未到達は0。 */
   stepsOnPath: Uint8Array;
+  /** 各ノードへ最短で到達する経路が坂を通るか。未到達は0。 */
+  steepOnPath: Uint8Array;
 }
 
 /**
@@ -557,12 +603,12 @@ export function searchFromMany(
   sources: readonly WalkSource[],
   options: WalkSearchOptions = {},
 ): MultiSourceSearchResult {
-  const { distances, owners, stepsOnPath } = relaxFromSources(
+  const { distances, owners, stepsOnPath, steepOnPath } = relaxFromSources(
     graph,
     sources,
     options,
   );
-  return { distances, owners, stepsOnPath };
+  return { distances, owners, stepsOnPath, steepOnPath };
 }
 
 /**
@@ -626,9 +672,11 @@ export function walkLeg(
     : prepared.snap.km + networkKm + toSnap.km;
   const containsSteps =
     sameNode ? false : prepared.search.stepsOnPath[toSnap.node] === 1;
+  const containsSteepSlope =
+    sameNode ? false : prepared.search.steepOnPath[toSnap.node] === 1;
   const withPath = options.path ?? true;
   if (!withPath) {
-    return { distanceKm, path: [], containsSteps };
+    return { distanceKm, path: [], containsSteps, containsSteepSlope };
   }
   const previous = prepared.search.previous;
   const path: LngLat[] = [];
@@ -648,7 +696,7 @@ export function walkLeg(
   for (const node of nodes) {
     path.push([graph.longitude[node], graph.latitude[node]]);
   }
-  return { distanceKm, path, containsSteps };
+  return { distanceKm, path, containsSteps, containsSteepSlope };
 }
 
 /** 徒歩距離だけを返す。到達できないときは`Infinity`。 */

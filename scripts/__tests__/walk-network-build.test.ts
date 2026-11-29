@@ -23,6 +23,7 @@ const CONTENTS = {
     { a: 20, b: 30 },
   ],
   steps: [{ a: 30, b: 20 }],
+  steep: [{ a: 30, b: 20 }],
 };
 
 describe("buildWalkNetworkArtifact", () => {
@@ -47,11 +48,18 @@ describe("buildWalkNetworkArtifact", () => {
     expect(artifact.steps).toEqual([[20, 30]]);
   });
 
+  it("坂をIDの昇順に並べる", () => {
+    const artifact = buildWalkNetworkArtifact(CONTENTS, ENVELOPE);
+
+    expect(artifact.steep).toEqual([[20, 30]]);
+  });
+
   it("エッジの両端を小さい順に直す", () => {
     const artifact = buildWalkNetworkArtifact({
       nodes: CONTENTS.nodes,
       edges: [{ a: 20, b: 10 }],
       steps: [],
+      steep: [],
     }, ENVELOPE);
 
     expect(artifact.edges).toEqual([[10, 20]]);
@@ -63,6 +71,7 @@ describe("buildWalkNetworkArtifact", () => {
       nodes: [...CONTENTS.nodes].reverse(),
       edges: [...CONTENTS.edges].reverse(),
       steps: [...CONTENTS.steps].reverse(),
+      steep: [...CONTENTS.steep].reverse(),
     }, ENVELOPE);
 
     expect(walkNetworkDigest(second)).toBe(walkNetworkDigest(first));
@@ -89,6 +98,13 @@ describe("buildWalkNetworkArtifact", () => {
   it("階段が変わるとdigestが変わる", () => {
     const first = buildWalkNetworkArtifact(CONTENTS, ENVELOPE);
     const second = buildWalkNetworkArtifact({ ...CONTENTS, steps: [] }, ENVELOPE);
+
+    expect(walkNetworkDigest(second)).not.toBe(walkNetworkDigest(first));
+  });
+
+  it("坂が変わるとdigestが変わる", () => {
+    const first = buildWalkNetworkArtifact(CONTENTS, ENVELOPE);
+    const second = buildWalkNetworkArtifact({ ...CONTENTS, steep: [] }, ENVELOPE);
 
     expect(walkNetworkDigest(second)).not.toBe(walkNetworkDigest(first));
   });

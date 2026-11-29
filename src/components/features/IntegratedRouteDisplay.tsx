@@ -1,7 +1,12 @@
 import { Fragment } from "react";
 import type { RouteDetailInfo, RouteDisplayStop } from "@/lib/transit/route-result-model";
 import { hasWalkWarning } from "@/lib/transit/walk-access-level";
-import { StepsWarning, WalkDistance, WalkWarning } from "./WalkDistance";
+import {
+  SlopeWarning,
+  StepsWarning,
+  WalkDistance,
+  WalkWarning,
+} from "./WalkDistance";
 import { generateGoogleMapDirectionLink, generateGoogleMapPointLink } from "@/utils/maps";
 import StopTimeDisplay from "./StopTimeDisplay";
 import { calculateArrivalTime } from "@/lib/transit/route-display-model";
@@ -23,6 +28,10 @@ interface IntegratedRouteDisplayProps {
   originWalkHasSteps?: boolean;
   /** 降車停留所から目的地までの徒歩経路が階段を通るか。 */
   destinationWalkHasSteps?: boolean;
+  /** 出発地から乗車停留所までの徒歩経路が勾配8%超の坂を通るか。 */
+  originWalkHasSteepSlope?: boolean;
+  /** 降車停留所から目的地までの徒歩経路が勾配8%超の坂を通るか。 */
+  destinationWalkHasSteepSlope?: boolean;
   /** 停留所まで遠すぎて経路を検索できなかった地点。 */
   blockedBy?: { field: "origin" | "destination"; meters: number };
 }
@@ -86,12 +95,14 @@ function WalkLink({
   href,
   walkMeters,
   containsSteps,
+  containsSteepSlope,
 }: {
   href: string;
   walkMeters?: number;
   containsSteps?: boolean;
+  containsSteepSlope?: boolean;
 }) {
-  if (walkMeters === undefined && !containsSteps) {
+  if (walkMeters === undefined && !containsSteps && !containsSteepSlope) {
     return <a href={href} target="_blank" rel="noopener noreferrer" className="link">徒歩で移動(Googleマップ)</a>;
   }
   return (
@@ -108,6 +119,11 @@ function WalkLink({
           <StepsWarning containsSteps={containsSteps} />
         </p>
       )}
+      {containsSteepSlope && (
+        <p className="text-base">
+          <SlopeWarning containsSteepSlope={containsSteepSlope} />
+        </p>
+      )}
     </div>
   );
 }
@@ -115,7 +131,8 @@ function WalkLink({
 export default function IntegratedRouteDisplay({
   originStop, destinationStop, routes, type, originLat, originLng, destLat, destLng,
   originWalkMeters, destinationWalkMeters,
-  originWalkHasSteps, destinationWalkHasSteps, blockedBy,
+  originWalkHasSteps, destinationWalkHasSteps,
+  originWalkHasSteepSlope, destinationWalkHasSteepSlope, blockedBy,
 }: IntegratedRouteDisplayProps) {
   if (type === "none" && blockedBy !== undefined) {
     const place = blockedBy.field === "origin" ? "出発地" : "目的地";
@@ -168,7 +185,12 @@ export default function IntegratedRouteDisplay({
         <AccentEdge />
         <div className="timeline-middle w-4"></div>
         <div className="timeline-end min-w-0 w-full">
-          <WalkLink href={originMap} walkMeters={originWalkMeters} containsSteps={originWalkHasSteps} />
+          <WalkLink
+            href={originMap}
+            walkMeters={originWalkMeters}
+            containsSteps={originWalkHasSteps}
+            containsSteepSlope={originWalkHasSteepSlope}
+          />
         </div>
         <AccentEdge />
       </li>}
@@ -244,7 +266,12 @@ export default function IntegratedRouteDisplay({
         <AccentEdge />
         <div className="timeline-middle w-4"></div>
         <div className="timeline-end min-w-0 w-full">
-          <WalkLink href={destinationMap} walkMeters={destinationWalkMeters} containsSteps={destinationWalkHasSteps} />
+          <WalkLink
+              href={destinationMap}
+              walkMeters={destinationWalkMeters}
+              containsSteps={destinationWalkHasSteps}
+              containsSteepSlope={destinationWalkHasSteepSlope}
+            />
         </div>
         <AccentEdge />
       </li>}

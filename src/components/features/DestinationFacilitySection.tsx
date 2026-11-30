@@ -29,7 +29,7 @@ export default function DestinationFacilitySection({
         {facility.name}
       </h2>
       <div className="mt-4 space-y-8">
-        <LocationImageFigure location={facility} loading="lazy" />
+        <LocationImageFigure location={facility} loading="lazy" compact />
         <BarrierDetailBlock
           wheelchair={facility.wheelchair}
           osmElement={facility.osmElement}

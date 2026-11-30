@@ -3,12 +3,17 @@ import { checkRateLimit, getClientIp } from "@/lib/api/rate-limit";
 import { TransitService } from "./transit-service";
 import {
   INVALID_SEARCH_CONDITIONS_MESSAGE,
-  parseRouteSearchParamsWithDestination,
+  parseRouteSearchParamsWithPlaces,
   type RouteSearchQuery,
 } from "./route-search-query";
-import { parseRouteDestinationRequest } from "./route-destination-request";
+import {
+  parseRouteDestinationRequest,
+  parseRouteOriginRequest,
+  type RouteDestinationRequest,
+  type RouteOriginRequest,
+} from "./route-place-request";
 import { resolveDestinationFacility } from "@/lib/location/destination-facility-resolver";
-import { resolveOsmDestination } from "@/lib/location/osm-destination-resolver";
+import { resolveOsmPlace } from "@/lib/location/osm-place-resolver";
 import { findFacilityByOsmElement } from "@/lib/location/facility-osm-lookup";
 import { createRouteResultViewModel, type RouteResultData, type RouteResultViewModel } from "./route-result-model";
 import { resolveRoutePlace } from "./route-place-resolver";
@@ -34,6 +39,24 @@ export type RouteSearchResult =
       osmElement?: OsmElementRef;
     };
 
+type ResolvedOrigin =
+  | { status: "resolved"; point: Location; name?: string }
+  | { status: "error"; message: string };
+
+type ResolvedDestination =
+  | {
+      status: "resolved";
+      point: Location;
+      name?: string;
+      facility?: RouteDestinationFacility;
+      osmDestination?: {
+        name: string;
+        wheelchair?: "yes" | "limited" | "no";
+      };
+      osmElement?: OsmElementRef;
+    }
+  | { status: "error"; message: string };
+
 const FACILITY_NOT_FOUND_MESSAGE =
   "目的地の施設が見つかりません。入力画面から目的地を選び直してください。";
 const FACILITY_DATA_ERROR_MESSAGE =
@@ -44,27 +67,43 @@ const OSM_DESTINATION_NOT_FOUND_MESSAGE =
   "目的地の施設が見つかりません。入力画面から目的地を選び直してください。";
 const OSM_DESTINATION_DATA_ERROR_MESSAGE =
   "地点索引の読み込みに失敗しました。時間をおいて再度お試しください。";
+const OSM_ORIGIN_NOT_FOUND_MESSAGE =
+  "出発地が見つかりません。入力画面から出発地を選び直してください。";
+const OSM_ORIGIN_DATA_ERROR_MESSAGE =
+  "出発地の地点索引の読み込みに失敗しました。時間をおいて再度お試しください。";
 
-export async function searchRoutes(
-  searchParams: URLSearchParams,
-  headers: Pick<Headers, "get">,
-): Promise<RouteSearchResult> {
-  const limit = await checkRateLimit(getClientIp(headers));
-  if (!limit.allowed) return { status: "limited" };
-
-  const request = parseRouteDestinationRequest(searchParams);
+function resolveOriginRequest(request: RouteOriginRequest): ResolvedOrigin {
   if (request.status === "invalid") {
     return { status: "error", message: request.message };
   }
+  if (request.status === "coordinates") {
+    return { status: "resolved", point: request.origin };
+  }
+  const resolved = resolveOsmPlace(request.element);
+  if (resolved.status !== "success") {
+    return {
+      status: "error",
+      message:
+        resolved.status === "not-found"
+          ? OSM_ORIGIN_NOT_FOUND_MESSAGE
+          : OSM_ORIGIN_DATA_ERROR_MESSAGE,
+    };
+  }
+  return {
+    status: "resolved",
+    point: { lat: resolved.lat, lng: resolved.lng },
+    name: resolved.name,
+  };
+}
 
-  let destination: Location;
-  let facility: RouteDestinationFacility | undefined;
-  let osmDestination:
-    | { name: string; wheelchair?: "yes" | "limited" | "no" }
-    | undefined;
-  let osmElement: OsmElementRef | undefined;
+function resolveDestinationRequest(
+  request: RouteDestinationRequest,
+): ResolvedDestination {
+  if (request.status === "invalid") {
+    return { status: "error", message: request.message };
+  }
   if (request.status === "osm-element") {
-    const resolved = resolveOsmDestination(request.element);
+    const resolved = resolveOsmPlace(request.element);
     if (resolved.status !== "success") {
       return {
         status: "error",
@@ -74,20 +113,31 @@ export async function searchRoutes(
             : OSM_DESTINATION_DATA_ERROR_MESSAGE,
       };
     }
-    destination = { lat: resolved.lat, lng: resolved.lng };
-    osmElement = request.element;
+    const point = { lat: resolved.lat, lng: resolved.lng };
     const matched = findFacilityByOsmElement(request.element);
-    if (matched === null) {
-      osmDestination = {
+    if (matched !== null) {
+      return {
+        status: "resolved",
+        point,
+        name: matched.name,
+        facility: matched,
+        osmElement: request.element,
+      };
+    }
+    return {
+      status: "resolved",
+      point,
+      name: resolved.name,
+      osmDestination: {
         name: resolved.name,
         ...(resolved.wheelchair === undefined
           ? {}
           : { wheelchair: resolved.wheelchair }),
-      };
-    } else {
-      facility = matched;
-    }
-  } else if (request.status === "facility-id") {
+      },
+      osmElement: request.element,
+    };
+  }
+  if (request.status === "facility-id") {
     const resolved = resolveDestinationFacility(request.facilityId);
     if (resolved.status !== "success") {
       return {
@@ -100,16 +150,42 @@ export async function searchRoutes(
               : FACILITY_INVALID_DATA_MESSAGE,
       };
     }
-    facility = resolved.facility;
-    destination = { lat: facility.lat, lng: facility.lng };
-  } else {
-    destination = request.destination;
+    const { facility } = resolved;
+    return {
+      status: "resolved",
+      point: { lat: facility.lat, lng: facility.lng },
+      name: facility.name,
+      facility,
+    };
+  }
+  return { status: "resolved", point: request.destination };
+}
+
+export async function searchRoutes(
+  searchParams: URLSearchParams,
+  headers: Pick<Headers, "get">,
+): Promise<RouteSearchResult> {
+  const limit = await checkRateLimit(getClientIp(headers));
+  if (!limit.allowed) return { status: "limited" };
+
+  const resolvedOrigin = resolveOriginRequest(
+    parseRouteOriginRequest(searchParams),
+  );
+  if (resolvedOrigin.status === "error") {
+    return { status: "error", message: resolvedOrigin.message };
   }
 
-  const parsed = parseRouteSearchParamsWithDestination(
-    searchParams,
-    destination,
+  const resolvedDestination = resolveDestinationRequest(
+    parseRouteDestinationRequest(searchParams),
   );
+  if (resolvedDestination.status === "error") {
+    return { status: "error", message: resolvedDestination.message };
+  }
+
+  const parsed = parseRouteSearchParamsWithPlaces(searchParams, {
+    origin: resolvedOrigin.point,
+    destination: resolvedDestination.point,
+  });
   if (!parsed.isValid) {
     return { status: "error", message: INVALID_SEARCH_CONDITIONS_MESSAGE };
   }
@@ -121,17 +197,31 @@ export async function searchRoutes(
       status: "success",
       query: parsed.query,
       routeInfo: {
-        ...createRouteResultViewModel(response.data as RouteResultData | undefined, parsed.query.origin, parsed.query.destination),
-        originPlace: resolveRoutePlace("origin", parsed.query.origin),
+        ...createRouteResultViewModel(
+          response.data as RouteResultData | undefined,
+          parsed.query.origin,
+          parsed.query.destination,
+        ),
+        originPlace: resolveRoutePlace(
+          "origin",
+          parsed.query.origin,
+          resolvedOrigin.name,
+        ),
         destinationPlace: resolveRoutePlace(
           "destination",
           parsed.query.destination,
-          facility?.name ?? osmDestination?.name,
+          resolvedDestination.name,
         ),
       },
-      ...(facility === undefined ? {} : { facility }),
-      ...(osmDestination === undefined ? {} : { osmDestination }),
-      ...(osmElement === undefined ? {} : { osmElement }),
+      ...(resolvedDestination.facility === undefined
+        ? {}
+        : { facility: resolvedDestination.facility }),
+      ...(resolvedDestination.osmDestination === undefined
+        ? {}
+        : { osmDestination: resolvedDestination.osmDestination }),
+      ...(resolvedDestination.osmElement === undefined
+        ? {}
+        : { osmElement: resolvedDestination.osmElement }),
     };
   } catch (error) {
     logger.error("サーバー経路検索エラー:", error);

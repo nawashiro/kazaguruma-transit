@@ -78,16 +78,17 @@ function createSearchParams(query: RouteSearchQuery): URLSearchParams {
 export function parseRouteSearchParams(
   searchParams: URLSearchParams,
 ): ParsedRouteSearchParams {
-  const destination = findParsedValue(searchParams, "destination", parseLocation);
-  return parseRouteSearchParamsWithDestination(searchParams, destination);
+  return parseRouteSearchParamsWithPlaces(searchParams, {
+    origin: findParsedValue(searchParams, "origin", parseLocation),
+    destination: findParsedValue(searchParams, "destination", parseLocation),
+  });
 }
 
-/** 目的地を座標として確定した状態で、残りの検索条件を読む。 */
-export function parseRouteSearchParamsWithDestination(
+/** 地点を座標として確定した状態で、残りの検索条件を読む。 */
+export function parseRouteSearchParamsWithPlaces(
   searchParams: URLSearchParams,
-  destination: Location | null,
+  places: { origin: Location | null; destination: Location | null },
 ): ParsedRouteSearchParams {
-  const origin = findParsedValue(searchParams, "origin", parseLocation);
   const time = findParsedValue(searchParams, "time", (value) =>
     isValidLocalDateTime(value) ? value : null,
   );
@@ -99,8 +100,8 @@ export function parseRouteSearchParamsWithDestination(
   );
 
   if (
-    !origin ||
-    !destination ||
+    !places.origin ||
+    !places.destination ||
     !time ||
     isDeparture === null ||
     prioritizeSpeed === null
@@ -113,7 +114,13 @@ export function parseRouteSearchParamsWithDestination(
 
   return {
     isValid: true,
-    query: { origin, destination, time, isDeparture, prioritizeSpeed },
+    query: {
+      origin: places.origin,
+      destination: places.destination,
+      time,
+      isDeparture,
+      prioritizeSpeed,
+    },
   };
 }
 

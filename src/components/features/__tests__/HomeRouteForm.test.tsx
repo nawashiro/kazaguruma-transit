@@ -61,9 +61,27 @@ jest.mock("../OriginSelector", () => function OriginSelector({
   onOriginSelected: (location: Location) => void;
 }) {
   return (
-    <button type="button" onClick={() => onOriginSelected({ lat: 35.69, lng: 139.76, address: "出発地" })}>
-      出発地を選ぶ
-    </button>
+    <>
+      <button type="button" onClick={() => onOriginSelected({ lat: 35.69, lng: 139.76, address: "出発地" })}>
+        出発地を選ぶ
+      </button>
+      <button type="button" onClick={() => onOriginSelected({ lat: 35.68, lng: 139.77, address: "GPS出発地" })}>
+        GPSの出発地を選ぶ
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          onOriginSelected({
+            lat: 35.6826,
+            lng: 139.7424,
+            address: "隼町",
+            osmElement: { type: "node", id: 1420770185 },
+          })
+        }
+      >
+        要素のある出発地を選ぶ
+      </button>
+    </>
   );
 });
 
@@ -75,7 +93,15 @@ function searchForm() {
   return screen.getByRole("button", { name: "経路を検索" }).closest("form")!;
 }
 
-function submittedDestination(): Record<string, string> {
+const DESTINATION_PARAMS = [
+  "destination",
+  "destination_osm_type",
+  "destination_osm_id",
+  destinationParam(),
+];
+const ORIGIN_PARAMS = ["origin", "origin_osm_type", "origin_osm_id"];
+
+function submittedParameters(): Record<string, string> {
   const values = Object.fromEntries(new FormData(searchForm())) as Record<
     string,
     string
@@ -84,6 +110,22 @@ function submittedDestination(): Record<string, string> {
   delete values.isDeparture;
   delete values.prioritizeSpeed;
   return values;
+}
+
+function pickParams(names: string[]): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(submittedParameters()).filter(([name]) =>
+      names.includes(name),
+    ),
+  );
+}
+
+function submittedDestination(): Record<string, string> {
+  return pickParams(DESTINATION_PARAMS);
+}
+
+function submittedOrigin(): Record<string, string> {
+  return pickParams(ORIGIN_PARAMS);
 }
 
 describe("HomeRouteForm", () => {
@@ -201,8 +243,8 @@ describe("HomeRouteForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "一覧から選ぶ" }));
     fireEvent.click(screen.getByRole("button", { name: "出発地を選ぶ" }));
 
+    expect(submittedOrigin()).toEqual({ origin: "35.69,139.76" });
     expect(submittedDestination()).toEqual({
-      origin: "35.69,139.76",
       [destinationParam()]: FACILITY_ID,
     });
     expect(submittedDestination()).not.toHaveProperty("destination");
@@ -213,8 +255,8 @@ describe("HomeRouteForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "目的地を選ぶ" }));
     fireEvent.click(screen.getByRole("button", { name: "出発地を選ぶ" }));
 
+    expect(submittedOrigin()).toEqual({ origin: "35.69,139.76" });
     expect(submittedDestination()).toEqual({
-      origin: "35.69,139.76",
       destination: "35.69,139.75",
     });
     expect(submittedDestination()).not.toHaveProperty(destinationParam());
@@ -225,8 +267,8 @@ describe("HomeRouteForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "要素のある候補を選ぶ" }));
     fireEvent.click(screen.getByRole("button", { name: "出発地を選ぶ" }));
 
+    expect(submittedOrigin()).toEqual({ origin: "35.69,139.76" });
     expect(submittedDestination()).toEqual({
-      origin: "35.69,139.76",
       destination_osm_type: "node",
       destination_osm_id: "3851695361",
     });
@@ -240,8 +282,8 @@ describe("HomeRouteForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "要素のある候補を選ぶ" }));
     fireEvent.click(screen.getByRole("button", { name: "出発地を選ぶ" }));
 
+    expect(submittedOrigin()).toEqual({ origin: "35.69,139.76" });
     expect(submittedDestination()).toEqual({
-      origin: "35.69,139.76",
       destination_osm_type: "node",
       destination_osm_id: "3851695361",
     });
@@ -258,6 +300,48 @@ describe("HomeRouteForm", () => {
 
     expect(submittedDestination()).toEqual({ destination: "35.69,139.75" });
     expect(submittedDestination()).not.toHaveProperty(destinationParam());
+  });
+
+  it("要素を持つ出発地はOSM要素だけを送る", () => {
+    render(<HomeRouteForm routeDestinations={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "要素のある出発地を選ぶ" }));
+    fireEvent.click(screen.getByRole("button", { name: "目的地を選ぶ" }));
+
+    expect(submittedOrigin()).toEqual({
+      origin_osm_type: "node",
+      origin_osm_id: "1420770185",
+    });
+    expect(submittedOrigin()).not.toHaveProperty("origin");
+    expect(submittedDestination()).toEqual({ destination: "35.69,139.75" });
+  });
+
+  it("要素を持たない出発地とGPSの出発地は座標だけを送る", () => {
+    render(<HomeRouteForm routeDestinations={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "出発地を選ぶ" }));
+
+    expect(submittedOrigin()).toEqual({ origin: "35.69,139.76" });
+
+    fireEvent.click(screen.getByRole("button", { name: "GPSの出発地を選ぶ" }));
+
+    expect(submittedOrigin()).toEqual({ origin: "35.68,139.77" });
+    expect(submittedOrigin()).not.toHaveProperty("origin_osm_type");
+    expect(submittedOrigin()).not.toHaveProperty("origin_osm_id");
+  });
+
+  it("出発地を選び直すと以前の指定を残さない", () => {
+    render(<HomeRouteForm routeDestinations={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "要素のある出発地を選ぶ" }));
+    expect(submittedOrigin()).toEqual({
+      origin_osm_type: "node",
+      origin_osm_id: "1420770185",
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "出発地を選ぶ" }));
+    expect(submittedOrigin()).toEqual({ origin: "35.69,139.76" });
+
+    fireEvent.click(screen.getByRole("button", { name: "要素のある出発地を選ぶ" }));
+    fireEvent.click(screen.getByRole("button", { name: "GPSの出発地を選ぶ" }));
+    expect(submittedOrigin()).toEqual({ origin: "35.68,139.77" });
   });
 });
 

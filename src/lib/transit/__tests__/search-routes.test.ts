@@ -3,20 +3,22 @@ import { checkRateLimit } from "@/lib/api/rate-limit";
 import { TransitService } from "../transit-service";
 import { loadLocationPageData } from "@/lib/location/location-page-data";
 import { findFacilityByOsmElement } from "@/lib/location/facility-osm-lookup";
-import { resolveOsmDestination } from "@/lib/location/osm-destination-resolver";
+import { resolveOsmPlace } from "@/lib/location/osm-place-resolver";
 import { getGeocodeSearcher } from "@/lib/location/geocode-searcher";
 import { DESTINATION_FACILITY_ID_PARAM } from "@/lib/location/facility-id";
 import {
   DESTINATION_OSM_ID_PARAM,
   DESTINATION_OSM_TYPE_PARAM,
-} from "../route-destination-request";
+  ORIGIN_OSM_ID_PARAM,
+  ORIGIN_OSM_TYPE_PARAM,
+} from "../route-place-request";
 
 jest.mock("server-only", () => ({}), { virtual: true });
 jest.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: jest.fn(), getClientIp: (headers: Headers) => headers.get("x-forwarded-for") || "0.0.0.0" }));
 jest.mock("../transit-service", () => ({ TransitService: { getInstance: jest.fn() } }));
 jest.mock("@/lib/location/location-page-data", () => ({ loadLocationPageData: jest.fn() }));
 jest.mock("@/lib/location/facility-osm-lookup", () => ({ findFacilityByOsmElement: jest.fn() }));
-jest.mock("@/lib/location/osm-destination-resolver", () => ({ resolveOsmDestination: jest.fn() }));
+jest.mock("@/lib/location/osm-place-resolver", () => ({ resolveOsmPlace: jest.fn() }));
 jest.mock("@/lib/location/geocode-searcher", () => ({ getGeocodeSearcher: jest.fn() }));
 
 const process = jest.fn();
@@ -237,7 +239,7 @@ describe("OSM要素で指定した目的地", () => {
     jest.mocked(TransitService.getInstance).mockReturnValue({ process } as unknown as TransitService);
     process.mockResolvedValue({ success: true, data: { journeys: [journey], stops: [] } });
     global.fetch = jest.fn();
-    jest.mocked(resolveOsmDestination).mockReturnValue({
+    jest.mocked(resolveOsmPlace).mockReturnValue({
       status: "success",
       name: "神田神社",
       lat: 35.7,
@@ -298,10 +300,10 @@ describe("OSM要素で指定した目的地", () => {
   });
 
   it("索引にない要素は計算せず、読み込み失敗と区別する", async () => {
-    jest.mocked(resolveOsmDestination).mockReturnValue({ status: "not-found" });
+    jest.mocked(resolveOsmPlace).mockReturnValue({ status: "not-found" });
     const missing = await searchRoutes(osmSearch(), new Headers());
 
-    jest.mocked(resolveOsmDestination).mockReturnValue({ status: "data-load-error" });
+    jest.mocked(resolveOsmPlace).mockReturnValue({ status: "data-load-error" });
     const broken = await searchRoutes(osmSearch(), new Headers());
 
     expect(missing.status).toBe("error");
@@ -312,5 +314,119 @@ describe("OSM要素で指定した目的地", () => {
     expect(missing.message).not.toBe(broken.message);
     expect(process).not.toHaveBeenCalled();
     expect(checkRateLimit).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("OSM要素で指定した出発地", () => {
+  const element = { type: "node", id: 1420770185 } as const;
+
+  function osmOriginSearch(): URLSearchParams {
+    return new URLSearchParams({
+      [ORIGIN_OSM_TYPE_PARAM]: element.type,
+      [ORIGIN_OSM_ID_PARAM]: String(element.id),
+      destination: "36,140",
+      time: "2026-07-18T09:30",
+      isDeparture: "true",
+      prioritizeSpeed: "false",
+    });
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    reverse.mockReturnValue("千代田区九段南1丁目2番");
+    jest.mocked(getGeocodeSearcher).mockReturnValue({ reverse } as never);
+    jest.mocked(checkRateLimit).mockResolvedValue({ allowed: true });
+    jest.mocked(TransitService.getInstance).mockReturnValue({ process } as unknown as TransitService);
+    process.mockResolvedValue({ success: true, data: { journeys: [journey], stops: [] } });
+    global.fetch = jest.fn();
+    jest.mocked(resolveOsmPlace).mockReturnValue({
+      status: "success",
+      name: "千代田区役所",
+      lat: 35.694,
+      lng: 139.753,
+      wheelchair: "yes",
+    });
+  });
+
+  it("索引の座標で検索し、地点行の主表示を要素名にする", async () => {
+    const result = await searchRoutes(osmOriginSearch(), new Headers());
+
+    expect(process).toHaveBeenCalledWith({
+      type: "route",
+      origin: { lat: 35.694, lng: 139.753 },
+      destination: { lat: 36, lng: 140 },
+      time: "2026-07-18T09:30",
+      isDeparture: true,
+      prioritizeSpeed: false,
+    });
+    expect(result).toEqual(
+      expect.objectContaining({
+        status: "success",
+        routeInfo: expect.objectContaining({
+          originPlace: {
+            role: "origin",
+            label: "千代田区役所",
+            address: "千代田区九段南1丁目2番",
+          },
+        }),
+      }),
+    );
+    expect(loadLocationPageData).not.toHaveBeenCalled();
+  });
+
+  it("索引にない要素と読み込み失敗を区別し、どちらも計算しない", async () => {
+    jest.mocked(resolveOsmPlace).mockReturnValue({ status: "not-found" });
+    const missing = await searchRoutes(osmOriginSearch(), new Headers());
+
+    jest.mocked(resolveOsmPlace).mockReturnValue({ status: "data-load-error" });
+    const broken = await searchRoutes(osmOriginSearch(), new Headers());
+
+    expect(missing.status).toBe("error");
+    expect(broken.status).toBe("error");
+    if (missing.status !== "error" || broken.status !== "error") return;
+    expect(missing.message).toMatch(/出発地/u);
+    expect(broken.message).toMatch(/読み込み/u);
+    expect(missing.message).not.toBe(broken.message);
+    expect(process).not.toHaveBeenCalled();
+  });
+
+  it("座標だけの出発地は従来どおり住所を主表示にする", async () => {
+    const result = await searchRoutes(
+      new URLSearchParams({
+        origin: "35,139",
+        destination: "36,140",
+        time: "2026-07-18T09:30",
+        isDeparture: "true",
+        prioritizeSpeed: "false",
+      }),
+      new Headers(),
+    );
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        status: "success",
+        query: expect.objectContaining({ origin: { lat: 35, lng: 139 } }),
+        routeInfo: expect.objectContaining({
+          originPlace: {
+            role: "origin",
+            label: "千代田区九段南1丁目2番",
+          },
+        }),
+      }),
+    );
+    expect(resolveOsmPlace).not.toHaveBeenCalled();
+  });
+
+  it("施設データが指す要素でも施設情報を結果へ渡さない", async () => {
+    jest.mocked(findFacilityByOsmElement).mockReturnValue(facility);
+
+    const result = await searchRoutes(osmOriginSearch(), new Headers());
+
+    expect(result).toEqual(expect.objectContaining({ status: "success" }));
+    if (result.status !== "success") return;
+    expect(result.facility).toBeUndefined();
+    expect(result.osmDestination).toBeUndefined();
+    expect(result.osmElement).toBeUndefined();
+    expect(findFacilityByOsmElement).not.toHaveBeenCalled();
   });
 });

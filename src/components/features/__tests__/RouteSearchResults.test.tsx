@@ -255,3 +255,38 @@ it("relation のOSM要素はOpenStreetMapの要素ページを開く", () => {
     "https://www.openstreetmap.org/relation/17416865",
   );
 });
+
+it("OSM要素の出発地は地点行にだけ名前を出し、施設情報の欄を描かない", () => {
+  const routeInfo = createRouteResultViewModel(data, query.origin, query.destination);
+  const { container } = render(
+    <RouteSearchResults
+      result={{
+        status: "success",
+        query,
+        routeInfo: {
+          ...routeInfo,
+          originPlace: {
+            role: "origin",
+            label: "千代田区役所",
+            address: "千代田区九段南1丁目2番",
+          },
+        },
+      }}
+    />,
+  );
+
+  expect(container).toHaveTextContent("千代田区役所");
+  expect(
+    screen.queryByRole("heading", { level: 2, name: "千代田区役所" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "車いす情報" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "バリアフリー情報" }),
+  ).not.toBeInTheDocument();
+  expect(container.querySelector("img")).toBeNull();
+  expect(
+    screen.queryByRole("link", { name: /編集する（WheelMapを開きます）/ }),
+  ).not.toBeInTheDocument();
+});

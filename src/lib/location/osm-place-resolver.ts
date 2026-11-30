@@ -2,7 +2,7 @@ import "server-only";
 import type { OsmElementRef } from "@/lib/location/wheelchair-status";
 import { getGeocodeSearcher } from "@/lib/location/geocode-searcher";
 
-export type OsmDestinationResult =
+export type OsmPlaceResult =
   | {
       status: "success";
       name: string;
@@ -14,9 +14,9 @@ export type OsmDestinationResult =
   | { status: "data-load-error" };
 
 /** OSM要素を名前索引から解決する。座標への切り替えはしない。 */
-export function resolveOsmDestination(
+export function resolveOsmPlace(
   element: OsmElementRef,
-): OsmDestinationResult {
+): OsmPlaceResult {
   const searcher = getGeocodeSearcher();
   if (searcher === null) {
     return { status: "data-load-error" };

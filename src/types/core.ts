@@ -13,7 +13,7 @@ export interface Location {
   walkMeters?: number;
   /** 施設一覧や施設詳細から選んだ目的地の公開JSON-LDの施設ID。 */
   facilityId?: string;
-  /** 入力サジェストから選んだ目的地のOSM要素。 */
+  /** 入力サジェストから選んだ地点のOSM要素。 */
   osmElement?: { type: "node" | "way" | "relation"; id: number };
   /** OSM要素の車いすタグ。 */
   wheelchair?: "yes" | "limited" | "no";

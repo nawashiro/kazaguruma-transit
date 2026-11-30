@@ -1,12 +1,12 @@
 import { findFacilityByOsmElement } from "../facility-osm-lookup";
-import { resolveOsmDestination } from "../osm-destination-resolver";
+import { resolveOsmPlace } from "../osm-place-resolver";
 
 jest.mock("server-only", () => ({}), { virtual: true });
 
 describe("OSM要素の目的地解決", () => {
   it("千代田区役所の要素を索引から解決する", () => {
     expect(
-      resolveOsmDestination({ type: "node", id: 1420770185 }),
+      resolveOsmPlace({ type: "node", id: 1420770185 }),
     ).toEqual({
       status: "success",
       name: "千代田区役所",
@@ -17,7 +17,7 @@ describe("OSM要素の目的地解決", () => {
   });
 
   it("索引にない要素は見つからないものとして返す", () => {
-    expect(resolveOsmDestination({ type: "node", id: 1 })).toEqual({
+    expect(resolveOsmPlace({ type: "node", id: 1 })).toEqual({
       status: "not-found",
     });
   });

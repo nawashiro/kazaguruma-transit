@@ -12,7 +12,9 @@ import { DESTINATION_FACILITY_ID_PARAM } from "@/lib/location/facility-id";
 import {
   DESTINATION_OSM_ID_PARAM,
   DESTINATION_OSM_TYPE_PARAM,
-} from "@/lib/transit/route-destination-request";
+  ORIGIN_OSM_ID_PARAM,
+  ORIGIN_OSM_TYPE_PARAM,
+} from "@/lib/transit/route-place-request";
 import type { Location } from "@/types/core";
 import type { RouteDestinationCategory } from "@/types/route-destinations";
 import { logger } from "@/utils/logger";
@@ -121,7 +123,12 @@ export default function HomeRouteForm({
         <OriginSelector selectedLocation={selectedOrigin} onOriginSelected={setSelectedOrigin} onEdit={() => setSelectedOrigin(null)}
           validationError={validateLocations && !selectedOrigin ? "出発地を確定してください" : undefined} />
         <form action="/routes" method="get" onSubmit={validateSearch} className="space-y-4 min-w-0">
-          {selectedOrigin && <input type="hidden" name="origin" value={`${selectedOrigin.lat},${selectedOrigin.lng}`} />}
+          {selectedOrigin?.osmElement !== undefined
+            ? <>
+                <input type="hidden" name={ORIGIN_OSM_TYPE_PARAM} value={selectedOrigin.osmElement.type} />
+                <input type="hidden" name={ORIGIN_OSM_ID_PARAM} value={String(selectedOrigin.osmElement.id)} />
+              </>
+            : selectedOrigin && <input type="hidden" name="origin" value={`${selectedOrigin.lat},${selectedOrigin.lng}`} />}
           {selectedDestination?.facilityId !== undefined
             ? <input type="hidden" name={DESTINATION_FACILITY_ID_PARAM} value={selectedDestination.facilityId} />
             : selectedDestination?.osmElement !== undefined

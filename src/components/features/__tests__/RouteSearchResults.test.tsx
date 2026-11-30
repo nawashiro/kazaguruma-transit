@@ -198,3 +198,60 @@ it("座標で指定した目的地には施設情報を出さない", () => {
     screen.queryByRole("heading", { name: "車いす情報" }),
   ).not.toBeInTheDocument();
 });
+
+it("OSM要素の目的地は、施設データに対応がなければ名前と車いす情報だけを並べる", () => {
+  const routeInfo = createRouteResultViewModel(data, query.origin, query.destination);
+  render(
+    <RouteSearchResults
+      result={{
+        status: "success",
+        query,
+        routeInfo,
+        osmElement: { type: "node", id: 3851695361 },
+        osmDestination: { name: "神田神社", wheelchair: "yes" },
+      }}
+    />,
+  );
+
+  const heading = screen.getByRole("heading", { level: 2, name: "神田神社" });
+  const section = heading.closest("section");
+  if (!(section instanceof HTMLElement)) {
+    throw new Error("expected the OSM destination section");
+  }
+  expect(section).toHaveTextContent("全面");
+  expect(
+    within(section).getByRole("link", { name: /編集する（WheelMapを開きます）/ }),
+  ).toHaveAttribute("href", "https://wheelmap.org/nodes/3851695361");
+  expect(
+    within(section).queryByRole("heading", { name: "バリアフリー情報" }),
+  ).not.toBeInTheDocument();
+  expect(section.querySelector("img")).toBeNull();
+});
+
+it("relation のOSM要素はOpenStreetMapの要素ページを開く", () => {
+  const routeInfo = createRouteResultViewModel(data, query.origin, query.destination);
+  render(
+    <RouteSearchResults
+      result={{
+        status: "success",
+        query,
+        routeInfo,
+        osmElement: { type: "relation", id: 17416865 },
+        osmDestination: { name: "外濠公園" },
+      }}
+    />,
+  );
+
+  const heading = screen.getByRole("heading", { level: 2, name: "外濠公園" });
+  const section = heading.closest("section");
+  if (!(section instanceof HTMLElement)) {
+    throw new Error("expected the OSM destination section");
+  }
+  expect(section).toHaveTextContent("情報なし");
+  expect(
+    within(section).getByRole("link", { name: /編集する（OpenStreetMapを開きます）/ }),
+  ).toHaveAttribute(
+    "href",
+    "https://www.openstreetmap.org/relation/17416865",
+  );
+});

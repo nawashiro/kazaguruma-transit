@@ -3,12 +3,23 @@ import {
   DESTINATION_FACILITY_ID_PARAM,
   isFacilityId,
 } from "@/lib/location/facility-id";
+import type { OsmElementRef } from "@/lib/location/wheelchair-status";
 
 const DESTINATION_PARAM = "destination";
+
+export const DESTINATION_OSM_TYPE_PARAM = "destination_osm_type";
+export const DESTINATION_OSM_ID_PARAM = "destination_osm_id";
+
+const OSM_ELEMENT_TYPES: readonly OsmElementRef["type"][] = [
+  "node",
+  "way",
+  "relation",
+];
 
 export type RouteDestinationRequest =
   | { status: "coordinates"; destination: Location }
   | { status: "facility-id"; facilityId: string }
+  | { status: "osm-element"; element: OsmElementRef }
   | { status: "invalid"; message: string };
 
 const INVALID_DESTINATION_MESSAGE =
@@ -17,6 +28,29 @@ const INVALID_FACILITY_ID_MESSAGE =
   "目的地の施設IDが正しくありません。入力画面から選び直してください。";
 const MISSING_DESTINATION_MESSAGE =
   "検索条件が不足しているか、正しくありません。";
+const INVALID_OSM_ELEMENT_MESSAGE =
+  "目的地のOSM要素が正しくありません。入力画面から目的地を選び直してください。";
+
+function parseOsmElement(
+  typeValues: string[],
+  idValues: string[],
+): OsmElementRef | null {
+  if (typeValues.length !== 1 || idValues.length !== 1) {
+    return null;
+  }
+  const type = typeValues[0];
+  if (!(OSM_ELEMENT_TYPES as readonly string[]).includes(type)) {
+    return null;
+  }
+  if (!/^\d+$/u.test(idValues[0])) {
+    return null;
+  }
+  const id = Number(idValues[0]);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return null;
+  }
+  return { type: type as OsmElementRef["type"], id };
+}
 
 function parseCoordinates(value: string): Location | null {
   const parts = value.split(",");
@@ -50,17 +84,30 @@ function findCoordinates(values: string[]): Location | null {
 }
 
 /**
- * 結果URLの目的地指定を、座標か施設IDのどちらか一方として読む。
- * 空値や併記も含め、両方のパラメーターが現れた時点で条件不正にする。
+ * 結果URLの目的地指定を、座標・施設ID・OSM要素のどれか一つとして読む。
+ * 空値や併記も含め、二つの形式のパラメーターが現れた時点で条件不正にする。
  */
 export function parseRouteDestinationRequest(
   searchParams: URLSearchParams,
 ): RouteDestinationRequest {
   const coordinateValues = searchParams.getAll(DESTINATION_PARAM);
   const facilityValues = searchParams.getAll(DESTINATION_FACILITY_ID_PARAM);
+  const osmTypeValues = searchParams.getAll(DESTINATION_OSM_TYPE_PARAM);
+  const osmIdValues = searchParams.getAll(DESTINATION_OSM_ID_PARAM);
+  const usesOsmElement = osmTypeValues.length > 0 || osmIdValues.length > 0;
+  const destinationForms =
+    (coordinateValues.length > 0 ? 1 : 0) +
+    (facilityValues.length > 0 ? 1 : 0) +
+    (usesOsmElement ? 1 : 0);
 
-  if (coordinateValues.length > 0 && facilityValues.length > 0) {
+  if (destinationForms > 1) {
     return { status: "invalid", message: INVALID_DESTINATION_MESSAGE };
+  }
+  if (usesOsmElement) {
+    const element = parseOsmElement(osmTypeValues, osmIdValues);
+    return element === null
+      ? { status: "invalid", message: INVALID_OSM_ELEMENT_MESSAGE }
+      : { status: "osm-element", element };
   }
   if (facilityValues.length > 0) {
     if (facilityValues.length !== 1 || !isFacilityId(facilityValues[0])) {

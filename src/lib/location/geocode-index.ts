@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
 
+import type { OsmElementRef } from "./wheelchair-status";
+
 /**
  * 索引の形式はビルド時の生成スクリプトと実行時の検索で共有する。
  * `data/state/geocode-index.json` はこのモジュールの serializeGeocodeIndex で書き出す。
  */
-export const GEOCODE_INDEX_VERSION = 2;
+export const GEOCODE_INDEX_VERSION = 3;
 
 export const PREFECTURE_PREFIX = "千代田区";
 
@@ -47,12 +49,17 @@ export interface GeocodeBlock {
   representative: boolean;
 }
 
+export type GeocodeWheelchair = "yes" | "limited" | "no";
+
 export interface GeocodeName {
   name: string;
   aliases: string[];
   lat: number;
   lng: number;
   kind: GeocodeKind;
+  /** 名前と街区がこの要素を一意に指すときだけ持つ。 */
+  osmElement?: OsmElementRef;
+  wheelchair?: GeocodeWheelchair;
 }
 
 export interface GeocodeIndexSource {
@@ -139,6 +146,53 @@ function requireRecord(value: unknown, path: string): JsonRecord {
     fail(`${path} はオブジェクトである必要があります`);
   }
   return value;
+}
+
+const OSM_ELEMENT_TYPES: readonly OsmElementRef["type"][] = [
+  "node",
+  "way",
+  "relation",
+];
+
+/** 索引の要素から名前を引く鍵。 */
+export function osmElementKey(element: OsmElementRef): string {
+  return `${element.type}/${element.id}`;
+}
+
+const GEOCODE_WHEELCHAIR_VALUES: readonly GeocodeWheelchair[] = [
+  "yes",
+  "limited",
+  "no",
+];
+
+export function isGeocodeWheelchair(
+  value: unknown,
+): value is GeocodeWheelchair {
+  return (
+    typeof value === "string" &&
+    (GEOCODE_WHEELCHAIR_VALUES as readonly string[]).includes(value)
+  );
+}
+
+/** OSMの`wheelchair`タグを索引の3値へ寄せる。未知の値は「なし」にする。 */
+export function toGeocodeWheelchair(
+  value: unknown,
+): GeocodeWheelchair | null {
+  return isGeocodeWheelchair(value) ? value : null;
+}
+
+export function isGeocodeOsmElement(
+  value: unknown,
+): value is OsmElementRef {
+  if (!isRecord(value)) {
+    return false;
+  }
+  return (
+    typeof value.type === "string" &&
+    (OSM_ELEMENT_TYPES as readonly string[]).includes(value.type) &&
+    Number.isInteger(value.id) &&
+    (value.id as number) > 0
+  );
 }
 
 export function isGeocodeKind(value: unknown): value is GeocodeKind {
@@ -237,13 +291,29 @@ function parseNames(value: unknown): GeocodeName[] {
       (alias, aliasIndex) =>
         requireString(alias, `${path}.aliases[${aliasIndex}]`),
     );
-    return {
+    const name: GeocodeName = {
       name: requireString(record.name, `${path}.name`),
       aliases,
       lat: requireFiniteNumber(record.lat, `${path}.lat`),
       lng: requireFiniteNumber(record.lng, `${path}.lng`),
       kind: record.kind,
     };
+    if (record.osmElement !== undefined) {
+      if (!isGeocodeOsmElement(record.osmElement)) {
+        fail(`${path}.osmElement の形式が不正です`);
+      }
+      name.osmElement = {
+        type: record.osmElement.type,
+        id: record.osmElement.id,
+      };
+    }
+    if (record.wheelchair !== undefined) {
+      if (!isGeocodeWheelchair(record.wheelchair)) {
+        fail(`${path}.wheelchair は yes/limited/no のいずれかである必要があります`);
+      }
+      name.wheelchair = record.wheelchair;
+    }
+    return name;
   });
 }
 

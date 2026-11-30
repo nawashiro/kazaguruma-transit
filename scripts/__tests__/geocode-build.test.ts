@@ -81,6 +81,29 @@ describe("readArtifactNames", () => {
     });
   });
 
+  it("施設のOSM要素を主張として読み出す", () => {
+    const names = readArtifactNames({
+      sources: {
+        locations: [
+          {
+            category: "x",
+            categoryId: "1302",
+            locations: [
+              { name: "千代田区役所", lat: 1, lng: 2, osmElement: { type: "way", id: 9 } },
+              { name: "壊れた要素", lat: 1, lng: 2, osmElement: { type: "area", id: 0 } },
+            ],
+          },
+        ],
+      },
+    });
+    const byName = new Map(names.map((entry) => [entry.name, entry]));
+    expect(byName.get("千代田区役所")?.osmElement).toEqual({
+      type: "way",
+      id: 9,
+    });
+    expect(byName.get("壊れた要素")?.osmElement).toBeUndefined();
+  });
+
   it("座標や名前の欠けた場所を飛ばす", () => {
     const names = readArtifactNames({
       sources: {
@@ -107,7 +130,7 @@ describe("readArtifactNames", () => {
 
 function ENVELOPE(generatedAt: string) {
   return {
-    version: 2,
+    version: 3,
     generatedAt,
     osmExtractAt: "2026-11-20T00:00:00.000Z",
     inputsDigest: "0123456789abcdef",
@@ -136,6 +159,7 @@ describe("buildGeocodeIndex", () => {
           lat: 35.6751,
           lng: 139.7526,
           kind: "public",
+          element: { type: "node", id: 1 },
         },
       ],
     });
@@ -148,6 +172,46 @@ describe("buildGeocodeIndex", () => {
     expect(counts.stops).toBe(1);
     expect(counts.osm).toBe(1);
     expect(counts.names).toBe(1);
+  });
+
+  it("インデックスの要素と車いすタグを索引へ写す", () => {
+    const { index } = buildGeocodeIndex({
+      envelope: ENVELOPE("2026-11-24T00:00:00.000Z"),
+      isjVersion: "24.0a",
+      blocks,
+      boundary,
+      artifactNames: [
+        {
+          name: "千代田区役所",
+          lat: 35.6751,
+          lng: 139.7526,
+          categoryIds: ["1302"],
+          osmElement: { type: "node", id: 7 },
+        },
+      ],
+      stops: [],
+      osm: [
+        {
+          name: "千代田区役所",
+          aliases: [],
+          lat: 35.6751,
+          lng: 139.7526,
+          kind: "public",
+          element: { type: "node", id: 7 },
+          wheelchair: "yes",
+        },
+        {
+          name: "千代田区役所",
+          aliases: [],
+          lat: 35.67511,
+          lng: 139.75261,
+          kind: "public",
+          element: { type: "node", id: 8 },
+        },
+      ],
+    });
+    expect(index.names[0]?.osmElement).toEqual({ type: "node", id: 7 });
+    expect(index.names[0]?.wheelchair).toBe("yes");
   });
 
   it("版が無ければ既定の版を使う", () => {

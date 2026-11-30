@@ -1,5 +1,9 @@
 import type { GeocodeIndex } from "../../src/lib/location/geocode-index";
-import { serializeGeocodeIndex, parseGeocodeIndex } from "../../src/lib/location/geocode-index";
+import {
+  GEOCODE_INDEX_VERSION,
+  parseGeocodeIndex,
+  serializeGeocodeIndex,
+} from "../../src/lib/location/geocode-index";
 import type { OSMNamedFeature } from "../lib/osm-extract";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -88,6 +92,7 @@ describe("updateGeocodeIndex", () => {
         lat: 35.6751,
         lng: 139.7526,
         kind: "public",
+        element: { type: "node", id: 1 },
       },
     ];
     const result = await updateGeocodeIndex({
@@ -327,7 +332,7 @@ describe("runGeocodeIndexUpdate", () => {
       const parsed = parseGeocodeIndex(
         JSON.parse(readFileSync(target, "utf8")) as unknown,
       );
-      expect(parsed.version).toBe(2);
+      expect(parsed.version).toBe(GEOCODE_INDEX_VERSION);
       expect(parsed.osmExtractAt).toBe("2026-11-29T00:00:00.000Z");
     } finally {
       if (previousStateDir === undefined) delete process.env.DATA_STATE_DIR;

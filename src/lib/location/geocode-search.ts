@@ -10,7 +10,10 @@ import type {
   GeocodeIndex,
   GeocodeKind,
   GeocodeName,
+  GeocodeWheelchair,
 } from "./geocode-index";
+import { osmElementKey } from "./geocode-index";
+import type { OsmElementRef } from "./wheelchair-status";
 
 const MAX_CANDIDATES = 5;
 const STATION_SUFFIX = "駅";
@@ -54,6 +57,9 @@ export interface GeocodeCandidate {
   lat: number;
   lng: number;
   kind: GeocodeCandidateKind;
+  /** 名前と街区がこの要素を一意に指すときだけ持つ。 */
+  osmElement?: OsmElementRef;
+  wheelchair?: GeocodeWheelchair;
 }
 
 interface ScoredCandidate {
@@ -61,6 +67,8 @@ interface ScoredCandidate {
   lat: number;
   lng: number;
   kind: GeocodeCandidateKind;
+  osmElement?: OsmElementRef;
+  wheelchair?: GeocodeWheelchair;
   /** 住所候補の住所。名前索引の候補は null とし、採用が決まってから引く。 */
   address: string | null;
   kindScore: number;
@@ -191,6 +199,10 @@ export class GeocodeSearcher {
   private readonly townChome: Map<string, TownChome[]>;
   private readonly addressKeys: AddressKey[];
   private readonly names: Array<{ entry: GeocodeName; terms: string[] }>;
+  private readonly elements = new Map<
+    string,
+    { name: string; lat: number; lng: number; kind: GeocodeKind; wheelchair?: GeocodeWheelchair }
+  >();
 
   constructor(private readonly index: GeocodeIndex) {
     this.townsWithChome = new Set();
@@ -213,6 +225,20 @@ export class GeocodeSearcher {
         .map(normalizeSearchTerm)
         .filter((term) => term.length > 0),
     }));
+    for (const entry of index.names) {
+      if (entry.osmElement === undefined) {
+        continue;
+      }
+      this.elements.set(osmElementKey(entry.osmElement), {
+        name: entry.name,
+        lat: entry.lat,
+        lng: entry.lng,
+        kind: entry.kind,
+        ...(entry.wheelchair === undefined
+          ? {}
+          : { wheelchair: entry.wheelchair }),
+      });
+    }
   }
 
   private collectBlock(block: GeocodeBlock): void {
@@ -429,6 +455,12 @@ export class GeocodeSearcher {
         lat: entry.lat,
         lng: entry.lng,
         kind: entry.kind,
+        ...(entry.osmElement === undefined
+          ? {}
+          : { osmElement: entry.osmElement }),
+        ...(entry.wheelchair === undefined
+          ? {}
+          : { wheelchair: entry.wheelchair }),
       });
       if (merged.length >= MAX_CANDIDATES) {
         break;
@@ -484,6 +516,12 @@ export class GeocodeSearcher {
         lat: entry.lat,
         lng: entry.lng,
         kind: entry.kind,
+        ...(entry.osmElement === undefined
+          ? {}
+          : { osmElement: entry.osmElement }),
+        ...(entry.wheelchair === undefined
+          ? {}
+          : { wheelchair: entry.wheelchair }),
         address: null,
         kindScore: KIND_PRIORITY[entry.kind],
         matchScore: best,
@@ -493,6 +531,25 @@ export class GeocodeSearcher {
       });
     }
     return scored;
+  }
+
+  /** 索引の要素から、その候補の名前・座標・車いすタグを引く。 */
+  findByElement(element: OsmElementRef): GeocodeCandidate | null {
+    const found = this.elements.get(osmElementKey(element));
+    if (found === undefined) {
+      return null;
+    }
+    return {
+      name: found.name,
+      address: this.addressForPoint(found.lat, found.lng),
+      lat: found.lat,
+      lng: found.lng,
+      kind: found.kind,
+      osmElement: element,
+      ...(found.wheelchair === undefined
+        ? {}
+        : { wheelchair: found.wheelchair }),
+    };
   }
 
   addressForPoint(lat: number, lng: number): string {

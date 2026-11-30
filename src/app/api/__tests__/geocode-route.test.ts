@@ -171,4 +171,30 @@ describe("/api/geocode", () => {
     }
     expect(db.incrementRateLimit).not.toHaveBeenCalled();
   });
+
+  it("要素が決まる候補にはOSM要素と車いすタグを付ける", async () => {
+    const response = await GET(request(`q=${encodeURIComponent("千代田区役所")}`));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    const hit = body.results.find(
+      (entry: { name: string }) => entry.name === "千代田区役所",
+    );
+    expect(hit).toBeDefined();
+    expect(hit.osmElement).toEqual(expect.objectContaining({ type: expect.any(String), id: expect.any(Number) }));
+    expect(["yes", "limited", "no"]).toContain(hit.wheelchair);
+  });
+
+  it("要素が一つに決まらない候補は要素と車いすタグを持たない", async () => {
+    const response = await GET(request(`q=${encodeURIComponent("日比谷")}`));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    const station = body.results.find(
+      (entry: { name: string }) => entry.name === "日比谷",
+    );
+    expect(station).toBeDefined();
+    expect(station.osmElement).toBeUndefined();
+    expect(station.wheelchair).toBeUndefined();
+  });
 });

@@ -29,11 +29,11 @@ DATA_STATE_DIR=/var/lib/kazaguruma npm run prepare-data
 次の4つをすべて満たす生成物は、そのまま使います。1つでも欠ければ作り直します。
 
 1. ファイルがある。
-2. 封筒の `version` がコードの版と一致する。地点索引は2、徒歩ネットワークは4です。
+2. 封筒の `version` がコードの版と一致する。地点索引は3、徒歩ネットワークは4です。
 3. `generatedAt` から30日以内である。
 4. `inputsDigest` が、今の停留所と場所artifactの地点から作った値と一致する。
 
-`inputsDigest` は、交通DBの停留所と、`public/generated/location-data.json` の地点のIDと `walkMeters` から作ります。施設の追加や停留所の変更があれば、30日を待たずに作り直します。
+`inputsDigest` は、交通DBの停留所と、`public/generated/location-data.json` の地点のID・`walkMeters`・OSM要素から作ります。施設の追加、停留所の変更、施設が指すOSM要素の修正があれば、30日を待たずに作り直します。
 
 OSM抽出、位置参照情報、標高タイルは、30日以内の取得物を再利用します。生成物を作り直すだけでは取り直しません。
 

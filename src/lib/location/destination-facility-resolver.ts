@@ -37,7 +37,9 @@ export function resolveDestinationLocation(
   }
 }
 
-function toFacility(location: LocationWithArea): RouteDestinationFacility {
+export function toRouteDestinationFacility(
+  location: LocationWithArea,
+): RouteDestinationFacility {
   const facility: RouteDestinationFacility = {
     id: location.id,
     name: location.name,
@@ -64,7 +66,7 @@ export function resolveDestinationFacility(
 ): DestinationFacilityResult {
   const result = resolveDestinationLocation(facilityId);
   return result.status === "success"
-    ? { status: "success", facility: toFacility(result.location) }
+    ? { status: "success", facility: toRouteDestinationFacility(result.location) }
     : result;
 }
 

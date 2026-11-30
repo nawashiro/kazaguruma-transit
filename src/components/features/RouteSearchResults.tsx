@@ -1,6 +1,7 @@
 import IntegratedRouteDisplay from "./IntegratedRouteDisplay";
 import RouteResultCommunity from "./RouteResultCommunity";
 import DestinationFacilitySection from "./DestinationFacilitySection";
+import OsmDestinationSection from "./OsmDestinationSection";
 import type { RouteSearchResult } from "@/lib/transit/search-routes";
 
 interface RouteSearchResultsProps {
@@ -38,6 +39,14 @@ export default function RouteSearchResults({ result }: RouteSearchResultsProps) 
           {result.facility !== undefined && (
             <DestinationFacilitySection facility={result.facility} />
           )}
+          {result.osmDestination !== undefined &&
+            result.osmElement !== undefined && (
+              <OsmDestinationSection
+                name={result.osmDestination.name}
+                wheelchair={result.osmDestination.wheelchair}
+                osmElement={result.osmElement}
+              />
+            )}
         </RouteResultCommunity>
       </>}
     </div>

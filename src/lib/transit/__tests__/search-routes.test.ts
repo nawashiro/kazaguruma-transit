@@ -2,12 +2,20 @@ import { searchRoutes } from "../search-routes";
 import { checkRateLimit } from "@/lib/api/rate-limit";
 import { TransitService } from "../transit-service";
 import { loadLocationPageData } from "@/lib/location/location-page-data";
+import { findFacilityByOsmElement } from "@/lib/location/facility-osm-lookup";
+import { resolveOsmDestination } from "@/lib/location/osm-destination-resolver";
 import { DESTINATION_FACILITY_ID_PARAM } from "@/lib/location/facility-id";
+import {
+  DESTINATION_OSM_ID_PARAM,
+  DESTINATION_OSM_TYPE_PARAM,
+} from "../route-destination-request";
 
 jest.mock("server-only", () => ({}), { virtual: true });
 jest.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: jest.fn(), getClientIp: (headers: Headers) => headers.get("x-forwarded-for") || "0.0.0.0" }));
 jest.mock("../transit-service", () => ({ TransitService: { getInstance: jest.fn() } }));
 jest.mock("@/lib/location/location-page-data", () => ({ loadLocationPageData: jest.fn() }));
+jest.mock("@/lib/location/facility-osm-lookup", () => ({ findFacilityByOsmElement: jest.fn() }));
+jest.mock("@/lib/location/osm-destination-resolver", () => ({ resolveOsmDestination: jest.fn() }));
 
 const process = jest.fn();
 const params = new URLSearchParams({ origin: "35,139", destination: "36,140", time: "2026-07-18T09:30", isDeparture: "false", prioritizeSpeed: "true" });
@@ -142,5 +150,86 @@ describe("サーバー経路検索", () => {
       expect(result).toEqual({ status: "error", message: expect.stringMatching(/形式|不正/u) });
       expect(process).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("OSM要素で指定した目的地", () => {
+  const element = { type: "node", id: 3851695361 } as const;
+
+  function osmSearch(): URLSearchParams {
+    return new URLSearchParams({
+      origin: "35,139",
+      [DESTINATION_OSM_TYPE_PARAM]: element.type,
+      [DESTINATION_OSM_ID_PARAM]: String(element.id),
+      time: "2026-07-18T09:30",
+      isDeparture: "true",
+      prioritizeSpeed: "false",
+    });
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mocked(checkRateLimit).mockResolvedValue({ allowed: true });
+    jest.mocked(TransitService.getInstance).mockReturnValue({ process } as unknown as TransitService);
+    process.mockResolvedValue({ success: true, data: { journeys: [journey], stops: [] } });
+    global.fetch = jest.fn();
+    jest.mocked(resolveOsmDestination).mockReturnValue({
+      status: "success",
+      name: "神田神社",
+      lat: 35.7,
+      lng: 139.77,
+      wheelchair: "yes",
+    });
+    jest.mocked(findFacilityByOsmElement).mockReturnValue(null);
+  });
+
+  it("索引の座標で検索し、名前と車いすを結果へ渡す", async () => {
+    const result = await searchRoutes(osmSearch(), new Headers());
+
+    expect(process).toHaveBeenCalledWith({
+      type: "route",
+      origin: { lat: 35, lng: 139 },
+      destination: { lat: 35.7, lng: 139.77 },
+      time: "2026-07-18T09:30",
+      isDeparture: true,
+      prioritizeSpeed: false,
+    });
+    expect(result).toEqual(
+      expect.objectContaining({
+        status: "success",
+        osmElement: element,
+        osmDestination: { name: "神田神社", wheelchair: "yes" },
+      }),
+    );
+    expect(loadLocationPageData).not.toHaveBeenCalled();
+  });
+
+  it("同じ要素を指す施設データがあれば施設欄に切り替える", async () => {
+    jest.mocked(findFacilityByOsmElement).mockReturnValue(facility);
+
+    const result = await searchRoutes(osmSearch(), new Headers());
+
+    expect(result).toEqual(
+      expect.objectContaining({ status: "success", facility }),
+    );
+    if (result.status !== "success") return;
+    expect(result.osmDestination).toBeUndefined();
+  });
+
+  it("索引にない要素は計算せず、読み込み失敗と区別する", async () => {
+    jest.mocked(resolveOsmDestination).mockReturnValue({ status: "not-found" });
+    const missing = await searchRoutes(osmSearch(), new Headers());
+
+    jest.mocked(resolveOsmDestination).mockReturnValue({ status: "data-load-error" });
+    const broken = await searchRoutes(osmSearch(), new Headers());
+
+    expect(missing.status).toBe("error");
+    expect(broken.status).toBe("error");
+    if (missing.status !== "error" || broken.status !== "error") return;
+    expect(missing.message).toMatch(/見つかりません/u);
+    expect(broken.message).toMatch(/読み込み/u);
+    expect(missing.message).not.toBe(broken.message);
+    expect(process).not.toHaveBeenCalled();
+    expect(checkRateLimit).toHaveBeenCalledTimes(2);
   });
 });

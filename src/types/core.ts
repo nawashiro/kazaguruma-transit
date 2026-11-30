@@ -13,6 +13,10 @@ export interface Location {
   walkMeters?: number;
   /** 施設一覧や施設詳細から選んだ目的地の公開JSON-LDの施設ID。 */
   facilityId?: string;
+  /** 入力サジェストから選んだ目的地のOSM要素。 */
+  osmElement?: { type: "node" | "way" | "relation"; id: number };
+  /** OSM要素の車いすタグ。 */
+  wheelchair?: "yes" | "limited" | "no";
 }
 
 // バス停情報 - IDと名前は必須、位置情報も重要

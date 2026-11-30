@@ -1,4 +1,6 @@
 import type { Location } from "@/types/core";
+import type { GeocodeWheelchair } from "@/lib/location/geocode-index";
+import type { OsmElementRef } from "@/lib/location/wheelchair-status";
 
 export type GeocodingStatus = "idle" | "loading" | "success" | "empty" | "error";
 
@@ -10,6 +12,9 @@ export interface GeocodeCandidate {
   kind: string;
   /** 最寄り停留所までの徒歩距離（メートル）。測れないときは含まれない。 */
   walkMeters?: number;
+  /** 名前と街区がこの要素を一意に指すときだけ含まれる。 */
+  osmElement?: OsmElementRef;
+  wheelchair?: GeocodeWheelchair;
 }
 
 export interface GeocodingSearchResult {
@@ -53,6 +58,12 @@ export function candidateToLocation(candidate: GeocodeCandidate): Location {
     ...(candidate.walkMeters === undefined
       ? {}
       : { walkMeters: candidate.walkMeters }),
+    ...(candidate.osmElement === undefined
+      ? {}
+      : { osmElement: candidate.osmElement }),
+    ...(candidate.wheelchair === undefined
+      ? {}
+      : { wheelchair: candidate.wheelchair }),
   };
 }
 

@@ -118,6 +118,8 @@ export interface DigestStop {
 export interface DigestPlace {
   id: string;
   walkMeters?: number;
+  /** 索引の要素の主張に使う。変われば索引を作り直す。 */
+  osmElement?: { type: "node" | "way" | "relation"; id: number };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -152,10 +154,34 @@ export function readArtifactPlacesForDigest(
         typeof location.walkMeters === "number"
           ? location.walkMeters
           : undefined;
-      byId.set(location.id, { id: location.id, walkMeters });
+      const osmElement = readDigestOsmElement(location.osmElement);
+      byId.set(location.id, {
+        id: location.id,
+        ...(walkMeters === undefined ? {} : { walkMeters }),
+        ...(osmElement === undefined ? {} : { osmElement }),
+      });
     }
   }
   return [...byId.values()];
+}
+
+function readDigestOsmElement(
+  value: unknown,
+): DigestPlace["osmElement"] {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const type = value.type;
+  const id = value.id;
+  if (
+    (type !== "node" && type !== "way" && type !== "relation") ||
+    typeof id !== "number" ||
+    !Number.isInteger(id) ||
+    id <= 0
+  ) {
+    return undefined;
+  }
+  return { type, id };
 }
 
 export interface InputsDigestInput {
@@ -182,7 +208,13 @@ export function inputsDigest(input: InputsDigestInput): string {
       : [...input.places]
           .map(
             (place) =>
-              [place.id, place.walkMeters ?? null] as const,
+              [
+                place.id,
+                place.walkMeters ?? null,
+                place.osmElement === undefined
+                  ? null
+                  : `${place.osmElement.type}/${place.osmElement.id}`,
+              ] as const,
           )
           .sort((first, second) => compareText(first[0], second[0]));
   return createHash("sha256")

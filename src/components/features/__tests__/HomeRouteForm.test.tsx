@@ -38,6 +38,20 @@ jest.mock("../DestinationSelector", () => function DestinationSelector({
       >
         一覧から選ぶ
       </button>
+      <button
+        type="button"
+        onClick={() =>
+          onDestinationSelected({
+            lat: 35.7,
+            lng: 139.77,
+            address: "神田神社",
+            osmElement: { type: "node", id: 3851695361 },
+            wheelchair: "yes",
+          })
+        }
+      >
+        要素のある候補を選ぶ
+      </button>
     </>
   );
 });
@@ -202,6 +216,34 @@ describe("HomeRouteForm", () => {
     expect(submittedDestination()).toEqual({
       origin: "35.69,139.76",
       destination: "35.69,139.75",
+    });
+    expect(submittedDestination()).not.toHaveProperty(destinationParam());
+  });
+
+  it("要素を持つ候補はOSM要素だけを送る", () => {
+    render(<HomeRouteForm routeDestinations={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "要素のある候補を選ぶ" }));
+    fireEvent.click(screen.getByRole("button", { name: "出発地を選ぶ" }));
+
+    expect(submittedDestination()).toEqual({
+      origin: "35.69,139.76",
+      destination_osm_type: "node",
+      destination_osm_id: "3851695361",
+    });
+    expect(submittedDestination()).not.toHaveProperty("destination");
+    expect(submittedDestination()).not.toHaveProperty(destinationParam());
+  });
+
+  it("施設IDの目的地から要素の候補へ選び直すと施設IDを残さない", () => {
+    render(<HomeRouteForm routeDestinations={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "一覧から選ぶ" }));
+    fireEvent.click(screen.getByRole("button", { name: "要素のある候補を選ぶ" }));
+    fireEvent.click(screen.getByRole("button", { name: "出発地を選ぶ" }));
+
+    expect(submittedDestination()).toEqual({
+      origin: "35.69,139.76",
+      destination_osm_type: "node",
+      destination_osm_id: "3851695361",
     });
     expect(submittedDestination()).not.toHaveProperty(destinationParam());
   });

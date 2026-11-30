@@ -181,13 +181,39 @@ describe("readArtifactPlacesForDigest", () => {
   it("同じ地点を1件にまとめ、徒歩距離を残す", () => {
     expect(readArtifactPlacesForDigest(artifact)).toEqual([
       { id: "urn:uuid:1", walkMeters: 100 },
-      { id: "urn:uuid:2", walkMeters: undefined },
+      { id: "urn:uuid:2" },
     ]);
   });
 
   it("形式を読めないときはnullを返す", () => {
     expect(readArtifactPlacesForDigest({})).toBeNull();
     expect(readArtifactPlacesForDigest(null)).toBeNull();
+  });
+
+  it("施設のOSM要素をダイジェストの入力に含める", () => {
+    const withElement = {
+      sources: {
+        locations: [
+          {
+            categoryId: "1302",
+            locations: [
+              { id: "urn:uuid:1", osmElement: { type: "node", id: 42 } },
+            ],
+          },
+        ],
+      },
+    };
+    expect(readArtifactPlacesForDigest(withElement)).toEqual([
+      { id: "urn:uuid:1", osmElement: { type: "node", id: 42 } },
+    ]);
+    expect(
+      inputsDigest({
+        stops: [],
+        places: readArtifactPlacesForDigest(withElement),
+      }),
+    ).not.toBe(
+      inputsDigest({ stops: [], places: readArtifactPlacesForDigest(artifact) }),
+    );
   });
 });
 

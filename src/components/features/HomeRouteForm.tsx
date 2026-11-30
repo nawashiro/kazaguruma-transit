@@ -9,6 +9,10 @@ import Button from "@/components/ui/Button";
 import PageHeader from "@/components/layouts/PageHeader";
 import Announcement from "@/components/features/Announcement";
 import { DESTINATION_FACILITY_ID_PARAM } from "@/lib/location/facility-id";
+import {
+  DESTINATION_OSM_ID_PARAM,
+  DESTINATION_OSM_TYPE_PARAM,
+} from "@/lib/transit/route-destination-request";
 import type { Location } from "@/types/core";
 import type { RouteDestinationCategory } from "@/types/route-destinations";
 import { logger } from "@/utils/logger";
@@ -120,7 +124,12 @@ export default function HomeRouteForm({
           {selectedOrigin && <input type="hidden" name="origin" value={`${selectedOrigin.lat},${selectedOrigin.lng}`} />}
           {selectedDestination?.facilityId !== undefined
             ? <input type="hidden" name={DESTINATION_FACILITY_ID_PARAM} value={selectedDestination.facilityId} />
-            : selectedDestination && <input type="hidden" name="destination" value={`${selectedDestination.lat},${selectedDestination.lng}`} />}
+            : selectedDestination?.osmElement !== undefined
+              ? <>
+                  <input type="hidden" name={DESTINATION_OSM_TYPE_PARAM} value={selectedDestination.osmElement.type} />
+                  <input type="hidden" name={DESTINATION_OSM_ID_PARAM} value={String(selectedDestination.osmElement.id)} />
+                </>
+              : selectedDestination && <input type="hidden" name="destination" value={`${selectedDestination.lat},${selectedDestination.lng}`} />}
           <DateTimeSelector />
           <fieldset className="fieldset min-w-0 w-full border border-base-300 rounded-box bg-base-200 p-4 text-base">
             <legend className="fieldset-legend text-xl">優先条件</legend>

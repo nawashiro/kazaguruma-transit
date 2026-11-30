@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { logger } from "../../../utils/logger";
-import { resolveGeocodeIndexPath } from "../../../lib/location/geocode-index-path";
-import { loadGeocodeIndex } from "../../../lib/location/geocode-index";
-import { GeocodeSearcher } from "../../../lib/location/geocode-search";
+import { getGeocodeSearcher } from "../../../lib/location/geocode-searcher";
 import {
   getWalkAccessIndex,
   type WalkAccessStop,
@@ -17,6 +15,9 @@ interface GeocodeCandidateResponse {
   kind: string;
   /** 最寄り停留所までの徒歩距離（メートル）。測れないときは含めない。 */
   walkMeters?: number;
+  /** 名前と街区がこの要素を一意に指すときだけ含める。 */
+  osmElement?: { type: "node" | "way" | "relation"; id: number };
+  wheelchair?: "yes" | "limited" | "no";
 }
 
 interface GeocodeSearchResponse {
@@ -38,27 +39,6 @@ interface GeocodeReverseResponse {
 interface GeocodeErrorResponse {
   success: false;
   error: string;
-}
-
-let cachedSearcher: GeocodeSearcher | null = null;
-
-/**
- * 索引は1.3MBあり、要求のたびに読み直す必要はない。開発時は索引を
- * 更新したら再起動する前提で、プロセス内に1度だけ読み込む。
- */
-function getSearcher(): GeocodeSearcher | null {
-  if (cachedSearcher !== null) {
-    return cachedSearcher;
-  }
-  const loaded: ReturnType<typeof loadGeocodeIndex> = loadGeocodeIndex(
-    resolveGeocodeIndexPath(),
-  );
-  if (loaded.status !== "success") {
-    logger.error("地点索引を読み込めません:", loaded.error.message);
-    return null;
-  }
-  cachedSearcher = new GeocodeSearcher(loaded.index);
-  return cachedSearcher;
 }
 
 /**
@@ -113,7 +93,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const searcher = getSearcher();
+    const searcher = getGeocodeSearcher();
     if (searcher === null) {
       return errorResponse("地点索引を読み込めませんでした", 500);
     }
@@ -169,6 +149,12 @@ export async function GET(req: NextRequest) {
           lng: candidate.lng,
           kind: candidate.kind,
           ...(walkMeters === undefined ? {} : { walkMeters }),
+          ...(candidate.osmElement === undefined
+            ? {}
+            : { osmElement: candidate.osmElement }),
+          ...(candidate.wheelchair === undefined
+            ? {}
+            : { wheelchair: candidate.wheelchair }),
         };
       }),
     };

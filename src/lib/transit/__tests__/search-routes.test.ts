@@ -4,6 +4,7 @@ import { TransitService } from "../transit-service";
 import { loadLocationPageData } from "@/lib/location/location-page-data";
 import { findFacilityByOsmElement } from "@/lib/location/facility-osm-lookup";
 import { resolveOsmDestination } from "@/lib/location/osm-destination-resolver";
+import { getGeocodeSearcher } from "@/lib/location/geocode-searcher";
 import { DESTINATION_FACILITY_ID_PARAM } from "@/lib/location/facility-id";
 import {
   DESTINATION_OSM_ID_PARAM,
@@ -16,8 +17,10 @@ jest.mock("../transit-service", () => ({ TransitService: { getInstance: jest.fn(
 jest.mock("@/lib/location/location-page-data", () => ({ loadLocationPageData: jest.fn() }));
 jest.mock("@/lib/location/facility-osm-lookup", () => ({ findFacilityByOsmElement: jest.fn() }));
 jest.mock("@/lib/location/osm-destination-resolver", () => ({ resolveOsmDestination: jest.fn() }));
+jest.mock("@/lib/location/geocode-searcher", () => ({ getGeocodeSearcher: jest.fn() }));
 
 const process = jest.fn();
+const reverse = jest.fn();
 const params = new URLSearchParams({ origin: "35,139", destination: "36,140", time: "2026-07-18T09:30", isDeparture: "false", prioritizeSpeed: "true" });
 const journey = { from: "始発", to: "終点", departure: "09:30", arrival: "10:00", duration: 30, route: "路線A", transfers: 0 };
 
@@ -50,6 +53,8 @@ function locationData(payload: unknown = { status: "success", categories: [{ cat
 describe("サーバー経路検索", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    reverse.mockReturnValue("千代田区一ツ橋1丁目1番");
+    jest.mocked(getGeocodeSearcher).mockReturnValue({ reverse } as never);
     jest.mocked(checkRateLimit).mockResolvedValue({ allowed: true });
     jest.mocked(TransitService.getInstance).mockReturnValue({ process } as unknown as TransitService);
     process.mockResolvedValue({ success: true, data: { journeys: [journey], stops: [] } });
@@ -85,6 +90,46 @@ describe("サーバー経路検索", () => {
     expect(process).not.toHaveBeenCalled();
   });
 
+  describe("地点行の表記", () => {
+    it("座標の出発地と目的地を住所で表す", async () => {
+      const result = await searchRoutes(params, new Headers());
+
+      expect(result).toEqual(
+        expect.objectContaining({
+          status: "success",
+          routeInfo: expect.objectContaining({
+            originPlace: { role: "origin", label: "千代田区一ツ橋1丁目1番" },
+            destinationPlace: {
+              role: "destination",
+              label: "千代田区一ツ橋1丁目1番",
+            },
+          }),
+        }),
+      );
+      expect(reverse).toHaveBeenCalledTimes(2);
+      expect(reverse).toHaveBeenCalledWith(35, 139);
+      expect(reverse).toHaveBeenCalledWith(36, 140);
+    });
+
+    it("索引を読み込めないときも検索を成功させ、座標で表す", async () => {
+      jest.mocked(getGeocodeSearcher).mockReturnValue(null);
+
+      const result = await searchRoutes(params, new Headers());
+
+      expect(result).toEqual(
+        expect.objectContaining({
+          status: "success",
+          routeInfo: expect.objectContaining({
+            originPlace: {
+              role: "origin",
+              label: "緯度: 35.000000, 経度: 139.000000",
+            },
+          }),
+        }),
+      );
+    });
+  });
+
   describe("施設IDで指定した目的地", () => {
     it("施設データの座標で検索し、同じ施設を結果へ渡す", async () => {
       const result = await searchRoutes(facilitySearch(), new Headers());
@@ -100,6 +145,23 @@ describe("サーバー経路検索", () => {
       expect(result).toEqual(expect.objectContaining({ status: "success", facility }));
       expect(checkRateLimit).toHaveBeenCalledTimes(1);
       expect(loadLocationPageData).toHaveBeenCalledTimes(1);
+    });
+
+    it("施設名を主表示にし、住所を副表示にする", async () => {
+      const result = await searchRoutes(facilitySearch(), new Headers());
+
+      expect(result).toEqual(
+        expect.objectContaining({
+          status: "success",
+          routeInfo: expect.objectContaining({
+            destinationPlace: {
+              role: "destination",
+              label: "千代田区役所",
+              address: "千代田区一ツ橋1丁目1番",
+            },
+          }),
+        }),
+      );
     });
 
     it.each([
@@ -169,6 +231,8 @@ describe("OSM要素で指定した目的地", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    reverse.mockReturnValue("千代田区一ツ橋1丁目1番");
+    jest.mocked(getGeocodeSearcher).mockReturnValue({ reverse } as never);
     jest.mocked(checkRateLimit).mockResolvedValue({ allowed: true });
     jest.mocked(TransitService.getInstance).mockReturnValue({ process } as unknown as TransitService);
     process.mockResolvedValue({ success: true, data: { journeys: [journey], stops: [] } });
@@ -202,6 +266,23 @@ describe("OSM要素で指定した目的地", () => {
       }),
     );
     expect(loadLocationPageData).not.toHaveBeenCalled();
+  });
+
+  it("要素名を主表示にし、住所を副表示にする", async () => {
+    const result = await searchRoutes(osmSearch(), new Headers());
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        status: "success",
+        routeInfo: expect.objectContaining({
+          destinationPlace: {
+            role: "destination",
+            label: "神田神社",
+            address: "千代田区一ツ橋1丁目1番",
+          },
+        }),
+      }),
+    );
   });
 
   it("同じ要素を指す施設データがあれば施設欄に切り替える", async () => {

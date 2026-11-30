@@ -153,6 +153,79 @@ describe("IntegratedRouteDisplay", () => {
     expect(edgeClasses(rows[10])).toEqual([walkEdge]);
   });
 
+  it("地点行を住所の表記で示し、役割の語を画面に出さない", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originPlace={{ role: "origin", label: "千代田区麹町1丁目3番" }}
+        destinationPlace={{ role: "destination", label: "千代田区役所", address: "千代田区九段南1丁目2番" }}
+      />
+    );
+
+    const rows = timelineRows();
+    expect(rows[0]).toContain("千代田区麹町1丁目3番");
+    expect(rows[0]).toContain("9時24分");
+    expect(rows[6]).toContain("千代田区役所");
+    expect(rows[6]).toContain("千代田区九段南1丁目2番");
+    for (const role of ["出発地", "目的地"]) {
+      const roleWords = screen.getAllByText(role, { exact: false });
+      expect(roleWords.every((node) => node.classList.contains("sr-only"))).toBe(true);
+    }
+    expect(screen.getByRole("link", { name: /^出発地 千代田区麹町1丁目3番$/u })).toHaveAttribute(
+      "href",
+      "https://www.google.com/maps?q=35,139",
+    );
+    expect(
+      screen.getByRole("link", {
+        name: /^目的地 千代田区役所 千代田区九段南1丁目2番$/u,
+      }),
+    ).toHaveAttribute("href", "https://www.google.com/maps?q=36,140");
+  });
+
+  it("地点表記がないときは座標の表記に退避する", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+      />
+    );
+
+    const rows = timelineRows();
+    expect(rows[0]).toContain("緯度: 35.000000, 経度: 139.000000");
+    expect(rows[6]).toContain("緯度: 36.000000, 経度: 140.000000");
+    for (const role of ["出発地", "目的地"]) {
+      const roleWords = screen.getAllByText(role, { exact: false });
+      expect(roleWords.every((node) => node.classList.contains("sr-only"))).toBe(true);
+    }
+  });
+
+  it("地点の行はリンクと言葉を役割の語から読み上げる", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originPlace={{ role: "origin", label: "千代田区麹町1丁目3番" }}
+        destinationPlace={{ role: "destination", label: "千代田区麹町1丁目3番" }}
+      />
+    );
+
+    for (const role of ["出発地", "目的地"]) {
+      const hidden = screen.getAllByText(role);
+      expect(hidden).toHaveLength(1);
+      expect(hidden[0]).toHaveClass("sr-only");
+    }
+  });
+
   it("出発地と目的地をGoogleマップの地点リンクで示す", () => {
     render(
       <IntegratedRouteDisplay
@@ -163,11 +236,11 @@ describe("IntegratedRouteDisplay", () => {
         {...coordinateProps}
       />
     );
-    const originLink = screen.getByRole("link", { name: "出発地" });
+    const originLink = screen.getByRole("link", { name: /^出発地/u });
     expect(originLink).toHaveAttribute("href", "https://www.google.com/maps?q=35,139");
     expect(originLink).toHaveAttribute("target", "_blank");
     expect(originLink).toHaveAttribute("rel", "noopener noreferrer");
-    const destinationLink = screen.getByRole("link", { name: "目的地" });
+    const destinationLink = screen.getByRole("link", { name: /^目的地/u });
     expect(destinationLink).toHaveAttribute("href", "https://www.google.com/maps?q=36,140");
     expect(screen.getAllByRole("link", { name: /Googleマップ/ })).toHaveLength(2);
   });

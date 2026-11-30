@@ -1,5 +1,10 @@
 import { Fragment } from "react";
 import type { RouteDetailInfo, RouteDisplayStop } from "@/lib/transit/route-result-model";
+import {
+  ROUTE_PLACE_ROLE_LABEL,
+  formatRoutePlaceCoordinates,
+  type RoutePlaceDisplay,
+} from "@/lib/transit/route-place-display";
 import { hasWalkWarning } from "@/lib/transit/walk-access-level";
 import {
   SlopeWarning,
@@ -34,6 +39,10 @@ interface IntegratedRouteDisplayProps {
   destinationWalkHasSteepSlope?: boolean;
   /** 停留所まで遠すぎて経路を検索できなかった地点。 */
   blockedBy?: { field: "origin" | "destination"; meters: number };
+  /** 出発地の地点行の表記。 */
+  originPlace?: RoutePlaceDisplay;
+  /** 目的地の地点行の表記。 */
+  destinationPlace?: RoutePlaceDisplay;
 }
 
 function toMinutes(time: string): number | undefined {
@@ -61,6 +70,23 @@ function formatTime(time: string): string {
  */
 function walkMinutes(stop: RouteDisplayStop): number {
   return stop.walkingTimeMinutes ?? 0;
+}
+
+/**
+ * 地点行の表記。地点表記を受け取れない呼び出しでは、座標を主表示にして
+ * 「出発地」「目的地」の語を画面へ出さない。
+ */
+function placeOf(
+  place: RoutePlaceDisplay | undefined,
+  role: RoutePlaceDisplay["role"],
+  lat: number | undefined,
+  lng: number | undefined,
+): RoutePlaceDisplay {
+  if (place !== undefined) return place;
+  return {
+    role,
+    label: formatRoutePlaceCoordinates(lat ?? 0, lng ?? 0),
+  };
 }
 
 function AccentEdge() {
@@ -133,9 +159,10 @@ export default function IntegratedRouteDisplay({
   originWalkMeters, destinationWalkMeters,
   originWalkHasSteps, destinationWalkHasSteps,
   originWalkHasSteepSlope, destinationWalkHasSteepSlope, blockedBy,
+  originPlace, destinationPlace,
 }: IntegratedRouteDisplayProps) {
   if (type === "none" && blockedBy !== undefined) {
-    const place = blockedBy.field === "origin" ? "出発地" : "目的地";
+    const place = ROUTE_PLACE_ROLE_LABEL[blockedBy.field];
     const distance = `${Math.round(blockedBy.meters)}m`;
     return <section className="text-base">
       <h2 className="mb-2 text-xl font-bold">バス停が遠すぎます</h2>
@@ -171,13 +198,22 @@ export default function IntegratedRouteDisplay({
     ? shiftTime(firstRoute.departureTime, -walkMinutes(originStop)) : undefined;
   const destinationArrival = lastArrivalTime && destinationMap
     ? shiftTime(lastArrivalTime, walkMinutes(destinationStop)) : undefined;
+  const originPlaceRow = placeOf(originPlace, "origin", originLat, originLng);
+  const destinationPlaceRow = placeOf(destinationPlace, "destination", destLat, destLng);
 
   return <section className="min-w-0 space-y-4 break-words text-base">
     <ol className="timeline timeline-vertical timeline-compact">
       {originPoint && originDeparture && <li>
         <WalkNode />
         <div className="timeline-end min-w-0 w-full">
-          <StopTimeDisplay stopName="出発地" href={originPoint} time={formatTime(originDeparture)} dateTime={originDeparture} />
+          <StopTimeDisplay
+            stopName={originPlaceRow.label}
+            address={originPlaceRow.address}
+            roleLabel={ROUTE_PLACE_ROLE_LABEL[originPlaceRow.role]}
+            href={originPoint}
+            time={formatTime(originDeparture)}
+            dateTime={originDeparture}
+          />
         </div>
         <AccentEdge />
       </li>}
@@ -279,7 +315,14 @@ export default function IntegratedRouteDisplay({
         <AccentEdge />
         <WalkNode />
         <div className="timeline-end min-w-0 w-full">
-          <StopTimeDisplay stopName="目的地" href={destinationPoint} time={formatTime(destinationArrival)} dateTime={destinationArrival} />
+          <StopTimeDisplay
+            stopName={destinationPlaceRow.label}
+            address={destinationPlaceRow.address}
+            roleLabel={ROUTE_PLACE_ROLE_LABEL[destinationPlaceRow.role]}
+            href={destinationPoint}
+            time={formatTime(destinationArrival)}
+            dateTime={destinationArrival}
+          />
         </div>
       </li>}
     </ol>

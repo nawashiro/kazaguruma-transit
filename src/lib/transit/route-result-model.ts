@@ -1,4 +1,5 @@
 import type { Journey, Location, NearbyStop } from "@/types/core";
+import type { RoutePlaceDisplay } from "./route-place-display";
 
 export interface RouteDetailInfo {
   routeId: string;
@@ -47,6 +48,10 @@ export interface RouteResultViewModel {
   message?: string;
   originStop: RouteDisplayStop;
   destinationStop: RouteDisplayStop;
+  /** 出発地の地点行の表記。地点索引を読めないときは持たない。 */
+  originPlace?: RoutePlaceDisplay;
+  /** 目的地の地点行の表記。地点索引を読めないときは持たない。 */
+  destinationPlace?: RoutePlaceDisplay;
   /** 出発地から乗車停留所までの徒歩経路。[経度, 緯度] の配列。 */
   originWalkPath?: Array<[number, number]>;
   /** 降車停留所から目的地までの徒歩経路。[経度, 緯度] の配列。 */

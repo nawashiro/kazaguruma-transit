@@ -11,6 +11,7 @@ import { resolveDestinationFacility } from "@/lib/location/destination-facility-
 import { resolveOsmDestination } from "@/lib/location/osm-destination-resolver";
 import { findFacilityByOsmElement } from "@/lib/location/facility-osm-lookup";
 import { createRouteResultViewModel, type RouteResultData, type RouteResultViewModel } from "./route-result-model";
+import { resolveRoutePlace } from "./route-place-resolver";
 import type { RouteDestinationFacility } from "@/types/route-facility";
 import type { Location } from "@/types/core";
 import type { OsmElementRef } from "@/lib/location/wheelchair-status";
@@ -119,7 +120,15 @@ export async function searchRoutes(
     return {
       status: "success",
       query: parsed.query,
-      routeInfo: createRouteResultViewModel(response.data as RouteResultData | undefined, parsed.query.origin, parsed.query.destination),
+      routeInfo: {
+        ...createRouteResultViewModel(response.data as RouteResultData | undefined, parsed.query.origin, parsed.query.destination),
+        originPlace: resolveRoutePlace("origin", parsed.query.origin),
+        destinationPlace: resolveRoutePlace(
+          "destination",
+          parsed.query.destination,
+          facility?.name ?? osmDestination?.name,
+        ),
+      },
       ...(facility === undefined ? {} : { facility }),
       ...(osmDestination === undefined ? {} : { osmDestination }),
       ...(osmElement === undefined ? {} : { osmElement }),

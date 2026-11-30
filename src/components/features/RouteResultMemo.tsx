@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { BusStopDiscussion, BusStopMemo, getBusStopMemoData } from "@/components/discussion";
+import { BusStopMemo, getBusStopMemoData } from "@/components/discussion";
 import type { PostWithStats } from "@/types/discussion";
 import { logger } from "@/utils/logger";
 
@@ -10,12 +10,16 @@ export interface RouteMemoState {
   data: Map<string, PostWithStats>;
 }
 
-interface RouteResultDiscussionProps {
+interface RouteResultMemoProps {
   busStops: string[];
   onMemoData: (state: RouteMemoState) => void;
 }
 
-export default function RouteResultDiscussion({ busStops, onMemoData }: RouteResultDiscussionProps) {
+/** 経路の直下に出す停留所のメモ。取得した内容はPDF出力にも渡す。 */
+export default function RouteResultMemo({
+  busStops,
+  onMemoData,
+}: RouteResultMemoProps) {
   useEffect(() => {
     let active = true;
     async function loadMemos() {
@@ -27,11 +31,10 @@ export default function RouteResultDiscussion({ busStops, onMemoData }: RouteRes
       }
     }
     void loadMemos();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [busStops, onMemoData]);
 
-  return <>
-    <div className="mt-4"><BusStopMemo busStops={busStops} /></div>
-    <div className="mt-4"><BusStopDiscussion busStops={busStops} className="border-t border-gray-200 dark:border-gray-700 pt-8" /></div>
-  </>;
+  return <BusStopMemo busStops={busStops} />;
 }

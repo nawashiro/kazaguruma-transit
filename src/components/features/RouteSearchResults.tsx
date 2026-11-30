@@ -1,5 +1,5 @@
 import IntegratedRouteDisplay from "./IntegratedRouteDisplay";
-import RouteResultActions from "./RouteResultActions";
+import RouteResultCommunity from "./RouteResultCommunity";
 import DestinationFacilitySection from "./DestinationFacilitySection";
 import type { RouteSearchResult } from "@/lib/transit/search-routes";
 
@@ -34,10 +34,11 @@ export default function RouteSearchResults({ result }: RouteSearchResultsProps) 
           }
           blockedBy={result.routeInfo.blockedBy}
         />
-        {result.facility !== undefined && (
-          <DestinationFacilitySection facility={result.facility} />
-        )}
-        {result.routeInfo.type !== "none" && <RouteResultActions routeInfo={result.routeInfo} query={result.query} />}
+        <RouteResultCommunity routeInfo={result.routeInfo} query={result.query}>
+          {result.facility !== undefined && (
+            <DestinationFacilitySection facility={result.facility} />
+          )}
+        </RouteResultCommunity>
       </>}
     </div>
   );

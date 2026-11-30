@@ -3,7 +3,6 @@
 import { memo } from "react";
 import { Location } from "@/types/core";
 import type { RouteDestinationCategory } from "@/types/route-destinations";
-import { convertToLocation } from "@/utils/addressLoader";
 import RubyWrapper from "@/components/ui/RubyWrapper";
 import { hasWalkWarning } from "@/lib/transit/walk-access-level";
 import { WalkWarning } from "./WalkDistance";
@@ -29,11 +28,18 @@ function LocationSuggestions({
             <div className="collapse-content">
               <ul className="w-full min-w-0 space-y-1">
                 {category.locations.map((location) => (
-                  <li key={location.name} className="min-w-0">
+                  <li key={location.id} className="min-w-0">
                     <button
                       type="button"
                       className="min-h-[44px] w-full min-w-0 p-2 text-start text-base whitespace-normal break-words rounded-box hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2"
-                      onClick={() => onLocationSelected(convertToLocation(location))}
+                      onClick={() =>
+                        onLocationSelected({
+                          lat: location.lat,
+                          lng: location.lng,
+                          address: location.name,
+                          facilityId: location.id,
+                        })
+                      }
                     >
                       {location.name}
                       {hasWalkWarning(location.walkMeters) && (

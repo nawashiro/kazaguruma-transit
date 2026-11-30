@@ -1,13 +1,43 @@
 import { searchRoutes } from "../search-routes";
 import { checkRateLimit } from "@/lib/api/rate-limit";
 import { TransitService } from "../transit-service";
+import { loadLocationPageData } from "@/lib/location/location-page-data";
+import { DESTINATION_FACILITY_ID_PARAM } from "@/lib/location/facility-id";
 
 jest.mock("server-only", () => ({}), { virtual: true });
 jest.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: jest.fn(), getClientIp: (headers: Headers) => headers.get("x-forwarded-for") || "0.0.0.0" }));
 jest.mock("../transit-service", () => ({ TransitService: { getInstance: jest.fn() } }));
+jest.mock("@/lib/location/location-page-data", () => ({ loadLocationPageData: jest.fn() }));
+
 const process = jest.fn();
 const params = new URLSearchParams({ origin: "35,139", destination: "36,140", time: "2026-07-18T09:30", isDeparture: "false", prioritizeSpeed: "true" });
 const journey = { from: "始発", to: "終点", departure: "09:30", arrival: "10:00", duration: 30, route: "路線A", transfers: 0 };
+
+const FACILITY_ID = "urn:uuid:00000000-0000-4000-8000-000000000001";
+const facility = {
+  id: FACILITY_ID,
+  name: "千代田区役所",
+  lat: 35.694,
+  lng: 139.753,
+  relatedPages: [],
+  osmElement: { type: "node", id: 1 } as const,
+  wheelchair: "yes" as const,
+};
+
+function facilitySearch(extra: Record<string, string> = {}): URLSearchParams {
+  return new URLSearchParams({
+    origin: "35,139",
+    [DESTINATION_FACILITY_ID_PARAM]: FACILITY_ID,
+    time: "2026-07-18T09:30",
+    isDeparture: "true",
+    prioritizeSpeed: "false",
+    ...extra,
+  });
+}
+
+function locationData(payload: unknown = { status: "success", categories: [{ category: "行政", categoryId: "1302", locations: [facility] }] }) {
+  jest.mocked(loadLocationPageData).mockReturnValue(payload as never);
+}
 
 describe("サーバー経路検索", () => {
   beforeEach(() => {
@@ -16,6 +46,7 @@ describe("サーバー経路検索", () => {
     jest.mocked(TransitService.getInstance).mockReturnValue({ process } as unknown as TransitService);
     process.mockResolvedValue({ success: true, data: { journeys: [journey], stops: [] } });
     global.fetch = jest.fn();
+    locationData();
   });
   it.each([0, 1])("直通・乗換を既存モデルへ変換する: transfers=%s", async (transfers) => {
     process.mockResolvedValue({ success: true, data: { journeys: [{ ...journey, transfers }], stops: [] } });
@@ -25,6 +56,7 @@ describe("サーバー経路検索", () => {
     expect(checkRateLimit).toHaveBeenCalledTimes(1);
     expect(global.fetch).not.toHaveBeenCalled();
     expect(JSON.parse(JSON.stringify(result))).toEqual(result);
+    expect(loadLocationPageData).not.toHaveBeenCalled();
   });
   it("経路なしを成功結果として返す", async () => {
     process.mockResolvedValue({ success: true, data: { journeys: [], stops: [] } });
@@ -43,5 +75,72 @@ describe("サーバー経路検索", () => {
     jest.mocked(checkRateLimit).mockResolvedValue({ allowed: false, error: "制限" });
     expect(await searchRoutes(params, new Headers())).toEqual({ status: "limited" });
     expect(process).not.toHaveBeenCalled();
+  });
+
+  describe("施設IDで指定した目的地", () => {
+    it("施設データの座標で検索し、同じ施設を結果へ渡す", async () => {
+      const result = await searchRoutes(facilitySearch(), new Headers());
+
+      expect(process).toHaveBeenCalledWith({
+        type: "route",
+        origin: { lat: 35, lng: 139 },
+        destination: { lat: facility.lat, lng: facility.lng },
+        time: "2026-07-18T09:30",
+        isDeparture: true,
+        prioritizeSpeed: false,
+      });
+      expect(result).toEqual(expect.objectContaining({ status: "success", facility }));
+      expect(checkRateLimit).toHaveBeenCalledTimes(1);
+      expect(loadLocationPageData).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [
+        "座標も一緒にある",
+        `destination=36%2C140&${DESTINATION_FACILITY_ID_PARAM}=${encodeURIComponent(FACILITY_ID)}`,
+      ],
+      ["施設IDを空にして座標と併記する", "destination=36%2C140&" + DESTINATION_FACILITY_ID_PARAM + "="],
+      ["施設IDが空である", DESTINATION_FACILITY_ID_PARAM + "="],
+      ["施設IDを重複指定する", `${DESTINATION_FACILITY_ID_PARAM}=${encodeURIComponent(FACILITY_ID)}&${DESTINATION_FACILITY_ID_PARAM}=${encodeURIComponent(FACILITY_ID)}`],
+      ["施設IDがurn:uuid形式ではない", `${DESTINATION_FACILITY_ID_PARAM}=kanda-city-office`],
+    ])("%s場合は条件不正にして計算しない", async (_label, destination) => {
+      const result = await searchRoutes(new URLSearchParams(`${destination}&origin=35%2C139&time=2026-07-18T09%3A30&isDeparture=true&prioritizeSpeed=false`), new Headers());
+
+      expect(result).toEqual({ status: "error", message: expect.stringMatching(/[ぁ-んァ-ン一-龯]/u) });
+      expect(process).not.toHaveBeenCalled();
+      expect(checkRateLimit).toHaveBeenCalledTimes(1);
+      expect(loadLocationPageData).not.toHaveBeenCalled();
+    });
+
+    it("該当する施設がない場合は計算しない", async () => {
+      const result = await searchRoutes(facilitySearch(), new Headers());
+
+      locationData({ status: "success", categories: [{ category: "行政", categoryId: "1302", locations: [{ ...facility, id: "urn:uuid:00000000-0000-4000-8000-000000000099" }] }] });
+      const missing = await searchRoutes(facilitySearch(), new Headers());
+
+      expect(result).toEqual(expect.objectContaining({ status: "success" }));
+      expect(missing.status).toBe("error");
+      if (missing.status !== "error") return;
+      expect(missing.message).toMatch(/見つかりません/u);
+      expect(process).toHaveBeenCalledTimes(1);
+    });
+
+    it("施設データを読み込めない場合は計算しない", async () => {
+      locationData({ status: "error", error: new Error("ENOENT") });
+
+      const result = await searchRoutes(facilitySearch(), new Headers());
+
+      expect(result).toEqual({ status: "error", message: expect.stringMatching(/読み込み|取得/u) });
+      expect(process).not.toHaveBeenCalled();
+    });
+
+    it("施設データの形式が不正な場合は計算しない", async () => {
+      locationData({ status: "success", categories: [{ category: "行政", categoryId: "1302", locations: [{ ...facility, lat: "35" }] }] });
+
+      const result = await searchRoutes(facilitySearch(), new Headers());
+
+      expect(result).toEqual({ status: "error", message: expect.stringMatching(/形式|不正/u) });
+      expect(process).not.toHaveBeenCalled();
+    });
   });
 });

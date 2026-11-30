@@ -125,9 +125,14 @@ describe("アクセシビリティ実装契約", () => {
       "src/app/locations/location-detail/[id]/page.tsx",
     );
     expect(detailSource).toContain("BarrierDetailBlock");
-    expect(detailSource).toContain("figcaption");
-    expect(detailSource).toContain("resolveLocationImage");
-    expect(detailSource).toContain("imageLicenseLabel");
+    expect(detailSource).toContain("LocationImageFigure");
+
+    const imageFigureSource = readSource(
+      "src/components/features/LocationImageFigure.tsx",
+    );
+    expect(imageFigureSource).toContain("figcaption");
+    expect(imageFigureSource).toContain("resolveLocationImage");
+    expect(imageFigureSource).toContain("imageLicenseLabel");
     expect(detailSource).toContain("基本情報");
     expect(detailSource).toContain("編集する（OpenStreetMapを開きます）");
     expect(detailSource).toContain("ウェブサイトを開く");

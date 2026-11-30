@@ -1,9 +1,51 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import RouteSearchResults from "../RouteSearchResults";
 import { createRouteResultViewModel } from "@/lib/transit/route-result-model";
+import type { RouteDestinationFacility } from "@/types/route-facility";
 
 jest.mock("../RouteResultActions", () => function Actions() { return <button>PDF</button>; });
 const query = { origin: { lat: 35, lng: 139 }, destination: { lat: 36, lng: 140 }, time: "2026-07-18T09:30", isDeparture: true, prioritizeSpeed: false };
+
+const facility: RouteDestinationFacility = {
+  id: "urn:uuid:00000000-0000-4000-8000-000000000001",
+  name: "千代田区役所",
+  lat: 35.694,
+  lng: 139.753,
+  relatedPages: [
+    { name: "東京バリアフリーマップ", url: "https://example.test/bfm" },
+  ],
+  osmElement: { type: "node", id: 1 },
+  wheelchair: "yes",
+};
+
+const data = {
+  journeys: [
+    {
+      departure: "09:30:00",
+      arrival: "10:15:00",
+      duration: 45,
+      transfers: 0,
+      from: "出発バス停",
+      to: "到着バス停",
+    },
+  ],
+  stops: [
+    { id: "origin", name: "出発バス停", distance: 0.2, stop_lat: 35, stop_lon: 139 },
+    { id: "destination", name: "到着バス停", distance: 0.3, stop_lat: 36, stop_lon: 140 },
+  ],
+};
+
+function facilitySection(): HTMLElement {
+  const heading = screen.getByRole("heading", {
+    level: 2,
+    name: "千代田区役所",
+  });
+  const section = heading.closest("section");
+  if (!(section instanceof HTMLElement)) {
+    throw new Error("expected the facility section");
+  }
+  return section;
+}
 
 it("経路なしの静的本文と入力画面リンクを表示しブラウザ取得しない", () => {
   global.fetch = jest.fn();
@@ -12,8 +54,6 @@ it("経路なしの静的本文と入力画面リンクを表示しブラウザ�
   expect(screen.queryByRole("button")).toBeNull();
   expect(global.fetch).not.toHaveBeenCalled();
 });
-
-
 
 it("停留所の徒歩時間は直線距離からではなく経路検索の値を使う", () => {
   const data = {
@@ -66,4 +106,95 @@ it("階段を通る徒歩区間の警告を結果画面へ渡す", () => {
   expect(
     screen.getByText("この道には1つ以上の階段があります。"),
   ).toBeInTheDocument();
+});
+
+it("経路の下に施設名と施設情報を並べる", () => {
+  const routeInfo = createRouteResultViewModel(data, query.origin, query.destination);
+  const { container } = render(
+    <RouteSearchResults result={{ status: "success", query, routeInfo, facility }} />,
+  );
+
+  const routeEnd = container.querySelector("ol");
+  if (!(routeEnd instanceof HTMLElement)) {
+    throw new Error("expected the route timeline");
+  }
+  expect(
+    routeEnd.compareDocumentPosition(facilitySection()) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.getByRole("button", { name: "PDF" })).toBeInTheDocument();
+
+  const wheelchairSection = within(facilitySection())
+    .getByRole("heading", { level: 3, name: "車いす情報" })
+    .closest("section");
+  expect(wheelchairSection).not.toBeNull();
+  expect(
+    within(facilitySection()).getByRole("heading", {
+      level: 3,
+      name: "バリアフリー情報",
+    }),
+  ).toBeInTheDocument();
+  expect(
+    within(facilitySection()).getByRole("link", {
+      name: /編集する（WheelMapを開きます）/,
+    }),
+  ).toHaveAttribute("href", "https://wheelmap.org/nodes/1");
+});
+
+it("経路が見つからない案内の下にも施設情報を並べる", () => {
+  const routeInfo = createRouteResultViewModel(undefined, query.origin, query.destination);
+  const blocked = createRouteResultViewModel(
+    { journeys: [], stops: [], blockedBy: { field: "destination", meters: 939 } },
+    query.origin,
+    query.destination,
+  );
+  const { container, rerender } = render(
+    <RouteSearchResults result={{ status: "success", query, routeInfo, facility }} />,
+  );
+  const missing = container.querySelector('section');
+  expect(missing).not.toBeNull();
+  expect(
+    (missing as HTMLElement).compareDocumentPosition(facilitySection()) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+
+  rerender(
+    <RouteSearchResults
+      result={{ status: "success", query, routeInfo: blocked, facility }}
+    />,
+  );
+  expect(screen.getByText(/目的地は最寄りのバス停から徒歩939m/)).toBeInTheDocument();
+  expect(facilitySection()).toBeInTheDocument();
+});
+
+it("車いす対応が未登録でも追加する導線を出す", () => {
+  render(
+    <RouteSearchResults
+      result={{
+        status: "success",
+        query,
+        routeInfo: createRouteResultViewModel(undefined, query.origin, query.destination),
+        facility: { ...facility, wheelchair: null, relatedPages: [] },
+      }}
+    />,
+  );
+
+  const section = facilitySection();
+  expect(section).toHaveTextContent("情報なし");
+  expect(section).toHaveTextContent("追加してください。");
+  expect(
+    within(section).queryByRole("heading", { name: "バリアフリー情報" }),
+  ).not.toBeInTheDocument();
+});
+
+it("座標で指定した目的地には施設情報を出さない", () => {
+  const routeInfo = createRouteResultViewModel(data, query.origin, query.destination);
+  render(<RouteSearchResults result={{ status: "success", query, routeInfo }} />);
+
+  expect(
+    screen.queryByRole("heading", { level: 2, name: "千代田区役所" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "車いす情報" }),
+  ).not.toBeInTheDocument();
 });

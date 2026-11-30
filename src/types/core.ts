@@ -11,6 +11,8 @@ export interface Location {
   address?: string;
   /** 最寄り停留所までの徒歩距離（メートル）。分からないときは含めない。 */
   walkMeters?: number;
+  /** 施設一覧や施設詳細から選んだ目的地の公開JSON-LDの施設ID。 */
+  facilityId?: string;
 }
 
 // バス停情報 - IDと名前は必須、位置情報も重要

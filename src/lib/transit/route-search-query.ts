@@ -78,8 +78,16 @@ function createSearchParams(query: RouteSearchQuery): URLSearchParams {
 export function parseRouteSearchParams(
   searchParams: URLSearchParams,
 ): ParsedRouteSearchParams {
-  const origin = findParsedValue(searchParams, "origin", parseLocation);
   const destination = findParsedValue(searchParams, "destination", parseLocation);
+  return parseRouteSearchParamsWithDestination(searchParams, destination);
+}
+
+/** 目的地を座標として確定した状態で、残りの検索条件を読む。 */
+export function parseRouteSearchParamsWithDestination(
+  searchParams: URLSearchParams,
+  destination: Location | null,
+): ParsedRouteSearchParams {
+  const origin = findParsedValue(searchParams, "origin", parseLocation);
   const time = findParsedValue(searchParams, "time", (value) =>
     isValidLocalDateTime(value) ? value : null,
   );
@@ -108,6 +116,9 @@ export function parseRouteSearchParams(
     query: { origin, destination, time, isDeparture, prioritizeSpeed },
   };
 }
+
+export const INVALID_SEARCH_CONDITIONS_MESSAGE =
+  "検索条件が不足しているか、正しくありません。";
 
 export function buildRouteResultsUrl(query: RouteSearchQuery): string {
   return `/routes?${createSearchParams(query).toString()}`;

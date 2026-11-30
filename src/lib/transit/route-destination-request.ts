@@ -1,0 +1,79 @@
+import type { Location } from "@/types/core";
+import {
+  DESTINATION_FACILITY_ID_PARAM,
+  isFacilityId,
+} from "@/lib/location/facility-id";
+
+const DESTINATION_PARAM = "destination";
+
+export type RouteDestinationRequest =
+  | { status: "coordinates"; destination: Location }
+  | { status: "facility-id"; facilityId: string }
+  | { status: "invalid"; message: string };
+
+const INVALID_DESTINATION_MESSAGE =
+  "目的地の指定が正しくありません。座標か施設IDのどちらか一方だけを指定してください。";
+const INVALID_FACILITY_ID_MESSAGE =
+  "目的地の施設IDが正しくありません。入力画面から選び直してください。";
+const MISSING_DESTINATION_MESSAGE =
+  "検索条件が不足しているか、正しくありません。";
+
+function parseCoordinates(value: string): Location | null {
+  const parts = value.split(",");
+  if (parts.length !== 2 || parts.some((part) => part.trim() === "")) {
+    return null;
+  }
+
+  const lat = Number(parts[0]);
+  const lng = Number(parts[1]);
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < -90 ||
+    lat > 90 ||
+    lng < -180 ||
+    lng > 180
+  ) {
+    return null;
+  }
+  return { lat, lng };
+}
+
+function findCoordinates(values: string[]): Location | null {
+  for (const value of values) {
+    const parsed = parseCoordinates(value);
+    if (parsed !== null) {
+      return parsed;
+    }
+  }
+  return null;
+}
+
+/**
+ * 結果URLの目的地指定を、座標か施設IDのどちらか一方として読む。
+ * 空値や併記も含め、両方のパラメーターが現れた時点で条件不正にする。
+ */
+export function parseRouteDestinationRequest(
+  searchParams: URLSearchParams,
+): RouteDestinationRequest {
+  const coordinateValues = searchParams.getAll(DESTINATION_PARAM);
+  const facilityValues = searchParams.getAll(DESTINATION_FACILITY_ID_PARAM);
+
+  if (coordinateValues.length > 0 && facilityValues.length > 0) {
+    return { status: "invalid", message: INVALID_DESTINATION_MESSAGE };
+  }
+  if (facilityValues.length > 0) {
+    if (facilityValues.length !== 1 || !isFacilityId(facilityValues[0])) {
+      return { status: "invalid", message: INVALID_FACILITY_ID_MESSAGE };
+    }
+    return { status: "facility-id", facilityId: facilityValues[0] };
+  }
+  if (coordinateValues.length === 0) {
+    return { status: "invalid", message: MISSING_DESTINATION_MESSAGE };
+  }
+
+  const destination = findCoordinates(coordinateValues);
+  return destination === null
+    ? { status: "invalid", message: INVALID_DESTINATION_MESSAGE }
+    : { status: "coordinates", destination };
+}

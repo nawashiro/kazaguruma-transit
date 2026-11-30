@@ -2,8 +2,11 @@ import PageHeader from "@/components/layouts/PageHeader";
 import HomeRouteForm from "@/components/features/HomeRouteForm";
 import {
   readLocationArtifact,
+  type LocationArtifact,
   type LocationArtifactReadResult,
 } from "@/lib/location/location-artifact";
+import { resolveFacilityDestination } from "@/lib/location/destination-facility-resolver";
+import { DESTINATION_FACILITY_ID_PARAM } from "@/lib/location/facility-id";
 import type { RouteDestinationCategory } from "@/types/route-destinations";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -76,6 +79,7 @@ function isRouteDestinations(
     return category.locations.every(
       (location) =>
         isRecord(location) &&
+        isNonEmptyString(location.id) &&
         isNonEmptyString(location.name) &&
         typeof location.lat === "number" &&
         Number.isFinite(location.lat) &&
@@ -89,9 +93,16 @@ function isRouteDestinations(
   });
 }
 
-function getRouteDestinations(
-  result: LocationArtifactReadResult,
-): RouteDestinationCategory[] | null {
+interface HomeData {
+  routeDestinations: RouteDestinationCategory[];
+  artifact: LocationArtifact;
+}
+
+interface HomePageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+function getHomeData(result: LocationArtifactReadResult): HomeData | null {
   if (result.status !== "success") {
     return null;
   }
@@ -102,7 +113,15 @@ function getRouteDestinations(
   }
 
   const routeDestinations: unknown = artifact.sources.routeDestinations;
-  return isRouteDestinations(routeDestinations) ? routeDestinations : null;
+  return isRouteDestinations(routeDestinations)
+    ? { routeDestinations, artifact: result.artifact }
+    : null;
+}
+
+function readFacilityId(
+  facilityIds: string | string[] | undefined,
+): string | null {
+  return typeof facilityIds === "string" ? facilityIds : null;
 }
 
 function HomeDataError() {
@@ -126,7 +145,7 @@ function HomeDataError() {
   );
 }
 
-export default function Home() {
+export default async function Home({ searchParams }: HomePageProps) {
   let result: LocationArtifactReadResult;
 
   try {
@@ -135,10 +154,22 @@ export default function Home() {
     return <HomeDataError />;
   }
 
-  const routeDestinations = getRouteDestinations(result);
-  if (routeDestinations === null) {
+  const data = getHomeData(result);
+  if (data === null) {
     return <HomeDataError />;
   }
 
-  return <HomeRouteForm routeDestinations={routeDestinations} />;
+  const params = await searchParams;
+  const facilityId = readFacilityId(params[DESTINATION_FACILITY_ID_PARAM]);
+  const destination =
+    facilityId === null
+      ? null
+      : resolveFacilityDestination(data.artifact, facilityId);
+
+  return (
+    <HomeRouteForm
+      routeDestinations={data.routeDestinations}
+      initialDestination={destination}
+    />
+  );
 }

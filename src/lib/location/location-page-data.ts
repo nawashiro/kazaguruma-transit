@@ -70,6 +70,16 @@ function projectLocations(artifact: LocationArtifact): LocationCategoryWithArea[
   }));
 }
 
+/** 検証済みの生成物を、場所ページが使う地域付きの一覧へ投影する。 */
+export function projectLocationPageData(
+  artifact: LocationArtifact,
+): LocationPageDataResult {
+  const categories = projectLocations(artifact);
+  return categories === null
+    ? dataError("場所データの形式が不正です")
+    : { status: "success", categories };
+}
+
 /**
  * Loads and validates the locations dataset for server-rendered location pages.
  *
@@ -95,14 +105,10 @@ export function loadLocationPageData(): LocationPageDataResult {
       return dataError("場所データの形式が不正です");
     }
 
-    const categories = projectLocations(
+    const categories = projectLocationPageData(
       result.artifact as unknown as LocationArtifact,
     );
-    if (categories === null) {
-      return dataError("場所データの形式が不正です");
-    }
-
-    return { status: "success", categories };
+    return categories;
   } catch (error) {
     return { status: "error", error: normalizeError(error) };
   }

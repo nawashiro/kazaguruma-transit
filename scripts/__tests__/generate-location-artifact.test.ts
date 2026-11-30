@@ -369,6 +369,7 @@ const expectedRouteDestinations = [
     categoryId: "1512",
     locations: [
       {
+        id: ID.library,
         name: "千代田区立千代田図書館",
         lat: LIBRARY_LAT,
         lng: LIBRARY_LNG,
@@ -379,7 +380,9 @@ const expectedRouteDestinations = [
   {
     category: "市役所・東京都の区役所",
     categoryId: "1302",
-    locations: [{ name: "千代田区役所", lat: LAT, lng: LNG, walkMeters: 21 }],
+    locations: [
+      { id: ID.cityOffice, name: "千代田区役所", lat: LAT, lng: LNG, walkMeters: 21 },
+    ],
   },
 ];
 
@@ -796,13 +799,16 @@ describe("generateLocationArtifact build boundary", () => {
         {
           category: "市役所・東京都の区役所",
           categoryId: "1302",
-          locations: [{ name: "千代田区役所", lat: LAT, lng: LNG, walkMeters: 21 }],
+          locations: [
+            { id: ID.cityOffice, name: "千代田区役所", lat: LAT, lng: LNG, walkMeters: 21 },
+          ],
         },
         {
           category: "役場支所及び出張所",
           categoryId: "1304",
           locations: [
             {
+              id: ID.library,
               name: "千代田区立千代田図書館",
               lat: LIBRARY_LAT,
               lng: LIBRARY_LNG,
@@ -905,12 +911,16 @@ describe("generateLocationArtifact build boundary", () => {
         {
           category: "市役所・東京都の区役所",
           categoryId: "1302",
-          locations: [{ name: "千代田区役所", lat: LAT, lng: LNG, walkMeters: 100 }],
+          locations: [
+            { id: ID.cityOffice, name: "千代田区役所", lat: LAT, lng: LNG, walkMeters: 100 },
+          ],
         },
         {
           category: "役場支所及び出張所",
           categoryId: "1304",
-          locations: [{ name: "千代田区役所", lat: LAT, lng: LNG, walkMeters: 100 }],
+          locations: [
+            { id: ID.cityOffice, name: "千代田区役所", lat: LAT, lng: LNG, walkMeters: 100 },
+          ],
         },
       ]);
       expect(
@@ -1080,7 +1090,9 @@ describe("generateLocationArtifact build boundary", () => {
         {
           category: "市役所・東京都の区役所",
           categoryId: "1302",
-          locations: [{ name: "千代田区役所", lat: LAT, lng: LNG, walkMeters: 21 }],
+          locations: [
+            { id: ID.cityOffice, name: "千代田区役所", lat: LAT, lng: LNG, walkMeters: 21 },
+          ],
         },
       ]);
       expect(JSON.stringify(artifact.sources.routeDestinations)).not.toContain(
@@ -1148,6 +1160,7 @@ describe("generateLocationArtifact build boundary", () => {
           categoryId: "1512",
           locations: [
             {
+              id: ID.library,
               name: "千代田区立千代田図書館",
               lat: LIBRARY_LAT,
               lng: LIBRARY_LNG,

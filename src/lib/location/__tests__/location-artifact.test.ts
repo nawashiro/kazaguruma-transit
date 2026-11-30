@@ -53,12 +53,15 @@ const sourceUris: SourceUris = {
   townGeoJsonUri: "https://fixtures.example.test/chiyoda-towns.geojson",
 };
 
+const FACILITY_WITH_ID = "urn:uuid:00000000-0000-4000-8000-000000000001";
+
 const routeDestinations = [
   {
     category: "行政・相談",
     categoryId: "1302",
     locations: [
       {
+        id: FACILITY_WITH_ID,
         name: "千代田区役所",
         lat: 35.694,
         lng: 139.753,
@@ -506,6 +509,42 @@ describe("readLocationArtifact runtime artifact boundary", () => {
         }],
       },
     })],
+    ["route destination without a facility ID", artifactWith({
+      sources: {
+        ...validArtifact.sources,
+        routeDestinations: [{
+          ...routeDestinations[0],
+          locations: [{
+            ...routeDestinations[0].locations[0],
+            id: undefined,
+          }],
+        }],
+      },
+    })],
+    ["route destination with a malformed facility ID", artifactWith({
+      sources: {
+        ...validArtifact.sources,
+        routeDestinations: [{
+          ...routeDestinations[0],
+          locations: [{
+            ...routeDestinations[0].locations[0],
+            id: "kanda-city-office",
+          }],
+        }],
+      },
+    })],
+    ["route destination that the locations cannot resolve", artifactWith({
+      sources: {
+        ...validArtifact.sources,
+        routeDestinations: [{
+          ...routeDestinations[0],
+          locations: [{
+            ...routeDestinations[0].locations[0],
+            id: "urn:uuid:00000000-0000-4000-8000-000000000099",
+          }],
+        }],
+      },
+    })],
     ["missing locations", artifactWith({
       sources: { routeDestinations: validArtifact.sources.routeDestinations, townGeoJson: validArtifact.sources.townGeoJson },
     })],
@@ -642,6 +681,42 @@ describe("readLocationArtifact runtime artifact boundary", () => {
       }),
     });
     expectArtifactReadAttempt(readFileSyncSpy, readFileSpy);
+  });
+
+  it("keeps one facility ID for a form entry listed in several categories", async () => {
+    artifactReadFixture = {
+      raw: JSON.stringify(artifactWith({
+        sources: {
+          ...validArtifact.sources,
+          routeDestinations: [
+            routeDestinations[0],
+            {
+              ...routeDestinations[0],
+              category: "図書館",
+              categoryId: "1512",
+            },
+          ],
+        },
+      })),
+    };
+
+    const result = await invokeReader(moduleState);
+
+    expect(result).toEqual({
+      status: "success",
+      artifact: expect.objectContaining({
+        sources: expect.objectContaining({
+          routeDestinations: [
+            expect.objectContaining({
+              locations: [expect.objectContaining({ id: FACILITY_WITH_ID })],
+            }),
+            expect.objectContaining({
+              locations: [expect.objectContaining({ id: FACILITY_WITH_ID })],
+            }),
+          ],
+        }),
+      }),
+    });
   });
 
   describe("locations projection for accessibility", () => {
@@ -886,6 +961,14 @@ describe("readLocationArtifact runtime artifact boundary", () => {
       return artifactWith({
         sources: {
           ...validArtifact.sources,
+          routeDestinations: [
+            {
+              ...routeDestinations[0],
+              locations: [
+                { ...routeDestinations[0].locations[0], id: locationId },
+              ],
+            },
+          ],
           locations: [
             {
               category: "市役所・東京都の区役所",

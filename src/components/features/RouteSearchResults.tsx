@@ -1,5 +1,6 @@
 import IntegratedRouteDisplay from "./IntegratedRouteDisplay";
 import RouteResultActions from "./RouteResultActions";
+import DestinationFacilitySection from "./DestinationFacilitySection";
 import type { RouteSearchResult } from "@/lib/transit/search-routes";
 
 interface RouteSearchResultsProps {
@@ -33,6 +34,9 @@ export default function RouteSearchResults({ result }: RouteSearchResultsProps) 
           }
           blockedBy={result.routeInfo.blockedBy}
         />
+        {result.facility !== undefined && (
+          <DestinationFacilitySection facility={result.facility} />
+        )}
         {result.routeInfo.type !== "none" && <RouteResultActions routeInfo={result.routeInfo} query={result.query} />}
       </>}
     </div>

@@ -844,6 +844,7 @@ function buildRouteDestinations(
     for (const code of codes) {
       const locations = locationsByCode.get(code) ?? [];
       locations.push({
+        id: item.id,
         name,
         lat: coordinates.lat,
         lng: coordinates.lng,

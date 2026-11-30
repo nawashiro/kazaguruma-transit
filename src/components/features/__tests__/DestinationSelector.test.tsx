@@ -14,7 +14,7 @@ const location: Location = { lat: 35.694, lng: 139.753, address: "千代田区�
 const TYPED_AT_HEAD = [
   { name: "千代田区役所", address: "千代田区九段南一丁目2番", lat: 35.694, lng: 139.753, kind: "public" },
 ];
-const categories = [{ category: "公共施設", categoryId: "1302", locations: [{ name: location.address!, lat: location.lat, lng: location.lng }] }];
+const categories = [{ category: "公共施設", categoryId: "1302", locations: [{ id: "urn:uuid:00000000-0000-4000-8000-000000000301", name: location.address!, lat: location.lat, lng: location.lng }] }];
 
 function Selector({ validationError }: { validationError?: string }) {
   const [selected, setSelected] = useState<Location | null>(null);

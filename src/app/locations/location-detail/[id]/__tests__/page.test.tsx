@@ -319,13 +319,7 @@ function renderPageInvocation(invocation: PageInvocation): void {
 }
 
 function expectedDestinationHref(location: LocationWithArea): string {
-  return `/?destination=${encodeURIComponent(
-    JSON.stringify({
-      lat: location.lat,
-      lng: location.lng,
-      address: location.name,
-    }),
-  )}`;
+  return `/?destination_0f05_id=${encodeURIComponent(location.id)}`;
 }
 
 function getSectionByHeading(name: string): HTMLElement {

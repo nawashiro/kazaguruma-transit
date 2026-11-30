@@ -8,6 +8,7 @@ import DestinationSelector from "@/components/features/DestinationSelector";
 import Button from "@/components/ui/Button";
 import PageHeader from "@/components/layouts/PageHeader";
 import Announcement from "@/components/features/Announcement";
+import { DESTINATION_FACILITY_ID_PARAM } from "@/lib/location/facility-id";
 import type { Location } from "@/types/core";
 import type { RouteDestinationCategory } from "@/types/route-destinations";
 import { logger } from "@/utils/logger";
@@ -26,13 +27,40 @@ function readWalkMeters(candidate: Location): number | undefined {
     : undefined;
 }
 
-interface HomeRouteFormProps {
-  routeDestinations: RouteDestinationCategory[];
+function withWalkMeters(candidate: Location): Location {
+  const walkMeters = readWalkMeters(candidate);
+  return walkMeters === undefined ? candidate : { ...candidate, walkMeters };
 }
 
-export default function HomeRouteForm({ routeDestinations }: HomeRouteFormProps) {
+/** 座標付きリンクで渡された目的地を読む。 */
+function readLinkedDestination(value: string): Location | null {
+  try {
+    const destination = JSON.parse(decodeURIComponent(value)) as Location;
+    return Number.isFinite(destination.lat) &&
+      Number.isFinite(destination.lng) &&
+      typeof destination.address === "string"
+      ? destination
+      : null;
+  } catch (error) {
+    logger.error("目的地情報の解析に失敗しました:", error);
+    return null;
+  }
+}
+
+interface HomeRouteFormProps {
+  routeDestinations: RouteDestinationCategory[];
+  /** 施設IDから解決済みの目的地。 */
+  initialDestination?: Location | null;
+}
+
+export default function HomeRouteForm({
+  routeDestinations,
+  initialDestination = null,
+}: HomeRouteFormProps) {
   const [selectedOrigin, setSelectedOrigin] = useState<Location | null>(null);
-  const [selectedDestination, setSelectedDestination] = useState<Location | null>(null);
+  const [selectedDestination, setSelectedDestination] = useState<Location | null>(
+    initialDestination === null ? null : withWalkMeters(initialDestination),
+  );
   const [prioritizeSpeed, setPrioritizeSpeed] = useState(false);
   const [validateLocations, setValidateLocations] = useState(false);
   const locationInputs = useRef<HTMLDivElement>(null);
@@ -46,19 +74,12 @@ export default function HomeRouteForm({ routeDestinations }: HomeRouteFormProps)
     const params = new URLSearchParams(window.location.search);
     const destinationParam = params.get("destination");
     if (!destinationParam) return;
-    try {
-      const destination = JSON.parse(decodeURIComponent(destinationParam)) as Location;
-      if (Number.isFinite(destination.lat) && Number.isFinite(destination.lng) && typeof destination.address === "string") {
-        const walkMeters = readWalkMeters(destination);
-        setSelectedDestination(
-          walkMeters === undefined ? destination : { ...destination, walkMeters },
-        );
-        track("place_select", { field: "destination", source: "detail" });
-        window.history.replaceState({}, document.title, window.location.pathname);
-      }
-    } catch (error) {
-      logger.error("目的地情報の解析に失敗しました:", error);
+    const destination = readLinkedDestination(destinationParam);
+    if (destination !== null) {
+      setSelectedDestination(withWalkMeters(destination));
+      track("place_select", { field: "destination", source: "detail" });
     }
+    window.history.replaceState({}, document.title, window.location.pathname);
   }, []);
 
   const selectPriority = (value: boolean) => {
@@ -97,7 +118,9 @@ export default function HomeRouteForm({ routeDestinations }: HomeRouteFormProps)
           validationError={validateLocations && !selectedOrigin ? "出発地を確定してください" : undefined} />
         <form action="/routes" method="get" onSubmit={validateSearch} className="space-y-4 min-w-0">
           {selectedOrigin && <input type="hidden" name="origin" value={`${selectedOrigin.lat},${selectedOrigin.lng}`} />}
-          {selectedDestination && <input type="hidden" name="destination" value={`${selectedDestination.lat},${selectedDestination.lng}`} />}
+          {selectedDestination?.facilityId !== undefined
+            ? <input type="hidden" name={DESTINATION_FACILITY_ID_PARAM} value={selectedDestination.facilityId} />
+            : selectedDestination && <input type="hidden" name="destination" value={`${selectedDestination.lat},${selectedDestination.lng}`} />}
           <DateTimeSelector />
           <fieldset className="fieldset min-w-0 w-full border border-base-300 rounded-box bg-base-200 p-4 text-base">
             <legend className="fieldset-legend text-xl">優先条件</legend>

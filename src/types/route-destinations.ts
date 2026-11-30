@@ -1,4 +1,6 @@
 export interface RouteDestinationLocation {
+  /** 公開JSON-LDの施設ID。場所詳細の`id`と同じ値になる。 */
+  id: string;
   name: string;
   lat: number;
   lng: number;

@@ -58,6 +58,28 @@ describe("RoutesPage server HTML", () => {
     expect(screen.getByText("ルートが見つかりません")).toBeInTheDocument();
     expect(screen.queryByTestId("actions")).toBeNull();
   });
+  it("施設IDの目的地は経路の下に施設情報としてHTMLへ含める", async () => {
+    jest.mocked(searchRoutes).mockResolvedValue({
+      ...success(),
+      facility: {
+        id: "urn:uuid:00000000-0000-4000-8000-000000000001",
+        name: "千代田区役所",
+        lat: 35.694,
+        lng: 139.753,
+        relatedPages: [],
+        osmElement: { type: "node", id: 1 },
+        wheelchair: "yes",
+      },
+    });
+
+    const html = renderToStaticMarkup(
+      await RoutesPage({ searchParams: Promise.resolve({}) }),
+    );
+
+    expect(html).toContain("千代田区役所");
+    expect(html).toContain("車いす情報");
+    expect(html.indexOf("車いす情報")).toBeGreaterThan(html.indexOf("始発"));
+  });
   it("制限時はredirectを検索エラーとして捕捉しない", async () => {
     jest.mocked(searchRoutes).mockResolvedValue({ status: "limited" });
     await expect(RoutesPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("redirect:/rate-limit?source=routes");

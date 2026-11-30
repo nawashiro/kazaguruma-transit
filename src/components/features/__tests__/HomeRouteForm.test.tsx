@@ -11,20 +11,34 @@ jest.mock("../DestinationSelector", () => function DestinationSelector({
   onDestinationSelected: (location: Location) => void;
   selectedLocation?: Location | null;
 }) {
-  if (selectedLocation) {
-    return (
-      <p
-        data-testid="selected-destination"
-        data-walk-meters={selectedLocation.walkMeters ?? ""}
-      >
-        {selectedLocation.address}
-      </p>
-    );
-  }
   return (
-    <button type="button" onClick={() => onDestinationSelected({ lat: 35.69, lng: 139.75, address: "目的地" })}>
-      目的地を選ぶ
-    </button>
+    <>
+      {selectedLocation && (
+        <p
+          data-testid="selected-destination"
+          data-walk-meters={selectedLocation.walkMeters ?? ""}
+          data-facility-id={selectedLocation.facilityId ?? ""}
+        >
+          {selectedLocation.address}
+        </p>
+      )}
+      <button type="button" onClick={() => onDestinationSelected({ lat: 35.69, lng: 139.75, address: "目的地" })}>
+        目的地を選ぶ
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          onDestinationSelected({
+            lat: 35.694,
+            lng: 139.753,
+            address: "一覧の施設",
+            facilityId: "urn:uuid:00000000-0000-4000-8000-000000000001",
+          })
+        }
+      >
+        一覧から選ぶ
+      </button>
+    </>
   );
 });
 jest.mock("../OriginSelector", () => function OriginSelector({
@@ -41,14 +55,27 @@ jest.mock("../OriginSelector", () => function OriginSelector({
 
 const trackMock = track as jest.Mock;
 const markSearchStartMock = markSearchStart as jest.Mock;
+const FACILITY_ID = "urn:uuid:00000000-0000-4000-8000-000000000001";
 
 function searchForm() {
   return screen.getByRole("button", { name: "経路を検索" }).closest("form")!;
 }
 
+function submittedDestination(): Record<string, string> {
+  const values = Object.fromEntries(new FormData(searchForm())) as Record<
+    string,
+    string
+  >;
+  delete values.time;
+  delete values.isDeparture;
+  delete values.prioritizeSpeed;
+  return values;
+}
+
 describe("HomeRouteForm", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    window.history.replaceState({}, "", "/");
   });
 
   it("最新の運行情報の案内を公式バスロケーションシステムへのリンクで表示する", () => {
@@ -132,4 +159,66 @@ describe("HomeRouteForm", () => {
     expect(confirmed).toHaveTextContent("千代田区役所");
     expect(confirmed).toHaveAttribute("data-walk-meters", "");
   });
+
+  it("施設IDを受け取った目的地を確定済みとして表示する", () => {
+    render(
+      <HomeRouteForm
+        routeDestinations={[]}
+        initialDestination={{
+          lat: 35.6865,
+          lng: 139.7589,
+          address: "皇居三の丸尚蔵館",
+          walkMeters: 963,
+          facilityId: FACILITY_ID,
+        }}
+      />,
+    );
+
+    const confirmed = screen.getByTestId("selected-destination");
+    expect(confirmed).toHaveTextContent("皇居三の丸尚蔵館");
+    expect(confirmed).toHaveAttribute("data-walk-meters", "963");
+    expect(confirmed).toHaveAttribute("data-facility-id", FACILITY_ID);
+    expect(submittedDestination()).toEqual({ [destinationParam()]: FACILITY_ID });
+    expect(submittedDestination()).not.toHaveProperty("destination");
+  });
+
+  it("施設一覧から選んだ目的地は施設IDだけを送る", () => {
+    render(<HomeRouteForm routeDestinations={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "一覧から選ぶ" }));
+    fireEvent.click(screen.getByRole("button", { name: "出発地を選ぶ" }));
+
+    expect(submittedDestination()).toEqual({
+      origin: "35.69,139.76",
+      [destinationParam()]: FACILITY_ID,
+    });
+    expect(submittedDestination()).not.toHaveProperty("destination");
+  });
+
+  it("入力サジェストから選んだ目的地は座標だけを送る", () => {
+    render(<HomeRouteForm routeDestinations={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "目的地を選ぶ" }));
+    fireEvent.click(screen.getByRole("button", { name: "出発地を選ぶ" }));
+
+    expect(submittedDestination()).toEqual({
+      origin: "35.69,139.76",
+      destination: "35.69,139.75",
+    });
+    expect(submittedDestination()).not.toHaveProperty(destinationParam());
+  });
+
+  it("目的地を選び直すと以前の施設IDを残さない", () => {
+    render(<HomeRouteForm routeDestinations={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "一覧から選ぶ" }));
+    expect(submittedDestination()).toHaveProperty(destinationParam(), FACILITY_ID);
+
+    fireEvent.click(screen.getByRole("button", { name: "一覧から選ぶ" }));
+    fireEvent.click(screen.getByRole("button", { name: "目的地を選ぶ" }));
+
+    expect(submittedDestination()).toEqual({ destination: "35.69,139.75" });
+    expect(submittedDestination()).not.toHaveProperty(destinationParam());
+  });
 });
+
+function destinationParam(): string {
+  return "destination_0f05_id";
+}

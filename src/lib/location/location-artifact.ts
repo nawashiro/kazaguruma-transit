@@ -363,7 +363,10 @@ function validateLocations(value: unknown): LocationCategory[] {
   });
 }
 
-function validateRouteDestinations(value: unknown): RouteDestinationCategory[] {
+function validateRouteDestinations(
+  value: unknown,
+  locationIds: ReadonlySet<string>,
+): RouteDestinationCategory[] {
   if (!Array.isArray(value) || value.length === 0) {
     fail("sources.routeDestinations は空でないカテゴリ配列である必要があります");
   }
@@ -394,6 +397,10 @@ function validateRouteDestinations(value: unknown): RouteDestinationCategory[] {
       if (!isRecord(location)) {
         fail(`${locationPath} はオブジェクトである必要があります`);
       }
+      const id = requireUuidUrn(location.id, `${locationPath}.id`);
+      if (!locationIds.has(id)) {
+        fail(`${locationPath}.id を場所詳細から解決できません: ${id}`);
+      }
       const walkMeters = requireFiniteNumber(
         location.walkMeters,
         `${locationPath}.walkMeters`,
@@ -402,6 +409,7 @@ function validateRouteDestinations(value: unknown): RouteDestinationCategory[] {
         fail(`${locationPath}.walkMeters は0以上の整数である必要があります`);
       }
       return {
+        id,
         name: requireNonEmptyString(location.name, `${locationPath}.name`),
         lat: requireFiniteNumber(location.lat, `${locationPath}.lat`),
         lng: requireFiniteNumber(location.lng, `${locationPath}.lng`),
@@ -574,10 +582,15 @@ function validateArtifact(value: unknown): LocationArtifact {
     fail("sources はオブジェクトである必要があります");
   }
 
+  const locations = validateLocations(value.sources.locations);
   const routeDestinations = validateRouteDestinations(
     value.sources.routeDestinations,
+    new Set(
+      locations.flatMap((category) =>
+        category.locations.map((location) => location.id),
+      ),
+    ),
   );
-  const locations = validateLocations(value.sources.locations);
   const townGeoJson = validateTownGeoJson(value.sources.townGeoJson);
   const sourceUris = validateSourceUris(value.sourceUris);
   const derivedRegions = validateDerivedRegions(value.derivedRegions, locations);

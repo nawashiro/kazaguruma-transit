@@ -235,13 +235,7 @@ describe("location detail region display visual contract", () => {
     ).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "ここへ行く" })).toHaveAttribute(
       "href",
-      `/?destination=${encodeURIComponent(
-        JSON.stringify({
-          lat: derivedAreaLocation.lat,
-          lng: derivedAreaLocation.lng,
-          address: FULL_LOCATION_ADDRESS,
-        }),
-      )}`,
+      `/?destination_0f05_id=${encodeURIComponent(derivedAreaLocation.id)}`,
     );
   });
 

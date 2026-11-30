@@ -134,6 +134,7 @@ const validArtifact: LocationArtifact = {
         categoryId: "1302",
         locations: [
           {
+            id: "urn:uuid:00000000-0000-4000-8000-000000000001",
             name: "千代田区役所",
             lat: 35.694,
             lng: 139.753,

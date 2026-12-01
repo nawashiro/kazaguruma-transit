@@ -110,8 +110,6 @@ npm run test:watch
 | ----------- | -------------------------------------------------------------------------------------- |
 | how-to      | [Google Analytics設定](docs/how-to/analytics.md)                                       |
 | how-to      | [Docker開発・本番構成](docs/how-to/docker-setup.md)                                    |
-| how-to      | [印刷用PDFの組版](docs/how-to/printed-pdf.md)                                          |
-| how-to      | [SEOの現行実装](docs/how-to/seo-optimization.md)                                       |
 | how-to      | [ライセンス情報の更新](docs/how-to/license-page.md)                                    |
 | how-to      | [場所データの更新](docs/how-to/update-location-data.md)                                |
 | how-to      | [目的地目録の更新](docs/how-to/update-destinations.md)                                 |
@@ -120,7 +118,6 @@ npm run test:watch
 | reference   | [開発憲章](docs/reference/constitution.md)                                             |
 | reference   | [ディスカッションの実装事実](docs/reference/discussion.md)                             |
 | reference   | [文書執筆規範](docs/reference/writing-style.md)                                        |
-| reference   | [技術スタック](docs/reference/technology-stack.md)                                     |
 | reference   | [WCAG 2.2チェックリスト](docs/reference/accessibility/wcag-22-checklist.md)            |
 | reference   | [ウェブアクセシビリティ方針](docs/reference/accessibility/web-accessibility-policy.md) |
 | explanation | [UI設計の背景](docs/explanation/frontend-design.md)                                    |

@@ -2,7 +2,7 @@
 
 ## 範囲
 
-この文書は設計の背景を示す説明資料です。現行実装の仕様を定義しません。現在の挙動は[Pol.isに着想を得た合意分析](/docs/explanation/polis-consensus-algorithm.md)と実装を参照してください。
+この文書は設計の背景を示す説明資料です。現行実装の仕様を定義しません。現在の挙動は[Pol.isに着想を得た合意分析](./polis-consensus-algorithm.md)と実装を参照してください。
 
 ## 1. Polisの考え方
 

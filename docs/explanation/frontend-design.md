@@ -48,4 +48,4 @@ src/types・src/utils     型と共通補助処理
 
 見た目だけでなく、ラベル、状態、フォーカス、キーボード操作を同時に実装します。
 
-[ウェブアクセシビリティ・ポリシー](/docs/reference/accessibility/web-accessibility-policy.md)を参照してください。
+[ウェブアクセシビリティ・ポリシー](../reference/accessibility/web-accessibility-policy.md)を参照してください。

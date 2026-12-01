@@ -125,21 +125,29 @@ async function stitchTiles(
 
   const mosaicWidth = columns * TILE_SIZE;
   const mosaicHeight = rows * TILE_SIZE;
+  const windowWidth = Math.min(Math.ceil(viewport.width / scale), mosaicWidth);
+  const windowHeight = Math.min(Math.ceil(viewport.height / scale), mosaicHeight);
   const left = Math.max(
     0,
-    Math.min(mosaicWidth - 1, Math.round(viewport.left / scale - range.x0 * TILE_SIZE)),
+    Math.min(
+      mosaicWidth - windowWidth,
+      Math.round(viewport.left / scale - range.x0 * TILE_SIZE),
+    ),
   );
   const top = Math.max(
     0,
-    Math.min(mosaicHeight - 1, Math.round(viewport.top / scale - range.y0 * TILE_SIZE)),
+    Math.min(
+      mosaicHeight - windowHeight,
+      Math.round(viewport.top / scale - range.y0 * TILE_SIZE),
+    ),
   );
   const extracted = sharp(mosaic).extract({
     left,
     top,
-    width: Math.min(Math.ceil(viewport.width / scale), mosaicWidth - left),
-    height: Math.min(Math.ceil(viewport.height / scale), mosaicHeight - top),
+    width: windowWidth,
+    height: windowHeight,
   });
-  return (scale === 1
+  return (scale === 1 && windowWidth === viewport.width && windowHeight === viewport.height
     ? extracted
     : extracted.resize({
         width: viewport.width,

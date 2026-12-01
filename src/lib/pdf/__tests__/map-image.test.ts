@@ -97,6 +97,32 @@ describe("renderPrintMap", () => {
     expect(await darkPixels(png)).toBeGreaterThan(0);
   });
 
+  it("枠の端がタイルの端に重なっても、枠と同じ画素数の画像を返す", async () => {
+    // 千代田区役所（OSM要素の座標）と最寄り停留所。地点が近く、枠の下端が
+    // タイルの端と1画素だけ重なる組み合わせ。
+    const points: [number, number][] = [
+      [139.753241, 35.694049],
+      [139.7533119, 35.694005],
+      [139.753191, 35.693989],
+      [139.753252, 35.693963],
+    ];
+    const tight = mapViewport(
+      points,
+      mapPixelSize({ width: 547.28, height: 331.385 }),
+    );
+    const png = await renderPrintMap({
+      viewport: tight,
+      path: [],
+      start: points[1],
+      end: points[0],
+      tiles: tileFetcher(),
+    });
+    const metadata = await sharp(png).metadata();
+
+    expect(metadata.width).toBe(tight.width);
+    expect(metadata.height).toBe(tight.height);
+  });
+
   it("タイルを1枚でも取得できなければ例外を投げる", async () => {
     const failing = {
       tile: async () => {

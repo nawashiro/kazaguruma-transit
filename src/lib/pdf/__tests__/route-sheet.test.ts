@@ -362,14 +362,14 @@ describeIfFonts("1ページ目の内容", () => {
       memoData: {
         麹町出張所: {
           id: "memo",
-          content: "朝は混みます。",
+          content: "メモの本文です。",
           busStopTag: "麹町出張所",
           evaluationStats: { positiveCount: 0, negativeCount: 0, score: 0 },
         },
       },
     });
 
-    expect(sheetText(pdf)).toContain("朝は混みます。");
+    expect(sheetText(pdf)).toContain("メモの本文です。");
   });
 
   it("文字をすべて12pt以上で組む", async () => {
@@ -474,13 +474,13 @@ describeIfFonts("1ページ目の内容", () => {
         "千代田区営東松下町住宅前 バス停（のりば2）": {
           id: "memo-1",
           content:
-            "朝の時間帯は混み合います。車いすの方は運転士に声をかけてください。",
+            "メモの本文をここへ載せます。紙面の幅に収まらない長さの見本として、この文を組みます。",
           busStopTag: "千代田区営東松下町住宅前 バス停（のりば2）",
           evaluationStats: { positiveCount: 0, negativeCount: 0, score: 0 },
         },
         "一番町交差点（千代田区立麹町小学校前）": {
           id: "memo-2",
-          content: "乗換の停留所は歩道のない側です。",
+          content: "乗換の停留所のメモの本文です。",
           busStopTag: "一番町交差点（千代田区立麹町小学校前）",
           evaluationStats: { positiveCount: 0, negativeCount: 0, score: 0 },
         },
@@ -558,11 +558,11 @@ describeIfFonts("紙面に置く画像", () => {
 
 describe("truncateMemo", () => {
   it("短いメモはそのまま返す", () => {
-    expect(truncateMemo("朝は混みます。")).toBe("朝は混みます。");
+    expect(truncateMemo("メモの本文です。")).toBe("メモの本文です。");
   });
 
   it("長いメモは省略記号を付けて切る", () => {
-    const memo = "朝は混みます。".repeat(20);
+    const memo = "メモの本文です。".repeat(20);
     const truncated = truncateMemo(memo);
 
     expect(truncated.endsWith("…")).toBe(true);

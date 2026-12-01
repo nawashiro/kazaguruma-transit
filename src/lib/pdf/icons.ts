@@ -1,0 +1,202 @@
+/**
+ * 地図のマーカーと、2ページ目の見出しに置く同じ形の印。
+ *
+ * Lucideの図形データは24×24の座標で与えられる。SVGへは`<g>`の
+ * `translate`と`scale`で写し、pdfkitへは`translate`と`scale`を
+ * そのまま使う。`<g>`は`viewBox`を受け付けないため、倍率は必ず
+ * `scale`で与える。与えないと図形が24単位のまま置かれ、円の中で
+ * 左上へ寄る。
+ */
+
+import { Bus, MapPin, type IconNode } from "lucide";
+
+export type MapEndpointKind = "stop" | "place";
+
+/** 図形が描かれる座標系の一辺。 */
+export const ICON_VIEWBOX = 24;
+
+/** 地図の画像に置くマーカーの直径（画素）。 */
+export const MARKER_DIAMETER = 56;
+
+/** マーカーの中のアイコンの一辺（画素）。円の内側に収まる大きさ。 */
+export const MARKER_ICON_SIZE = 40;
+
+/** 見出しに置く印の直径（pt）。本文の行の高さに収める。 */
+export const HEADING_MARKER_SIZE = 14;
+
+/** 見出しの印の右に空ける間隔（pt）。 */
+export const HEADING_MARKER_GAP = 4;
+
+/**
+ * 見出しの文字列のうち、印に置き換わる文字。折り返しと行の高さの計算を
+ * 本文と同じ道に通すため、印を1文字として扱う。
+ */
+export const GLYPH_PLACEHOLDER = "\uFFFC";
+
+/** 見出しの印が占める幅（pt）。 */
+export const HEADING_GLYPH_WIDTH = HEADING_MARKER_SIZE + HEADING_MARKER_GAP;
+
+export function iconFor(kind: MapEndpointKind): IconNode {
+  return kind === "stop" ? Bus : MapPin;
+}
+
+function escapeAttribute(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/**
+ * 図形データをSVGにする。`size`の正方形の中央に、24単位の図形を
+ * 拡大して置く。
+ */
+export function iconSvg(
+  iconNode: IconNode,
+  options: { size: number; color: string; strokeWidth: number },
+): string {
+  const scale = options.size / ICON_VIEWBOX;
+  const shapes = iconNode
+    .map(([tag, attributes]) => {
+      const rendered = Object.entries(attributes)
+        .map(([name, value]) => `${name}="${escapeAttribute(String(value))}"`)
+        .join(" ");
+      return `<${tag} ${rendered} />`;
+    })
+    .join("");
+  return `<g transform="translate(${-options.size / 2} ${-options.size / 2}) scale(${scale})" fill="none" stroke="${options.color}" stroke-width="${options.strokeWidth / scale}" stroke-linecap="round" stroke-linejoin="round">${shapes}</g>`;
+}
+
+/** 地図のマーカー1つ分のSVG。停留所は黒地に白、地点は白地に黒。 */
+export function markerGlyphSvg(
+  center: readonly [number, number],
+  kind: MapEndpointKind,
+  diameter: number,
+  iconSize: number,
+): string {
+  const [x, y] = center;
+  const radius = diameter / 2;
+  const isStop = kind === "stop";
+  const background = isStop ? "#111111" : "#ffffff";
+  const strokeWidth = isStop ? 0 : diameter * 0.11;
+  const icon = iconSvg(iconFor(kind), {
+    size: iconSize,
+    color: isStop ? "#ffffff" : "#111111",
+    strokeWidth: 2.4,
+  });
+  return `<g transform="translate(${x.toFixed(2)} ${y.toFixed(2)})">
+    <circle r="${radius}" fill="${background}" stroke="#111111" stroke-width="${strokeWidth}"/>
+    ${icon}
+  </g>`;
+}
+
+/**
+ * pdfkitに図形を描く。`x`と`y`は図形の中心。図形の座標は24単位なので、
+ * 一辺`size`へ収まるよう倍率を掛け、線幅は倍率で割って見た目の太さを保つ。
+ */
+export function drawIcon(
+  doc: PDFKit.PDFDocument,
+  iconNode: IconNode,
+  options: {
+    x: number;
+    y: number;
+    size: number;
+    color: string;
+    strokeWidth: number;
+  },
+): void {
+  const scale = options.size / ICON_VIEWBOX;
+  doc.save();
+  doc.translate(options.x - options.size / 2, options.y - options.size / 2);
+  doc.scale(scale);
+  doc
+    .lineWidth(options.strokeWidth)
+    .lineCap("round")
+    .lineJoin("round")
+    .strokeColor(options.color)
+    .fillColor(options.color);
+  for (const [tag, attributes] of iconNode) {
+    if (tag === "path") {
+      doc.path(String(attributes.d));
+      doc.stroke();
+      continue;
+    }
+    if (tag === "circle") {
+      doc
+        .circle(
+          Number(attributes.cx),
+          Number(attributes.cy),
+          Number(attributes.r),
+        )
+        .stroke();
+      continue;
+    }
+    if (tag === "line") {
+      doc
+        .moveTo(Number(attributes.x1), Number(attributes.y1))
+        .lineTo(Number(attributes.x2), Number(attributes.y2))
+        .stroke();
+      continue;
+    }
+    if (tag === "rect") {
+      doc
+        .rect(
+          Number(attributes.x),
+          Number(attributes.y),
+          Number(attributes.width),
+          Number(attributes.height),
+        )
+        .stroke();
+      continue;
+    }
+    if (tag === "polyline" || tag === "polygon") {
+      const points = String(attributes.points)
+        .trim()
+        .split(/\s+/u)
+        .map((pair) => pair.split(",").map(Number));
+      const [first, ...rest] = points;
+      doc.moveTo(first[0], first[1]);
+      for (const [x, y] of rest) {
+        doc.lineTo(x, y);
+      }
+      if (tag === "polygon") {
+        doc.closePath();
+      }
+      doc.stroke();
+    }
+  }
+  doc.restore();
+}
+
+/**
+ * 地図と同じ見た目の印を、紙面の座標に置く。見出しの中で地名の前に置き、
+ * 地図のマーカーとの対応を示す。
+ */
+export function drawMarkerGlyph(
+  doc: PDFKit.PDFDocument,
+  kind: MapEndpointKind,
+  options: { x: number; y: number; size: number },
+): void {
+  const radius = options.size / 2;
+  const isStop = kind === "stop";
+  doc.save();
+  if (isStop) {
+    doc.circle(options.x, options.y, radius).fillColor("#111111").fill();
+  } else {
+    doc
+      .circle(options.x, options.y, radius)
+      .lineWidth(options.size * 0.11)
+      .fillColor("#ffffff")
+      .strokeColor("#111111")
+      .fillAndStroke();
+  }
+  doc.restore();
+  drawIcon(doc, iconFor(kind), {
+    x: options.x,
+    y: options.y,
+    size: options.size * 0.62,
+    color: isStop ? "#ffffff" : "#111111",
+    strokeWidth: 2.4,
+  });
+}

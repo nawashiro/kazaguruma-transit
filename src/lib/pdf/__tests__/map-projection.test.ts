@@ -3,6 +3,7 @@
 import {
   MAP_PIXEL_WIDTH,
   MAX_ZOOM,
+  MIN_SPAN_METERS,
   MIN_ZOOM,
   chooseZoom,
   lngLatToWorldPixel,
@@ -127,14 +128,28 @@ describe("mapViewport", () => {
     }
   });
 
-  it("1点に縮んだ地点でも、200メートル以上の広がりを保つ", () => {
+  it("1点に縮んだ地点でも、最短の辺に街区が2つ以上入る広がりを保つ", () => {
     const viewport = mapViewport([ORIGIN], { width: 1024, height: 640 });
     const metersPerPixel =
       (156543.03392 * Math.cos((ORIGIN[1] * Math.PI) / 180)) /
       2 ** viewport.zoom;
 
-    expect(viewport.width * metersPerPixel).toBeGreaterThanOrEqual(200);
-    expect(viewport.height * metersPerPixel).toBeGreaterThanOrEqual(200);
+    expect(viewport.width * metersPerPixel).toBeGreaterThanOrEqual(
+      MIN_SPAN_METERS,
+    );
+    expect(viewport.height * metersPerPixel).toBeGreaterThanOrEqual(
+      MIN_SPAN_METERS,
+    );
+  });
+
+  it("地点が離れているほど、枠に収まる範囲まで縮める", () => {
+    const near = mapViewport([ORIGIN, ORIGIN_STOP], { width: 1536, height: 1000 });
+    const far = mapViewport(
+      [ORIGIN, [139.80, 35.72] as [number, number]],
+      { width: 1536, height: 1000 },
+    );
+
+    expect(far.zoom).toBeLessThan(near.zoom);
   });
 
   it("地点が空でも例外にならない", () => {

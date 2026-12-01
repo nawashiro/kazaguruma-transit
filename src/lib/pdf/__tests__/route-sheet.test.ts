@@ -15,11 +15,12 @@ import {
   imagePlacements,
   imageSizes,
   pageCount,
+  rubyText,
   sheetText,
   structureCount,
   textBottomPt,
 } from "../test-support/pdf-inspect";
-import { SHEET_HEIGHT, SHEET_MARGIN } from "../route-sheet";
+import { SHEET_BODY_SIZE, SHEET_HEIGHT, SHEET_MARGIN } from "../route-sheet";
 import type { GeneratePdfRequest } from "../request";
 
 const directory = resolvePrintFontDirectory(
@@ -82,6 +83,11 @@ const tileFetcher = () => ({
       .png()
       .toBuffer(),
 });
+
+/** 読みを表す文字か。本文の下限より小さい文字をルビとみなす。 */
+function isRuby(item: { fontSize: number; text: string }): boolean {
+  return item.text.trim().length > 0 && item.fontSize < SHEET_BODY_SIZE;
+}
 
 function render(
   request: GeneratePdfRequest,
@@ -264,9 +270,10 @@ describeIfFonts("1ページ目の内容", () => {
     });
     const text = sheetText(pdf);
 
-    expect(text).toContain("9時49分 → 10時12分");
-    expect(text).toContain("23分");
+    expect(text).toContain("2026年12月1日（火）");
+    expect(text).toContain("所要23分");
     expect(text).toContain("乗換1回");
+    expect(text).not.toContain("9時49分 → 10時12分");
   });
 
   it("乗換の停留所と乗換後の路線名を組む", async () => {
@@ -372,14 +379,36 @@ describeIfFonts("1ページ目の内容", () => {
     expect(sheetText(pdf)).toContain("メモの本文です。");
   });
 
-  it("文字をすべて12pt以上で組む", async () => {
+  it("組版に使う文字をすべて12pt以上で組む", async () => {
     const pdf = await render(base);
-    const sizes = extractText(pdf).map((item) => item.fontSize);
+    const sizes = extractText(pdf)
+      .filter((item) => item.text.trim().length > 0)
+      .filter((item) => !isRuby(item))
+      .map((item) => item.fontSize);
 
     expect(sizes.length).toBeGreaterThan(0);
     for (const size of sizes) {
       expect(size).toBeGreaterThanOrEqual(12);
     }
+  });
+
+  it("白い図形のあとに置く文字も黒で組む", async () => {
+    const pdf = await render(base);
+    const fills = new Set(
+      extractText(pdf)
+        .filter((item) => item.text.trim().length > 0)
+        .map((item) => item.fill),
+    );
+
+    expect([...fills]).toEqual(["0 0 0 scn"]);
+  });
+
+  it("固定の文言に読みを添える", async () => {
+    const pdf = await render(base);
+
+    expect(rubyText(pdf)).toContain("しゅっぱつち");
+    expect(rubyText(pdf)).toContain("もくてきち");
+    expect(sheetText(pdf)).toContain("出発地");
   });
 
   it("見出しを本文より大きく組む", async () => {
@@ -492,8 +521,12 @@ describeIfFonts("1ページ目の内容", () => {
       .filter((item) => textBottomPt(item, SHEET_HEIGHT) > limit);
 
     expect(over.map((item) => item.text)).toEqual([]);
-    const sizes = new Set(extractText(pdf).map((item) => item.fontSize));
-    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
+    const sizes = new Set(
+      extractText(pdf)
+        .filter((item) => !isRuby(item))
+        .map((item) => item.fontSize),
+    );
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(SHEET_BODY_SIZE);
   });
 });
 
@@ -516,16 +549,25 @@ describeIfFonts("経路のない紙面", () => {
 });
 
 describeIfFonts("2ページ目の地図", () => {
-  it("上下2枚の地図の見出しを組む", async () => {
+  it("上下2枚の地図の見出しに、役割の語ではなく印と地名を組む", async () => {
     const pdf = await render({
       ...base,
       originPlace: { label: "一番町1-2" },
       destinationPlace: { label: "千代田区役所" },
     });
-    const text = sheetText(pdf);
+    const page = extractText(pdf).filter((item) => item.page === 2);
+    const text = page.map((item) => item.text).join("");
+    const alts = altTexts(pdf);
 
-    expect(text).toContain("出発地 一番町1-2 から 乗車停留所 麹町出張所");
-    expect(text).toContain("降車停留所 区役所 から 目的地 千代田区役所");
+    expect(text).toContain("一番町1-2 から 麹町出張所");
+    expect(text).toContain("区役所 から 千代田区役所");
+    for (const word of ["出発地", "乗車停留所", "降車停留所", "目的地"]) {
+      expect(text).not.toContain(word);
+    }
+    expect(alts[0]).toContain("出発地");
+    expect(alts[0]).toContain("乗車停留所");
+    expect(alts[1]).toContain("降車停留所");
+    expect(alts[1]).toContain("目的地");
   });
 
   it("地図の下にOpenStreetMapとODbL-1.0の出典を組む", async () => {
@@ -647,6 +689,7 @@ describeIfFonts("本文の文字の大きさ", () => {
     const sizes = extractText(pdf)
       .filter((item) => item.page === 1)
       .filter((item) => item.text.trim().length > 0)
+      .filter((item) => !isRuby(item))
       .map((item) => item.fontSize);
 
     expect(sizes.length).toBeGreaterThan(0);

@@ -27,6 +27,14 @@ import {
   timeToMinutes,
   type GeneratePdfRequest,
 } from "./request";
+import {
+  HEADING_GLYPH_WIDTH,
+  HEADING_MARKER_SIZE,
+  GLYPH_PLACEHOLDER,
+  drawMarkerGlyph,
+  type MapEndpointKind,
+} from "./icons";
+import { rubySegments } from "./ruby";
 import { structureApi } from "./structure";
 import { splitRuns, type TextRun } from "./text-runs";
 
@@ -97,18 +105,6 @@ function placeNameOrCoordinates(
     : formatRoutePlaceCoordinates(lat, lng);
 }
 
-/**
- * 見出しを部品から組む。地名を得られない部品は落とし、役割の語だけを残す。
- * 役割の語を地名の代わりに置かない。
- */
-function joinHeading(parts: readonly (string | undefined)[]): string {
-  return parts
-    .filter(
-      (part): part is string => part !== undefined && part.trim().length > 0,
-    )
-    .join(" ");
-}
-
 function runsFor(fonts: Fonts, text: string): TextRun[] {
   const primary = (character: string) =>
     fonts.primary.hasGlyphForCodePoint(character.codePointAt(0) ?? 0);
@@ -120,6 +116,9 @@ function runsFor(fonts: Fonts, text: string): TextRun[] {
 /** 文字の幅をフォントサイズに対する比で返す。 */
 function widthFunction(fonts: Fonts, font: fontkit.Font, fontSize: number) {
   return (character: string): number => {
+    if (character === GLYPH_PLACEHOLDER) {
+      return HEADING_GLYPH_WIDTH;
+    }
     const target = fonts.primary.hasGlyphForCodePoint(
       character.codePointAt(0) ?? 0,
     )
@@ -127,6 +126,94 @@ function widthFunction(fonts: Fonts, font: fontkit.Font, fontSize: number) {
       : fonts.fallback;
     return (target.layout(character).advanceWidth / target.unitsPerEm) * fontSize;
   };
+}
+
+/** ルビの文字の大きさの、本文に対する比。 */
+const RUBY_SCALE = 0.5;
+
+/**
+ * ルビと印のための帯の高さ（pt）。段落はこの帯を上に空けてから本文を組む。
+ * 空けないと、1行目の読みと印が前の段落に重なる。
+ */
+const RUBY_HEADROOM = 6;
+
+/** 段落が帯を要するか。読みか印を持つ段落だけが上を空ける。 */
+function needsHeadroom(text: string, glyphs: readonly unknown[] = []): number {
+  const hasRuby = rubySegments(text).some(
+    (segment) => segment.ruby !== undefined,
+  );
+  return hasRuby || glyphs.length > 0 ? RUBY_HEADROOM : 0;
+}
+
+interface InlineGlyph {
+  readonly kind: MapEndpointKind;
+}
+
+/** 文字列の幅。印の位置には印の幅を数える。 */
+function textWidth(
+  fonts: Fonts,
+  font: fontkit.Font,
+  fontSize: number,
+  text: string,
+): number {
+  const width = widthFunction(fonts, font, fontSize);
+  return [...text].reduce((total, character) => total + width(character), 0);
+}
+
+/**
+ * 1行を組む。字はベースラインに置き、読みは字の上へ、印は行の中央へ置く。
+ * 印は`GLYPH_PLACEHOLDER`の位置に、`glyphs`の順で置く。
+ */
+function drawInlineLine(
+  doc: PDFKit.PDFDocument,
+  fonts: Fonts,
+  line: string,
+  options: {
+    x: number;
+    baselineY: number;
+    fontSize: number;
+    bold: boolean;
+    glyphs: InlineGlyph[];
+  },
+): void {
+  const font = options.bold ? fonts.bold : fonts.regular;
+  const rubySize = Math.round(options.fontSize * RUBY_SCALE * 10) / 10;
+  const write = (text: string, size: number, baselineY: number, x: number) =>
+    drawRunsOnBaseline(
+      doc as unknown as Parameters<typeof drawRunsOnBaseline>[0],
+      runsFor(fonts, text),
+      { x, baselineY, fontSize: size },
+      { primary: font, fallback: fonts.fallback },
+    );
+  let cursor = options.x;
+
+  for (const segment of rubySegments(line)) {
+    for (const piece of segment.text.split(GLYPH_PLACEHOLDER)) {
+      if (piece.length > 0) {
+        const pieceWidth = textWidth(fonts, font, options.fontSize, piece);
+        write(piece, options.fontSize, options.baselineY, cursor);
+        if (segment.ruby !== undefined) {
+          const rubyWidth = textWidth(fonts, font, rubySize, segment.ruby);
+          write(
+            segment.ruby,
+            rubySize,
+            options.baselineY - options.fontSize * 0.8,
+            cursor + (pieceWidth - rubyWidth) / 2,
+          );
+        }
+        cursor += pieceWidth;
+      }
+      const glyph = options.glyphs.shift();
+      if (glyph !== undefined) {
+        drawMarkerGlyph(doc, glyph.kind, {
+          x: cursor + HEADING_MARKER_SIZE / 2,
+          y: options.baselineY - options.fontSize * 0.34,
+          size: HEADING_MARKER_SIZE,
+        });
+        cursor += HEADING_GLYPH_WIDTH;
+      }
+    }
+  }
 }
 
 /** 段落を組む。禁則に合わせて折り返す。 */
@@ -141,6 +228,7 @@ function paragraph(
     fontSize: number;
     bold?: boolean;
     lineHeight?: number;
+    glyphs?: readonly InlineGlyph[];
   },
 ): number {
   const font = options.bold === true ? fonts.bold : fonts.regular;
@@ -150,17 +238,20 @@ function paragraph(
     widthFunction(fonts, font, options.fontSize),
   );
   const lineHeight = (options.lineHeight ?? LINE_HEIGHT) * options.fontSize;
-  let baseline = options.y + options.fontSize;
+  const glyphs = [...(options.glyphs ?? [])];
+  const headroom = needsHeadroom(text, glyphs);
+  let baseline = options.y + headroom + options.fontSize;
   for (const line of lines) {
-    drawRunsOnBaseline(
-      doc as unknown as Parameters<typeof drawRunsOnBaseline>[0],
-      runsFor(fonts, line),
-      { x: options.x, baselineY: baseline, fontSize: options.fontSize },
-      { primary: font, fallback: fonts.fallback },
-    );
+    drawInlineLine(doc, fonts, line, {
+      x: options.x,
+      baselineY: baseline,
+      fontSize: options.fontSize,
+      bold: options.bold === true,
+      glyphs,
+    });
     baseline += lineHeight;
   }
-  return options.y + lines.length * lineHeight;
+  return options.y + headroom + lines.length * lineHeight;
 }
 
 /** 折り返しを含めた段落の高さ。 */
@@ -172,6 +263,7 @@ function paragraphHeight(
     fontSize: number;
     bold?: boolean;
     lineHeight?: number;
+    glyphs?: readonly unknown[];
   },
 ): number {
   const font = options.bold === true ? fonts.bold : fonts.regular;
@@ -180,7 +272,10 @@ function paragraphHeight(
     options.width,
     widthFunction(fonts, font, options.fontSize),
   );
-  return lines.length * (options.lineHeight ?? LINE_HEIGHT) * options.fontSize;
+  return (
+    needsHeadroom(text, options.glyphs) +
+    lines.length * (options.lineHeight ?? LINE_HEIGHT) * options.fontSize
+  );
 }
 
 /** メモの文面を2行に切り、収まらない部分を省略記号にする。 */
@@ -463,19 +558,12 @@ function rule(doc: PDFKit.PDFDocument, x: number, y: number, width: number): num
   return y + 6;
 }
 
-/** 要約の行。出発と到着の時刻、所要、乗換の回数を並べる。 */
-function summaryLine(request: GeneratePdfRequest): string | undefined {
-  const departure = formatSheetTime(request.routes[0]?.departureTime);
-  const arrival = formatSheetTime(lastArrival(request));
-  if (departure === undefined && arrival === undefined) {
-    return undefined;
-  }
-  const parts: string[] = [];
-  if (departure !== undefined && arrival !== undefined) {
-    parts.push(`${departure} → ${arrival}`);
-  } else {
-    parts.push(departure ?? arrival ?? "");
-  }
+/**
+ * 要約の行。日付、所要、乗換の回数を並べる。出発と到着の時刻は行程の行に
+ * あるので、ここでは繰り返さない。
+ */
+function summaryLine(request: GeneratePdfRequest): string {
+  const parts = [formatSheetDate(request.selectedDateTime)];
   const duration = minutesBetween(
     request.routes[0]?.departureTime,
     lastArrival(request),
@@ -524,16 +612,7 @@ function sheetPage(
       });
     }),
     structure.struct("P", {}, () => {
-      const summary = summaryLine(request);
-      if (summary !== undefined) {
-        state.y = paragraph(doc, fonts, summary, {
-          x,
-          y: state.y,
-          width,
-          fontSize: SHEET_BODY_SIZE,
-        });
-      }
-      state.y = paragraph(doc, fonts, formatSheetDate(request.selectedDateTime), {
+      state.y = paragraph(doc, fonts, summaryLine(request), {
         x,
         y: state.y,
         width,
@@ -581,6 +660,7 @@ function sheetPage(
 
 interface MapSection {
   readonly heading: string;
+  readonly glyphs: readonly InlineGlyph[];
   readonly alt: string;
   readonly points: readonly LngLat[];
   readonly path: readonly LngLat[];
@@ -635,13 +715,9 @@ function planMapPage(
     const end: LngLat = [Number(originStopLng), Number(originStopLat)];
     const path = request.walkPaths?.originToStop ?? [];
     sections.push({
-      heading: joinHeading([
-        "出発地",
-        originName,
-        "から 乗車停留所",
-        request.originStop.stopName,
-      ]),
-      alt: `${originName}から${request.originStop.stopName}までの徒歩経路の地図`,
+      heading: `${GLYPH_PLACEHOLDER}${originName} から ${GLYPH_PLACEHOLDER}${request.originStop.stopName}`,
+      glyphs: [{ kind: "place" }, { kind: "stop" }],
+      alt: `出発地 ${originName} から乗車停留所 ${request.originStop.stopName} までの徒歩経路の地図。始点は地点の印、終点は停留所の印で示す。`,
       points: [start, end, ...path],
       path,
       start,
@@ -665,13 +741,9 @@ function planMapPage(
     const end: LngLat = [request.destLng, request.destLat];
     const path = request.walkPaths?.stopToDestination ?? [];
     sections.push({
-      heading: joinHeading([
-        "降車停留所",
-        request.destinationStop.stopName,
-        "から 目的地",
-        destinationName,
-      ]),
-      alt: `${request.destinationStop.stopName}から${destinationName}までの徒歩経路の地図`,
+      heading: `${GLYPH_PLACEHOLDER}${request.destinationStop.stopName} から ${GLYPH_PLACEHOLDER}${destinationName}`,
+      glyphs: [{ kind: "stop" }, { kind: "place" }],
+      alt: `降車停留所 ${request.destinationStop.stopName} から目的地 ${destinationName} までの徒歩経路の地図。始点は停留所の印、終点は地点の印で示す。`,
       points: [start, end, ...path],
       path,
       start,
@@ -688,6 +760,7 @@ function planMapPage(
       width: mapWidth,
       fontSize: SHEET_BODY_SIZE,
       bold: true,
+      glyphs: section.glyphs,
     }),
   }));
   const attributionHeight = paragraphHeight(fonts, PRINT_MAP_ATTRIBUTION, {
@@ -731,6 +804,7 @@ function mapPage(
           width: plan.mapWidth,
           fontSize: SHEET_BODY_SIZE,
           bold: true,
+          glyphs: section.glyphs,
         });
       }),
     );

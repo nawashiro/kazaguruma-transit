@@ -1,9 +1,16 @@
-import { Bus, MapPin, type IconNode } from "lucide";
 import sharp from "sharp";
 import type { OverlayOptions } from "sharp";
 
 import {
+  MARKER_DIAMETER,
+  MARKER_ICON_SIZE,
+  markerGlyphSvg,
+  type MapEndpointKind,
+} from "./icons";
+
+import {
   TILE_SIZE,
+  TILE_MAX_ZOOM,
   mapViewport,
   tileRange,
   projectToViewport,
@@ -24,17 +31,11 @@ export const PRINT_MAP_ATTRIBUTION =
 /** 地図に重ねる白の幕の濃さ。タイルの配色を紙面で淡くする。 */
 const LIGHTEN_OPACITY = 0.25;
 
-/** 画像1枚あたりのマーカーの直径。 */
-const MARKER_DIAMETER = 56;
-
-/** マーカーの中のアイコンの一辺。 */
-const MARKER_ICON_SIZE = 34;
-
 /** 実在の徒歩経路の線。 */
 const LINE_WIDTH = 9;
 const LINE_HALO_WIDTH = 21;
 
-export type MapEndpointKind = "stop" | "place";
+export type { MapEndpointKind };
 
 export interface MapEndpoint {
   readonly kind: MapEndpointKind;
@@ -57,51 +58,11 @@ export interface RenderPrintMapOptions {
   readonly endKind?: MapEndpointKind;
 }
 
-function escapeAttribute(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-/**
- * Lucideの図形データをSVGの文字列にする。`lucide`の`createElement`はDOMを
- * 要求するため、サーバーでは使えない。
- */
-export function renderMapIcon(
-  iconNode: IconNode,
-  options: { size: number; color: string; strokeWidth: number },
-): string {
-  const shapes = iconNode
-    .map(([tag, attributes]) => {
-      const rendered = Object.entries(attributes)
-        .map(([name, value]) => `${name}="${escapeAttribute(String(value))}"`)
-        .join(" ");
-      return `<${tag} ${rendered} />`;
-    })
-    .join("");
-  return `<g transform="translate(${-options.size / 2} ${-options.size / 2})" fill="none" stroke="${options.color}" stroke-width="${options.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" width="${options.size}" height="${options.size}" viewBox="0 0 24 24">${shapes}</g>`;
-}
-
 function markerSvg(
   center: readonly [number, number],
   kind: MapEndpointKind,
 ): string {
-  const radius = MARKER_DIAMETER / 2;
-  const [x, y] = center;
-  const background = kind === "stop" ? "#111111" : "#ffffff";
-  const stroke = kind === "stop" ? "#111111" : "#111111";
-  const strokeWidth = kind === "stop" ? 0 : 6;
-  const icon = renderMapIcon(kind === "stop" ? Bus : MapPin, {
-    size: MARKER_ICON_SIZE,
-    color: kind === "stop" ? "#ffffff" : "#111111",
-    strokeWidth: 2.4,
-  });
-  return `<g transform="translate(${x.toFixed(2)} ${y.toFixed(2)})">
-    <circle r="${radius}" fill="${background}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
-    ${icon}
-  </g>`;
+  return markerGlyphSvg(center, kind, MARKER_DIAMETER, MARKER_ICON_SIZE);
 }
 
 function polylineSvg(
@@ -122,22 +83,28 @@ async function stitchTiles(
   viewport: MapViewport,
   tiles: TileSource,
 ): Promise<Buffer> {
-  const range = tileRange(viewport);
+  const tileZoom = Math.min(viewport.zoom, TILE_MAX_ZOOM);
+  const scale = 2 ** (viewport.zoom - tileZoom);
+  const range = tileRange({
+    ...viewport,
+    zoom: tileZoom,
+    left: viewport.left / scale,
+    top: viewport.top / scale,
+    width: viewport.width / scale,
+    height: viewport.height / scale,
+  });
   const columns = range.x1 - range.x0 + 1;
   const rows = range.y1 - range.y0 + 1;
-  const mosaicWidth = columns * TILE_SIZE;
-  const mosaicHeight = rows * TILE_SIZE;
   const parts: OverlayOptions[] = [];
 
   for (let row = 0; row < rows; row += 1) {
     for (let column = 0; column < columns; column += 1) {
-      const bytes = await tiles.tile(
-        viewport.zoom,
-        range.x0 + column,
-        range.y0 + row,
-      );
       parts.push({
-        input: bytes,
+        input: await tiles.tile(
+          tileZoom,
+          range.x0 + column,
+          range.y0 + row,
+        ),
         left: column * TILE_SIZE,
         top: row * TILE_SIZE,
       });
@@ -146,8 +113,8 @@ async function stitchTiles(
 
   const mosaic = await sharp({
     create: {
-      width: mosaicWidth,
-      height: mosaicHeight,
+      width: columns * TILE_SIZE,
+      height: rows * TILE_SIZE,
       channels: 3,
       background: "#ffffff",
     },
@@ -156,15 +123,30 @@ async function stitchTiles(
     .png()
     .toBuffer();
 
-  const left = Math.round(viewport.left - range.x0 * TILE_SIZE);
-  const top = Math.round(viewport.top - range.y0 * TILE_SIZE);
-  return sharp(mosaic)
-    .extract({
-      left: Math.max(0, left),
-      top: Math.max(0, top),
-      width: viewport.width,
-      height: viewport.height,
-    })
+  const mosaicWidth = columns * TILE_SIZE;
+  const mosaicHeight = rows * TILE_SIZE;
+  const left = Math.max(
+    0,
+    Math.min(mosaicWidth - 1, Math.round(viewport.left / scale - range.x0 * TILE_SIZE)),
+  );
+  const top = Math.max(
+    0,
+    Math.min(mosaicHeight - 1, Math.round(viewport.top / scale - range.y0 * TILE_SIZE)),
+  );
+  const extracted = sharp(mosaic).extract({
+    left,
+    top,
+    width: Math.min(Math.ceil(viewport.width / scale), mosaicWidth - left),
+    height: Math.min(Math.ceil(viewport.height / scale), mosaicHeight - top),
+  });
+  return (scale === 1
+    ? extracted
+    : extracted.resize({
+        width: viewport.width,
+        height: viewport.height,
+        kernel: "lanczos3",
+      })
+  )
     .png()
     .toBuffer();
 }

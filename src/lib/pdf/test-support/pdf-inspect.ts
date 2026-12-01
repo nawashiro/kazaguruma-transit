@@ -18,6 +18,8 @@ export interface ExtractedText {
   readonly fontName: string;
   /** 1から数えたページ番号。 */
   readonly page: number;
+  /** 文字の塗り色。`scn`か`g`で指定された最後の値。 */
+  readonly fill: string;
 }
 
 function inflateText(stream: string): string {
@@ -168,8 +170,13 @@ export function extractText(pdf: Buffer): ExtractedText[] {
     let y = 0;
     let fontSize = 0;
     let fontName = "";
+    let fill = "";
     for (const line of content.split(/\r?\n/)) {
       const trimmed = line.trim();
+      if (/scn$/.test(trimmed) || /^[\d.]+ g$/.test(trimmed)) {
+        fill = trimmed;
+        continue;
+      }
       const matrix = /^1 0 0 1 (-?[\d.]+) (-?[\d.]+) Tm$/.exec(trimmed);
       if (matrix !== null) {
         x = Number(matrix[1]);
@@ -205,15 +212,29 @@ export function extractText(pdf: Buffer): ExtractedText[] {
         fontSize,
         fontName,
         page,
+        fill,
       });
     }
   }
   return results;
 }
 
-/** 紙面の文字をまとめて返す。 */
-export function sheetText(pdf: Buffer): string {
+/**
+ * 紙面の本文をまとめて返す。ルビは本文より小さいので、本文の大きさに満たない
+ * 文字を落とす。ルビを除くのは、憲章が「ルビを除くユーザー向け文字」を対象に
+ * しているため。
+ */
+export function sheetText(pdf: Buffer, bodySize = 12): string {
   return extractText(pdf)
+    .filter((item) => item.fontSize >= bodySize)
+    .map((item) => item.text)
+    .join("");
+}
+
+/** 紙面のルビをまとめて返す。 */
+export function rubyText(pdf: Buffer, bodySize = 12): string {
+  return extractText(pdf)
+    .filter((item) => item.fontSize < bodySize)
     .map((item) => item.text)
     .join("");
 }
@@ -285,6 +306,50 @@ function decodeUtf16Be(hex: string): string {
   return String.fromCharCode(...units);
 }
 
+const LITERAL_ESCAPES: Readonly<Record<string, number>> = {
+  n: 0x0a,
+  r: 0x0d,
+  t: 0x09,
+  b: 0x08,
+  f: 0x0c,
+  "(": 0x28,
+  ")": 0x29,
+  "\\": 0x5c,
+};
+
+/**
+ * PDFのリテラル文字列をバイト列に戻す。エスケープを畳まないと、UTF-16BEの
+ * 途中に`\)`が現れたときに桁がずれ、以降の文字が読めなくなる。
+ */
+function decodeLiteralString(raw: string, start: number): { bytes: number[]; end: number } {
+  const bytes: number[] = [];
+  let index = start;
+  while (index < raw.length) {
+    const character = raw[index];
+    if (character === ")") {
+      return { bytes, end: index + 1 };
+    }
+    if (character !== "\\") {
+      bytes.push(character.charCodeAt(0) & 0xff);
+      index += 1;
+      continue;
+    }
+    const next = raw[index + 1];
+    const octal = /^[0-7]{1,3}/.exec(raw.slice(index + 1, index + 4));
+    if (octal !== null) {
+      bytes.push(Number.parseInt(octal[0], 8) & 0xff);
+      index += 1 + octal[0].length;
+      continue;
+    }
+    if (next === undefined) {
+      break;
+    }
+    bytes.push(LITERAL_ESCAPES[next] ?? (next.charCodeAt(0) & 0xff));
+    index += 2;
+  }
+  return { bytes, end: index };
+}
+
 /** 代替テキストの一覧を返す。 */
 export function altTexts(pdf: Buffer): string[] {
   const raw = pdf.toString("latin1");
@@ -292,18 +357,30 @@ export function altTexts(pdf: Buffer): string[] {
   for (const match of raw.matchAll(/\/Alt\s*<([0-9a-fA-F]+)>/g)) {
     found.push(decodeUtf16Be(match[1]));
   }
-  for (const match of raw.matchAll(/\/Alt\s*\(((?:\\.|[^)])*)\)/g)) {
-    const bytes = [...match[1].replace(/\\([0-7]{1,3})/g, (_w, octal: string) =>
-      String.fromCharCode(Number.parseInt(octal, 8)),
-    )].map((character) => character.charCodeAt(0) & 0xff);
+  let cursor = 0;
+  while (cursor < raw.length) {
+    const key = raw.indexOf("/Alt", cursor);
+    if (key < 0) {
+      break;
+    }
+    let index = key + "/Alt".length;
+    while (raw[index] === " ") {
+      index += 1;
+    }
+    if (raw[index] !== "(") {
+      cursor = index;
+      continue;
+    }
+    const { bytes, end } = decodeLiteralString(raw, index + 1);
+    cursor = end;
     if (bytes[0] === 0xfe && bytes[1] === 0xff) {
       const units: number[] = [];
-      for (let index = 2; index + 1 < bytes.length; index += 2) {
-        units.push((bytes[index] << 8) | bytes[index + 1]);
+      for (let offset = 2; offset + 1 < bytes.length; offset += 2) {
+        units.push((bytes[offset] << 8) | bytes[offset + 1]);
       }
       found.push(String.fromCharCode(...units));
     } else {
-      found.push(match[1]);
+      found.push(String.fromCharCode(...bytes));
     }
   }
   return found;
@@ -361,3 +438,4 @@ export function imagePlacements(
   }
   return placements;
 }
+

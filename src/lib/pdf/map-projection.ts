@@ -14,16 +14,27 @@ export const MAP_PIXEL_WIDTH = 1536;
 
 /** 地図の縮尺の範囲。これより広げると街区が読めず、狭めると地点が入らない。 */
 export const MIN_ZOOM = 12;
-export const MAX_ZOOM = 19;
+export const MAX_ZOOM = 20;
+
+/**
+ * 配信元が返すタイルの最大のズーム。
+ * https://operations.osmfoundation.org/policies/tiles/ の配布元は19で止まり、
+ * 20を要求すると400を返す。20の地図は19のタイルを2倍に拡大して組む。
+ */
+export const TILE_MAX_ZOOM = 19;
 
 /** Webメルカトルが表せる緯度の上限。 */
 const MAX_LATITUDE = 85.05112878;
 
-/** 地点が近いときに、街区が読める広がりを残す距離（メートル）。 */
-export const MIN_SPAN_METERS = 200;
+/**
+ * 地点が近いときに、街区が読める広がりを残す距離（メートル）。配信元の
+ * タイルが19までしか無いため、これ以上狭めても像が粗くなるだけで、
+ * 周囲の街区を読み取る助けにならない。
+ */
+export const MIN_SPAN_METERS = 120;
 
 /** タイルが写す範囲に、地点を収めるための余白の比率。 */
-const FIT_MARGIN = 0.8;
+const FIT_MARGIN = 0.9;
 
 /** GeoJSONと同じく [経度, 緯度] の順。 */
 export type LngLat = readonly [number, number];
@@ -86,6 +97,9 @@ export function worldPixelToLngLat(
 /**
  * 与えた地点が枠に収まる最大のズームを選ぶ。地点が近いときは、街区が読める
  * 広がりを残すため、枠の短い辺が`MIN_SPAN_METERS`を下回るズームにしない。
+ *
+ * ズームは整数に丸めない。丸めると、地点の広がりが枠に収まる1段手前の
+ * ズームまで引き、周囲の不要な街区が紙面の大半を占める。
  */
 export function chooseZoom(
   points: readonly LngLat[],
@@ -98,26 +112,30 @@ export function chooseZoom(
   }
   const latitudes = points.map(([, latitude]) => latitude);
   const longitudes = points.map(([longitude]) => longitude);
-  const north = Math.max(...latitudes);
-  const south = Math.min(...latitudes);
   const west = Math.min(...longitudes);
   const east = Math.max(...longitudes);
+  const south = Math.min(...latitudes);
+  const north = Math.max(...latitudes);
 
-  for (let zoom = MAX_ZOOM; zoom > MIN_ZOOM; zoom -= 1) {
-    const [left, top] = lngLatToWorldPixel([west, north], zoom);
-    const [right, bottom] = lngLatToWorldPixel([east, south], zoom);
-    const spanX = Math.abs(right - left);
-    const spanY = Math.abs(bottom - top);
-    if (spanX <= FIT_MARGIN * width && spanY <= FIT_MARGIN * height) {
-      return Math.min(zoom, spanLimit);
-    }
-  }
-  return Math.min(MAX_ZOOM, spanLimit);
+  const [left, top] = lngLatToWorldPixel([west, north], 0);
+  const [right, bottom] = lngLatToWorldPixel([east, south], 0);
+  const spanX = Math.abs(right - left);
+  const spanY = Math.abs(bottom - top);
+  const fits = [
+    spanX > 0 ? Math.log2((FIT_MARGIN * width) / spanX) : Number.POSITIVE_INFINITY,
+    spanY > 0 ? Math.log2((FIT_MARGIN * height) / spanY) : Number.POSITIVE_INFINITY,
+  ];
+  const fit = Math.min(...fits);
+  const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, spanLimit, fit));
+  return Math.floor(zoom * 1000) / 1000;
 }
 
 /**
- * 枠の短い辺が200メートルを下回らない最大のズーム。地点の広がりが200
- * メートルを超える場合も、地点の全体が枠に入ることを優先する。
+ * 枠の短い辺が`MIN_SPAN_METERS`を下回らない最大のズーム。地点の広がりが
+ * これを超える場合も、地点の全体が枠に入ることを優先する。
+ *
+ * 枠の短い辺に余白の比率を掛けない。掛けると、`MIN_SPAN_METERS`を保つための
+ * 縮尺が1段粗くなり、周囲の不要な範囲が刷られる。
  */
 function maximumZoomForSpan(
   points: readonly LngLat[],
@@ -130,13 +148,10 @@ function maximumZoomForSpan(
       ? 0
       : (Math.max(...latitudes) + Math.min(...latitudes)) / 2;
   const shortSide = Math.max(1, Math.min(width, height));
-  const requiredMetersPerPixel = MIN_SPAN_METERS / (FIT_MARGIN * shortSide);
+  const requiredMetersPerPixel = MIN_SPAN_METERS / shortSide;
   const metersPerPixelAtZoomZero =
     156_543.03392 * Math.cos((centerLatitude * Math.PI) / 180);
-  const zoom = Math.floor(
-    Math.log2(metersPerPixelAtZoomZero / requiredMetersPerPixel),
-  );
-  return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom));
+  return Math.log2(metersPerPixelAtZoomZero / requiredMetersPerPixel);
 }
 
 /** 与えた地点のすべてを含む枠を返す。 */

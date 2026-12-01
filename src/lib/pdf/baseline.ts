@@ -15,6 +15,7 @@ import type { TextRun } from "./text-runs";
 export interface PdfTextWriter {
   font(source: fontkit.Font | string): this;
   fontSize(size: number): this;
+  fillColor(color: string): this;
   text(
     text: string,
     x: number,
@@ -29,6 +30,8 @@ export interface RunDrawOptions {
   /** 文字の基底線の縦位置。 */
   readonly baselineY: number;
   readonly fontSize: number;
+  /** 文字の色。省略時は黒。 */
+  readonly color?: string;
 }
 
 export interface RunFonts {
@@ -39,6 +42,9 @@ export interface RunFonts {
 /**
  * 連なりを順に描く。各連なりは同じベースラインに載せる。
  * `ascender`の違う書体が混ざっても、`baseline: "alphabetic"`で揃う。
+ *
+ * 文字の塗り色は、描くたびに黒へ戻す。pdfkitの`fillColor`は描画命令を
+ * その場で書き出すため、図形を白で塗ったあとの文字が白のままになる。
  */
 export function drawRunsOnBaseline(
   doc: PdfTextWriter,
@@ -47,6 +53,7 @@ export function drawRunsOnBaseline(
   fonts: RunFonts,
 ): number {
   let cursorX = options.x;
+  doc.fillColor(options.color ?? "#000000");
   for (const run of runs) {
     if (run.text.length === 0) {
       continue;

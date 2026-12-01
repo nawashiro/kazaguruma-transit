@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom";
 import Home from "../page";
+import { SITE_DESCRIPTION } from "@/lib/site/site-description";
 import type {
   LocationArtifact,
   LocationArtifactReadResult,
@@ -159,12 +160,22 @@ describe("Home", () => {
     browserFetchSpy.mockRestore();
   });
 
-  it("PageHeaderに風ぐるまの自動案内サイトの説明を表示する", async () => {
+  it("PageHeaderに移動計画の支援を説明する文を表示する", async () => {
     await renderPublicHome();
 
-    expect(screen.getByRole("banner")).toHaveTextContent(
-      "千代田区地域福祉交通「風ぐるま」の自動案内サイト",
-    );
+    expect(screen.getByRole("banner")).toHaveTextContent(SITE_DESCRIPTION);
+  });
+
+  it("施設データの読み込み失敗画面にも同じ説明文とエラーを表示する", async () => {
+    mockReadLocationArtifact.mockReturnValueOnce({
+      status: "error",
+      error: new Error("HTTP 503"),
+    } satisfies LocationArtifactReadResult);
+
+    await renderPublicHome();
+
+    expect(screen.getByRole("banner")).toHaveTextContent(SITE_DESCRIPTION);
+    expectJapaneseHomeDataError();
   });
 
   it("運営からのお知らせをh2見出しとして表示する", async () => {

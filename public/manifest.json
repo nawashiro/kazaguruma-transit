@@ -1,7 +1,7 @@
 {
   "name": "風ぐるま乗換案内【非公式】",
   "short_name": "風ぐるま乗換",
-  "description": "千代田区の地域福祉交通「風ぐるま」の乗換案内サービス",
+  "description": "障害者・高齢者・支援者を対象に、地域福祉交通を利用した移動計画を支援するウェブアプリケーションです。",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

@@ -16,6 +16,7 @@ import {
   ORIGIN_OSM_TYPE_PARAM,
 } from "@/lib/transit/route-place-request";
 import type { Location } from "@/types/core";
+import { SITE_DESCRIPTION } from "@/lib/site/site-description";
 import type { RouteDestinationCategory } from "@/types/route-destinations";
 import { logger } from "@/utils/logger";
 import { markSearchStart, track } from "@/lib/analytics/tracking";
@@ -114,7 +115,7 @@ export default function HomeRouteForm({
 
   return (
     <div className="min-w-0">
-      <PageHeader title={<><ruby>風<rt>かざ</rt></ruby>ぐるま乗換案内</>} description="千代田区地域福祉交通「風ぐるま」の自動案内サイト" />
+      <PageHeader title={<><ruby>風<rt>かざ</rt></ruby>ぐるま乗換案内</>} description={SITE_DESCRIPTION} />
       <div className="mb-6"><Announcement /></div>
       <div ref={locationInputs} className="space-y-4 min-w-0">
         <DestinationSelector categories={routeDestinations} selectedLocation={selectedDestination}

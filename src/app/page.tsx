@@ -7,6 +7,7 @@ import {
 } from "@/lib/location/location-artifact";
 import { resolveFacilityDestination } from "@/lib/location/destination-facility-resolver";
 import { DESTINATION_FACILITY_ID_PARAM } from "@/lib/location/facility-id";
+import { SITE_DESCRIPTION } from "@/lib/site/site-description";
 import type { RouteDestinationCategory } from "@/types/route-destinations";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -133,7 +134,7 @@ function HomeDataError() {
             <ruby>風<rt>かざ</rt></ruby>ぐるま乗換案内
           </>
         }
-        description="千代田区地域福祉交通「風ぐるま」の自動案内サイト"
+        description={SITE_DESCRIPTION}
       />
       <div
         className="alert alert-error alert-soft text-base-content!"

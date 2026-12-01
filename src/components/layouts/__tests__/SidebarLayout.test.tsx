@@ -85,6 +85,30 @@ describe("SidebarLayout", () => {
     expect((menuButton as HTMLButtonElement).tabIndex).toBeGreaterThanOrEqual(0);
   });
 
+  it("drawerを閉じる面は読み上げ名を隠し、操作の説明をメニューボタン側に持たせる", () => {
+    const { container } = render(
+      <SidebarLayout
+        koFiUsername={null}
+        koFiContent={{
+          heading: "開発者を支援する",
+          message: "支援をお願いします。",
+        }}
+      >
+        <div>ページ本文</div>
+      </SidebarLayout>,
+    );
+
+    const overlay = container.querySelector(".drawer-overlay");
+    if (!(overlay instanceof HTMLElement)) {
+      throw new Error("expected the drawer overlay");
+    }
+    expect(overlay).not.toHaveAttribute("aria-label");
+    expect(overlay).toHaveAttribute("aria-hidden", "true");
+    expect(
+      screen.queryByRole("generic", { name: "メニューを閉じる" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("ヘッダーはスマホの左右配置を維持しつつPC幅でテーマ切替を右寄せにする", () => {
     render(
       <SidebarLayout

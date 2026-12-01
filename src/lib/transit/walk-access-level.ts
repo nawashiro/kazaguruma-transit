@@ -28,3 +28,14 @@ export const WALK_WARNING_LABEL: Record<WalkAccessLevel, string | null> = {
 export function hasWalkWarning(meters?: number): boolean {
   return meters !== undefined && walkAccessLevel(meters) !== "near";
 }
+
+/** 階段と坂の警告の文言。バッジは種別、説明は同じ行で何があるかを述べる。 */
+export const STEPS_WARNING = {
+  badge: "階段",
+  description: "この道には1つ以上の階段があります。",
+} as const;
+
+export const SLOPE_WARNING = {
+  badge: "坂道",
+  description: "この道には勾配8%を超える坂があります。",
+} as const;

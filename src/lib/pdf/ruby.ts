@@ -20,6 +20,9 @@ export const RUBY_READINGS: Readonly<Record<string, string>> = {
   徒歩: "とほ",
   階段: "かいだん",
   勾配: "こうばい",
+  坂道: "さかみち",
+  遠い: "とおい",
+  停: "てい",
 };
 
 const TERMS = Object.keys(RUBY_READINGS).sort(

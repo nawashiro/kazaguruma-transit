@@ -376,6 +376,18 @@ describe("RoutePdfExport の送信本文", () => {
     expect(body.destinationWalkHasSteepSlope).toBe(true);
   });
 
+  it("遠い徒歩区間でも距離だけを送り、警告の文言は送らない", async () => {
+    const body = await sendPdfBody({
+      originWalkMeters: 535,
+      destinationWalkMeters: 120,
+    });
+
+    expect(body.originWalkMeters).toBe(535);
+    expect(body.destinationWalkMeters).toBe(120);
+    expect(JSON.stringify(body)).not.toContain("バス停から遠い");
+    expect(JSON.stringify(body)).not.toContain("階段");
+  });
+
   it("経路本文と同じ項目を渡す", async () => {
     const body = await sendPdfBody({
       selectedDateTime: "2026-12-01T09:07",

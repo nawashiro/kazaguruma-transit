@@ -21,6 +21,12 @@ import { PRINT_MAP_ATTRIBUTION, renderPrintMap } from "./map-image";
 import type { TileSource } from "./map-image";
 import { formatRoutePlaceCoordinates } from "../transit/route-place-display";
 import {
+  SLOPE_WARNING,
+  STEPS_WARNING,
+  WALK_WARNING_LABEL,
+  walkAccessLevel,
+} from "../transit/walk-access-level";
+import {
   formatSheetDate,
   formatSheetTime,
   shiftSheetTime,
@@ -72,8 +78,11 @@ const WALK_LINE_COLOR = "#999999";
 const RIDE_LINE_WIDTH = 3;
 const RIDE_LINE_COLOR = "#111111";
 
-/** 行と行の間。時刻の列と本文の列を分けて読ませるため、行送りとは別に空ける。 */
-const GAP_AFTER_ROW = 14;
+/**
+ * 行と行の間。時刻の列と本文の列を分けて読ませるため、行送りとは別に空ける。
+ * 徒歩区間の警告で行が増えるため、見出しの読みの帯と同じ6ptに詰める。
+ */
+const GAP_AFTER_ROW = 6;
 const GAP_BETWEEN_FIGURES = 12;
 const GAP_BEFORE_ATTRIBUTION = 2;
 
@@ -306,6 +315,125 @@ function paragraphHeight(
   );
 }
 
+/** 警告の語を囲む枠の、文字との間（pt）。 */
+const WARNING_BOX_PADDING_X = 3;
+const WARNING_BOX_PADDING_Y = 2;
+
+/** 警告の語の枠と説明文の間（pt）。 */
+const WARNING_BOX_GAP = 6;
+
+/** 警告の枠の線の太さ（pt）。区切り線より太くしない。 */
+const WARNING_BOX_LINE_WIDTH = 0.5;
+
+interface WarningLayout {
+  readonly badgeWidth: number;
+  readonly boxHeight: number;
+  /** 説明文を枠と同じ行へ置けるか。 */
+  readonly sameLine: boolean;
+}
+
+/**
+ * 警告1件の組み方。語の枠の寸法と、説明文を枠の右へ置けるかを決める。
+ * 説明文が枠の右に収まらないときは、枠の下へ本文の幅で置く。
+ */
+function warningLayout(fonts: Fonts, warning: {
+  readonly badge: string;
+  readonly description: string;
+}): WarningLayout {
+  const badgeWidth =
+    textWidth(fonts, fonts.bold, SHEET_BODY_SIZE, warning.badge) +
+    WARNING_BOX_PADDING_X * 2;
+  const descriptionWidth = textWidth(
+    fonts,
+    fonts.regular,
+    SHEET_BODY_SIZE,
+    warning.description,
+  );
+  return {
+    badgeWidth,
+    boxHeight: SHEET_BODY_SIZE * INK_ASCENT + SHEET_BODY_SIZE * 0.15 + WARNING_BOX_PADDING_Y * 2,
+    sameLine:
+      descriptionWidth <= BODY_WIDTH - badgeWidth - WARNING_BOX_GAP,
+  };
+}
+
+/** 1行分の高さ。枠が行送りより高いときは枠の高さを採る。 */
+function warningLineHeight(layout: WarningLayout): number {
+  return Math.max(LINE_HEIGHT * SHEET_BODY_SIZE, layout.boxHeight);
+}
+
+function warningHeight(
+  fonts: Fonts,
+  warning: {
+    readonly badge: string;
+    readonly description: string;
+  },
+): number {
+  const layout = warningLayout(fonts, warning);
+  const headroom = rubyHeadroom(SHEET_BODY_SIZE);
+  if (layout.sameLine) {
+    return headroom + warningLineHeight(layout);
+  }
+  return (
+    headroom +
+    warningLineHeight(layout) +
+    paragraphHeight(fonts, warning.description, {
+      width: BODY_WIDTH,
+      fontSize: SHEET_BODY_SIZE,
+    })
+  );
+}
+
+/**
+ * 警告を組む。語を0.5ptの黒枠で囲み、説明文は枠の右か下へ置く。紙面は色相を
+ * 持てないため、Webのバッジの色に代えて枠の形で本文と区別する。
+ */
+function drawWarning(
+  doc: PDFKit.PDFDocument,
+  fonts: Fonts,
+  warning: {
+    readonly badge: string;
+    readonly description: string;
+  },
+  top: number,
+): number {
+  const layout = warningLayout(fonts, warning);
+  const headroom = rubyHeadroom(SHEET_BODY_SIZE);
+  const baseline = top + headroom + SHEET_BODY_SIZE;
+  const lineHeight = warningLineHeight(layout);
+  const boxTop =
+    baseline - SHEET_BODY_SIZE * INK_ASCENT - WARNING_BOX_PADDING_Y;
+  doc
+    .rect(BODY_X, boxTop, layout.badgeWidth, layout.boxHeight)
+    .lineWidth(WARNING_BOX_LINE_WIDTH)
+    .strokeColor("#000000")
+    .stroke();
+  drawInlineLine(doc, fonts, warning.badge, {
+    x: BODY_X + WARNING_BOX_PADDING_X,
+    baselineY: baseline,
+    fontSize: SHEET_BODY_SIZE,
+    bold: true,
+    glyphs: [],
+  });
+  const nextTop = top + headroom + lineHeight;
+  if (layout.sameLine) {
+    drawInlineLine(doc, fonts, warning.description, {
+      x: BODY_X + layout.badgeWidth + WARNING_BOX_GAP,
+      baselineY: baseline,
+      fontSize: SHEET_BODY_SIZE,
+      bold: false,
+      glyphs: [],
+    });
+    return nextTop;
+  }
+  return paragraph(doc, fonts, warning.description, {
+    x: BODY_X,
+    y: nextTop,
+    width: BODY_WIDTH,
+    fontSize: SHEET_BODY_SIZE,
+  });
+}
+
 /** メモの文面を2行に切り、収まらない部分を省略記号にする。 */
 export function truncateMemo(content: string, maxLines = 2): string {
   const normalized = content.replace(/\s+/g, " ").trim();
@@ -318,22 +446,35 @@ export function truncateMemo(content: string, maxLines = 2): string {
     : `${normalized.slice(0, limit - 1)}…`;
 }
 
-function walkLabel(
+/**
+ * 徒歩区間の本文を、Webの結果ページの徒歩の欄と同じ順に積む。距離の行、
+ * 階段の行、坂の行。距離が500mを超える区間は、距離と同じ行に遠さの警告を
+ * 語として置く。警告の語と説明文は`walk-access-level`から取る。
+ */
+function walkBlocks(
   meters: number | undefined,
   hasSteps: boolean | undefined,
   hasSteepSlope: boolean | undefined,
-): string | undefined {
-  const notes: string[] = [];
+): DetailBlock[] {
+  const blocks: DetailBlock[] = [];
   if (meters !== undefined) {
-    notes.push(`徒歩${Math.round(meters)}m`);
+    const level = walkAccessLevel(meters);
+    const label = WALK_WARNING_LABEL[level];
+    blocks.push({
+      kind: "text",
+      text:
+        label === null
+          ? `${Math.round(meters)}m`
+          : `${label} ${Math.round(meters)}m`,
+    });
   }
   if (hasSteps === true) {
-    notes.push("階段あり");
+    blocks.push({ kind: "warning", ...STEPS_WARNING });
   }
   if (hasSteepSlope === true) {
-    notes.push("勾配8%超の坂あり");
+    blocks.push({ kind: "warning", ...SLOPE_WARNING });
   }
-  return notes.length === 0 ? undefined : notes.join("・");
+  return blocks;
 }
 
 function memoOf(request: GeneratePdfRequest, stopName: string): string | undefined {
@@ -361,12 +502,33 @@ const ROLE_LABEL: Record<RowRole, string> = {
   destination: "目的地",
 };
 
+/**
+ * 行の本文に置く部品。注記の文字と、警報の語と説明文を区別する。警告の語は
+ * 枠で囲むため、文字列だけでは表せない。
+ */
+export type DetailBlock =
+  | { readonly kind: "text"; readonly text: string }
+  | {
+      readonly kind: "warning";
+      readonly badge: string;
+      readonly description: string;
+    };
+
 interface TimelineRow {
   readonly role: RowRole;
   readonly time?: string;
   /** 役割の語と地名を続けた見出し。 */
   readonly title: string;
-  readonly details: readonly string[];
+  readonly details: readonly DetailBlock[];
+}
+
+/** 注記の文字を部品にする。値がなければ部品を作らない。 */
+function textBlock(text: string | undefined): DetailBlock | undefined {
+  return text === undefined ? undefined : { kind: "text", text };
+}
+
+function isDetailBlock(block: DetailBlock | undefined): block is DetailBlock {
+  return block !== undefined;
 }
 
 /** 2つの時刻の差を分で返す。読めないときは何も返さない。 */
@@ -407,13 +569,13 @@ function buildTimelineRows(request: GeneratePdfRequest): TimelineRow[] {
         : -originWalkingMinutes) ?? formatSheetTime(first?.departureTime),
     title: `${ROLE_LABEL.origin} ${originLabel}`,
     details: [
-      request.originPlace?.address,
-      walkLabel(
+      textBlock(request.originPlace?.address),
+      ...walkBlocks(
         request.originWalkMeters,
         request.originWalkHasSteps,
         request.originWalkHasSteepSlope,
       ),
-    ].filter((detail): detail is string => detail !== undefined),
+    ].filter(isDetailBlock),
   });
 
   rows.push({
@@ -421,9 +583,9 @@ function buildTimelineRows(request: GeneratePdfRequest): TimelineRow[] {
     time: formatSheetTime(first?.departureTime) ?? "時刻不明",
     title: `${ROLE_LABEL.boarding} ${request.originStop.stopName}`,
     details: [
-      first?.routeName,
-      memoOf(request, request.originStop.stopName),
-    ].filter((detail): detail is string => detail !== undefined),
+      textBlock(first?.routeName),
+      textBlock(memoOf(request, request.originStop.stopName)),
+    ].filter(isDetailBlock),
   });
 
   const alightStop = transfer?.transferStop.stopName ?? request.destinationStop.stopName;
@@ -438,9 +600,10 @@ function buildTimelineRows(request: GeneratePdfRequest): TimelineRow[] {
     role: "alighting",
     time: formatSheetTime(first?.arrivalTime) ?? "時刻不明",
     title: `${ROLE_LABEL.alighting} ${alightStop}`,
-    details: [transferNote, memoOf(request, alightStop)].filter(
-      (detail): detail is string => detail !== undefined,
-    ),
+    details: [
+      textBlock(transferNote),
+      textBlock(memoOf(request, alightStop)),
+    ].filter(isDetailBlock),
   });
 
   if (transfer !== undefined) {
@@ -454,8 +617,8 @@ function buildTimelineRows(request: GeneratePdfRequest): TimelineRow[] {
       role: "alighting",
       time: formatSheetTime(transfer.nextRoute.arrivalTime) ?? "時刻不明",
       title: `${ROLE_LABEL.alighting} ${request.destinationStop.stopName}`,
-      details: [memoOf(request, request.destinationStop.stopName)].filter(
-        (detail): detail is string => detail !== undefined,
+      details: [textBlock(memoOf(request, request.destinationStop.stopName))].filter(
+        isDetailBlock,
       ),
     });
   }
@@ -467,19 +630,30 @@ function buildTimelineRows(request: GeneratePdfRequest): TimelineRow[] {
       formatSheetTime(lastArrival(request)),
     title: `${ROLE_LABEL.destination} ${destinationLabel}`,
     details: [
-      request.destinationPlace?.address,
-      walkLabel(
+      textBlock(request.destinationPlace?.address),
+      ...walkBlocks(
         request.destinationWalkMeters,
         request.destinationWalkHasSteps,
         request.destinationWalkHasSteepSlope,
       ),
-    ].filter((detail): detail is string => detail !== undefined),
+    ].filter(isDetailBlock),
   });
 
   return rows;
 }
 
 /** 行の高さを測る。縦線を引く前に全体の高さを知るために使う。 */
+/** 1つの部品の高さ。部品の種類で組む幅と行の高さが変わる。 */
+function detailHeight(fonts: Fonts, detail: DetailBlock): number {
+  if (detail.kind === "text") {
+    return paragraphHeight(fonts, detail.text, {
+      width: BODY_WIDTH,
+      fontSize: SHEET_BODY_SIZE,
+    });
+  }
+  return warningHeight(fonts, detail);
+}
+
 function measureRows(fonts: Fonts, rows: readonly TimelineRow[]): number[] {
   return rows.map((row) => {
     const titleHeight = paragraphHeight(fonts, row.title, {
@@ -487,16 +661,11 @@ function measureRows(fonts: Fonts, rows: readonly TimelineRow[]): number[] {
       fontSize: SHEET_BODY_SIZE,
       bold: true,
     });
-    const detailHeight = row.details.reduce(
-      (total, detail) =>
-        total +
-        paragraphHeight(fonts, detail, {
-          width: BODY_WIDTH,
-          fontSize: SHEET_BODY_SIZE,
-        }),
+    const details = row.details.reduce(
+      (total, detail) => total + detailHeight(fonts, detail),
       0,
     );
-    return titleHeight + detailHeight + GAP_AFTER_ROW;
+    return titleHeight + details + GAP_AFTER_ROW;
   });
 }
 
@@ -586,12 +755,15 @@ function drawTimeline(
       bold: true,
     });
     for (const detail of row.details) {
-      bodyY = paragraph(doc, fonts, detail, {
-        x: BODY_X,
-        y: bodyY,
-        width: BODY_WIDTH,
-        fontSize: SHEET_BODY_SIZE,
-      });
+      bodyY =
+        detail.kind === "text"
+          ? paragraph(doc, fonts, detail.text, {
+              x: BODY_X,
+              y: bodyY,
+              width: BODY_WIDTH,
+              fontSize: SHEET_BODY_SIZE,
+            })
+          : drawWarning(doc, fonts, detail, bodyY);
     }
     y += heights[index];
   }

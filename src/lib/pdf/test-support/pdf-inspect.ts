@@ -453,6 +453,62 @@ export interface ContentLine {
   readonly stroke: string;
 }
 
+export interface ContentRect {
+  /** 1から数えたページ番号。 */
+  readonly page: number;
+  readonly x: number;
+  /** 紙面の上端から枠の上端までの距離（pt）。`textTopPt`と同じ向き。 */
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+  /** 枠の線の太さ（pt）。 */
+  readonly lineWidth: number;
+}
+
+/**
+ * 内容ストリームに描かれた矩形の枠を返す。`x y w h re`の直後に`S`が続く
+ * 形だけを読み、塗りつぶしと曲線は数えない。
+ */
+export function contentRects(pdf: Buffer): ContentRect[] {
+  const objects = parseObjects(pdf.toString("latin1"));
+  const rects: ContentRect[] = [];
+  for (const [index, body] of pageBodiesInOrder(objects).entries()) {
+    const contents = /\/Contents\s+(\d+)\s+0\s+R/.exec(body);
+    if (contents === null) {
+      continue;
+    }
+    const content = objects.streams.get(Number(contents[1]));
+    if (content === undefined) {
+      continue;
+    }
+    let pending: Omit<ContentRect, "page" | "lineWidth"> | undefined;
+    let lineWidth = 1;
+    for (const raw of content.split(/\r?\n/)) {
+      const line = raw.trim();
+      const rect = /^(-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) re$/.exec(line);
+      if (rect !== null) {
+        pending = {
+          x: Number(rect[1]),
+          top: Number(rect[2]),
+          width: Number(rect[3]),
+          height: Number(rect[4]),
+        };
+        continue;
+      }
+      const strokeWidth = /^(-?[\d.]+) w$/.exec(line);
+      if (strokeWidth !== null) {
+        lineWidth = Number(strokeWidth[1]);
+        continue;
+      }
+      if (line === "S" && pending !== undefined) {
+        rects.push({ page: index + 1, lineWidth, ...pending });
+        pending = undefined;
+      }
+    }
+  }
+  return rects;
+}
+
 /**
  * 内容ストリームに引かれた直線を返す。`m`の直後に`l`が続く形だけを読み、
  * 曲線と図形の塗りは数えない。

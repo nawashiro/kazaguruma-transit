@@ -12,6 +12,7 @@ import {
   catalogEntry,
   colourSpaces,
   contentLines,
+  contentRects,
   extractText,
   imagePlacements,
   imageSizes,
@@ -89,6 +90,33 @@ const tileFetcher = () => ({
 /** 読みを表す文字か。本文の下限より小さい文字をルビとみなす。 */
 function isRuby(item: { fontSize: number; text: string }): boolean {
   return item.text.trim().length > 0 && item.fontSize < SHEET_BODY_SIZE;
+}
+
+/**
+ * 本文の行を、同じベースラインの文字をまとめて返す。ルビと印を除き、
+ * 折り返しで分かれた連なりを1つの行として読む。
+ */
+function bodyLines(pdf: Buffer, page = 1): Array<{ y: number; x: number; text: string }> {
+  const items = extractText(pdf).filter(
+    (item) => item.page === page && !isRuby(item),
+  );
+  const rows = new Map<number, { y: number; x: number; text: string }[]>();
+  for (const item of items) {
+    const key = Math.round(item.y * 10) / 10;
+    const row = rows.get(key) ?? [];
+    row.push({ y: item.y, x: item.x, text: item.text });
+    rows.set(key, row);
+  }
+  return [...rows.values()]
+    .map((row) => {
+      const sorted = row.sort((left, right) => left.x - right.x);
+      return {
+        y: sorted[0].y,
+        x: sorted[0].x,
+        text: sorted.map((item) => item.text).join(""),
+      };
+    })
+    .sort((left, right) => right.y - left.y);
 }
 
 function render(
@@ -170,7 +198,7 @@ describeIfFonts("1ページ目の内容", () => {
     expect(text).not.toContain("9:12");
   });
 
-  it("徒歩距離と階段の警告を文字で示す", async () => {
+  it("階段と坂の警告を、語と説明文の行で示す", async () => {
     const pdf = await render({
       ...base,
       originWalkMeters: 320,
@@ -180,10 +208,98 @@ describeIfFonts("1ページ目の内容", () => {
     });
     const text = sheetText(pdf);
 
-    expect(text).toContain("徒歩320m");
-    expect(text).toContain("階段あり");
-    expect(text).toContain("徒歩240m");
-    expect(text).toContain("勾配8%超の坂あり");
+    expect(text).toContain("320m");
+    expect(text).toContain("階段");
+    expect(text).toContain("この道には1つ以上の階段があります。");
+    expect(text).toContain("240m");
+    expect(text).toContain("坂道");
+    expect(text).toContain("この道には勾配8%を超える坂があります。");
+  });
+
+  it("警告の語を枠で囲み、説明文を同じ行の右へ続ける", async () => {
+    const pdf = await render({
+      ...base,
+      originWalkMeters: 320,
+      originWalkHasSteps: true,
+    });
+    const line = bodyLines(pdf).find((item) =>
+      item.text.includes("この道には1つ以上の階段があります。"),
+    );
+    const badge = extractText(pdf).find(
+      (item) => item.page === 1 && item.text === "階段",
+    );
+    const boxes = contentRects(pdf).filter(
+      (item) => item.page === 1 && item.lineWidth === 0.5,
+    );
+
+    expect(line).toBeDefined();
+    expect(line?.text).toContain("階段");
+    expect(badge).toBeDefined();
+    expect(boxes).toHaveLength(1);
+    expect(boxes[0].x).toBeLessThanOrEqual(badge?.x ?? 0);
+    expect(boxes[0].x + boxes[0].width).toBeGreaterThan(badge?.x ?? 0);
+    expect(boxes[0].top).toBeLessThanOrEqual(textTopPt(badge!, SHEET_HEIGHT));
+    expect(boxes[0].top + boxes[0].height).toBeGreaterThanOrEqual(
+      textBottomPt(badge!, SHEET_HEIGHT),
+    );
+  });
+
+  it("500mを超える徒歩区間に、バス停から遠いの警告を距離と同じ行で示す", async () => {
+    const pdf = await render({
+      ...base,
+      destinationWalkMeters: 535,
+    });
+    const line = bodyLines(pdf).find((item) => item.text === "バス停から遠い 535m");
+
+    expect(line).toBeDefined();
+  });
+
+  it("500mちょうどでは遠いの警告を出さず、501mでは出す", async () => {
+    const atLimit = await render({ ...base, destinationWalkMeters: 500 });
+    const overLimit = await render({ ...base, destinationWalkMeters: 501 });
+
+    expect(sheetText(atLimit)).toContain("500m");
+    expect(sheetText(atLimit)).not.toContain("遠い");
+    expect(sheetText(overLimit)).toContain("遠い");
+  });
+
+  it("徒歩距離がなくても階段の警告は出す", async () => {
+    const pdf = await render({
+      ...base,
+      originWalkHasSteps: true,
+    });
+    const text = sheetText(pdf);
+
+    const line = bodyLines(pdf).find((item) =>
+      item.text.includes("この道には1つ以上の階段があります。"),
+    );
+
+    expect(line?.text).toContain("階段");
+    expect(text).not.toContain("遠い");
+  });
+
+  it("警告の語に読みを添える", async () => {
+    const pdf = await render({
+      ...base,
+      destinationWalkMeters: 600,
+      destinationWalkHasSteps: true,
+      destinationWalkHasSteepSlope: true,
+    });
+    const ruby = rubyText(pdf);
+
+    expect(ruby).toContain("とおい");
+    expect(ruby).toContain("かいだん");
+    expect(ruby).toContain("さかみち");
+
+    const page = extractText(pdf).filter((item) => item.page === 1);
+    const far = page.filter((item) => item.text === "遠い");
+    const reading = page.filter((item) => item.text === "とおい");
+    const stop = page.filter((item) => item.text === "停");
+
+    expect(far).toHaveLength(1);
+    expect(reading).toHaveLength(1);
+    expect(stop).toHaveLength(1);
+    expect(reading[0].y).toBeGreaterThan(far[0].y);
   });
 
   it("地点行の時刻を徒歩時間だけ加減する", async () => {
@@ -568,6 +684,12 @@ describeIfFonts("1ページ目の内容", () => {
         .map((item) => item.fontSize),
     );
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(SHEET_BODY_SIZE);
+    const text = sheetText(pdf);
+    expect(text).toContain("遠い");
+    expect(text).toContain("階段");
+    expect(text).toContain("この道には1つ以上の階段があります。");
+    expect(text).toContain("坂道");
+    expect(text).toContain("この道には勾配8%を超える坂があります。");
   });
 });
 

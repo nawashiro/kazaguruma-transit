@@ -225,3 +225,47 @@ describe("BarrierDetailBlock", () => {
     expect(link).toHaveTextContent("（新しいタブで開きます）");
   });
 });
+
+describe("見出しの大きさ", () => {
+  it("上位の見出しは20px、下位の見出しは18pxで組む", () => {
+    const { unmount } = render(
+      <BarrierDetailBlock
+        wheelchair="limited"
+        osmElement={{ type: "node", id: 1 }}
+      />,
+    );
+    expect(screen.getByRole("heading", { level: 2, name: "車いす情報" })).toHaveClass(
+      "text-xl",
+    );
+    unmount();
+
+    render(
+      <BarrierDetailBlock
+        wheelchair="limited"
+        osmElement={{ type: "node", id: 1 }}
+        headingLevel="h3"
+      />,
+    );
+    expect(screen.getByRole("heading", { level: 3, name: "車いす情報" })).toHaveClass(
+      "text-lg",
+    );
+    expect(screen.getByRole("heading", { level: 3, name: "車いす情報" })).not.toHaveClass(
+      "text-xl",
+    );
+  });
+
+  it("下位のバリアフリー情報の見出しも18pxで組む", () => {
+    render(
+      <BarrierDetailBlock
+        wheelchair="yes"
+        osmElement={{ type: "node", id: 1 }}
+        relatedPages={[{ name: "東京バリアフリーマップ", url: "https://example.test/bfm" }]}
+        headingLevel="h3"
+      />,
+    );
+
+    expect(
+      screen.getByRole("heading", { level: 3, name: "バリアフリー情報" }),
+    ).toHaveClass("text-lg");
+  });
+});

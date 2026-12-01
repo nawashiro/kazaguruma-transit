@@ -549,6 +549,12 @@
       "name": "いずみこどもプラザ",
       "includeInRouteForm": false,
       "walkToStopMeters": 131
+    },
+    {
+      "id": "urn:uuid:01a22420-b243-7834-8f5a-3c2bcf97645b",
+      "name": "千代田区 麹町出張所・区民館",
+      "includeInRouteForm": true,
+      "walkToStopMeters": 24
     }
   ]
 }

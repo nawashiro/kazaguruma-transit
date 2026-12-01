@@ -584,6 +584,17 @@ function minutesBetween(from: string | undefined, to: string | undefined): numbe
   return end - start;
 }
 
+/** 役割の語、地点表記、住所を続けた見出し。空の部品は落とす。 */
+function placeTitle(
+  role: RowRole,
+  label: string,
+  address: string | undefined,
+): string {
+  return [ROLE_LABEL[role], label, address]
+    .filter((part) => part !== undefined && part.length > 0)
+    .join(" ");
+}
+
 /** 1ページ目の本文に置く行を、上から順に組み立てる。 */
 function buildTimelineRows(request: GeneratePdfRequest): TimelineRow[] {
   const first = request.routes[0];
@@ -610,15 +621,12 @@ function buildTimelineRows(request: GeneratePdfRequest): TimelineRow[] {
       shiftSheetTime(first?.departureTime, originWalkingMinutes === undefined
         ? undefined
         : -originWalkingMinutes) ?? formatSheetTime(first?.departureTime),
-    title: `${ROLE_LABEL.origin} ${originLabel}`,
-    details: [
-      textBlock(request.originPlace?.address),
-      ...walkBlocks(
-        request.originWalkMeters,
-        request.originWalkHasSteps,
-        request.originWalkHasSteepSlope,
-      ),
-    ].filter(isDetailBlock),
+    title: placeTitle("origin", originLabel, request.originPlace?.address),
+    details: walkBlocks(
+      request.originWalkMeters,
+      request.originWalkHasSteps,
+      request.originWalkHasSteepSlope,
+    ),
   });
 
   rows.push({
@@ -647,8 +655,8 @@ function buildTimelineRows(request: GeneratePdfRequest): TimelineRow[] {
     rows.push({
       role: "boarding",
       time: formatSheetTime(transfer.nextRoute.departureTime) ?? "時刻不明",
-      title: `${ROLE_LABEL.boarding} ${transfer.nextRoute.routeName}`,
-      details: [],
+      title: `${ROLE_LABEL.boarding} ${transfer.transferStop.stopName}`,
+      details: [textBlock(transfer.nextRoute.routeName)].filter(isDetailBlock),
     });
     rows.push({
       role: "alighting",
@@ -663,15 +671,16 @@ function buildTimelineRows(request: GeneratePdfRequest): TimelineRow[] {
     time:
       shiftSheetTime(lastArrival(request), destinationWalkingMinutes) ??
       formatSheetTime(lastArrival(request)),
-    title: `${ROLE_LABEL.destination} ${destinationLabel}`,
-    details: [
-      textBlock(request.destinationPlace?.address),
-      ...walkBlocks(
-        request.destinationWalkMeters,
-        request.destinationWalkHasSteps,
-        request.destinationWalkHasSteepSlope,
-      ),
-    ].filter(isDetailBlock),
+    title: placeTitle(
+      "destination",
+      destinationLabel,
+      request.destinationPlace?.address,
+    ),
+    details: walkBlocks(
+      request.destinationWalkMeters,
+      request.destinationWalkHasSteps,
+      request.destinationWalkHasSteepSlope,
+    ),
   });
 
   return rows;

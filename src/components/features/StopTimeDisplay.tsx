@@ -32,8 +32,8 @@ const StopTimeDisplay: React.FC<StopTimeDisplayProps> = ({
     </>
   );
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 text-base sm:justify-start">
-      <div className="min-w-0 flex-1 break-words font-bold sm:w-72 sm:flex-none">
+    <div className="flex w-full flex-wrap items-center justify-between gap-2 text-base sm:w-2/3">
+      <div className="min-w-0 flex-1 break-words font-bold">
         {href ? (
           <a href={href} target="_blank" rel="noopener noreferrer" className="link">
             {place}

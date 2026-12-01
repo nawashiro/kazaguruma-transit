@@ -55,3 +55,17 @@ it("地点表記を折り返し、時刻は折り返さない", () => {
   expect(screen.getByText("09時57分")).toHaveClass("shrink-0");
   expect(label?.parentElement).toHaveClass("text-base");
 });
+
+it("広い画面では行の幅を写真の幅に揃え、時刻を右端に置く", () => {
+  render(<StopTimeDisplay stopName="千代田区役所" time="09時57分" />);
+
+  const row = screen.getByText("千代田区役所").closest(".flex");
+  if (!(row instanceof HTMLElement)) {
+    throw new Error("expected the row");
+  }
+
+  expect(row).toHaveClass("w-full", "sm:w-2/3");
+  expect(row).toHaveClass("justify-between");
+  expect(row).not.toHaveClass("sm:w-72", "w-72");
+  expect(screen.getByText("千代田区役所").closest("div")).toHaveClass("flex-1");
+});

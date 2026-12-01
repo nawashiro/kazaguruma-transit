@@ -130,6 +130,42 @@ function render(
   });
 }
 
+/** 乗換1回の経路。乗換の停留所は`一番町交差点`、待ちは15分。 */
+function transferRequest(): GeneratePdfRequest {
+  return {
+    ...base,
+    type: "transfer",
+    transfers: 1,
+    routes: [
+      {
+        ...base.routes[0],
+        departureTime: "09:41:00",
+        arrivalTime: "09:41:00",
+        transfers: [
+          {
+            transferStop: {
+              stopId: "STP_000001_004",
+              stopName: "一番町交差点",
+              stopLat: 35.692,
+              stopLon: 139.754,
+            },
+            nextRoute: {
+              routeId: "000002",
+              routeName: "富士見ルート",
+              routeShortName: "富士見",
+              routeLongName: "富士見ルート",
+              routeColor: "#000000",
+              routeTextColor: "#ffffff",
+              departureTime: "09:56:00",
+              arrivalTime: "10:12:00",
+            },
+          },
+        ],
+      },
+    ],
+  };
+}
+
 describeIfFonts("renderRouteSheet", () => {
   it("A4縦の2ページを返す", async () => {
     const pdf = await render(base);
@@ -186,6 +222,40 @@ describeIfFonts("1ページ目の内容", () => {
     expect(text).toContain("8時45分");
     expect(text).toContain("9時12分");
     expect(text).toContain("区役所");
+  });
+
+  it("地点の行に役割の語と地点表記と住所を1行に組む", async () => {
+    const pdf = await render({
+      ...base,
+      originPlace: {
+        label: "千代田区営東松下町住宅",
+        address: "千代田区神田岩本町2番",
+      },
+      destinationPlace: {
+        label: "千代田区障害者よろず相談 Light",
+        address: "千代田区神田錦町3丁目1",
+      },
+    });
+    const lines = bodyLines(pdf);
+    const origin = lines.find((item) => item.text.startsWith("出発地"));
+    const destination = lines.find((item) => item.text.startsWith("目的地"));
+
+    expect(origin?.text).toContain("千代田区営東松下町住宅");
+    expect(origin?.text).toContain("千代田区神田岩本町2番");
+    expect(destination?.text).toContain("千代田区障害者よろず相談");
+    expect(destination?.text).toContain("千代田区神田錦町3丁目1");
+    expect(lines.some((item) => item.text === "千代田区神田岩本町2番")).toBe(false);
+    expect(lines.some((item) => item.text === "千代田区神田錦町3丁目1")).toBe(false);
+  });
+
+  it("住所のない地点表記に余分な空白を残さない", async () => {
+    const pdf = await render({
+      ...base,
+      originPlace: { label: "一番町1-2" },
+    });
+    const origin = bodyLines(pdf).find((item) => item.text.startsWith("出発地"));
+
+    expect(origin?.text).toBe("出発地 一番町1-2");
   });
 
   it("時刻をWebと同じ表記で組み、コロンの表記を置かない", async () => {
@@ -442,43 +512,33 @@ describeIfFonts("1ページ目の内容", () => {
     expect(readings.map((item) => item.text)).toEqual(["の", "か"]);
   });
 
-  it("乗換の停留所名を1度だけ組み、待ち時間を分で示す", async () => {
-    const pdf = await render({
-      ...base,
-      type: "transfer",
-      transfers: 1,
-      routes: [
-        {
-          ...base.routes[0],
-          departureTime: "09:41:00",
-          arrivalTime: "09:41:00",
-          transfers: [
-            {
-              transferStop: {
-                stopId: "STP_000001_004",
-                stopName: "一番町交差点",
-                stopLat: 35.692,
-                stopLon: 139.754,
-              },
-              nextRoute: {
-                routeId: "000002",
-                routeName: "富士見ルート",
-                routeShortName: "富士見",
-                routeLongName: "富士見ルート",
-                routeColor: "#000000",
-                routeTextColor: "#ffffff",
-                departureTime: "09:56:00",
-                arrivalTime: "10:12:00",
-              },
-            },
-          ],
-        },
-      ],
-    });
+  it("乗換の停留所名を降車と乗車の行に1度ずつ組み、待ち時間を分で示す", async () => {
+    const pdf = await render(transferRequest());
+    const lines = bodyLines(pdf);
+    const alighting = lines.find((item) => item.text.startsWith("降車"));
+    const boarding = lines.find(
+      (item) => item.text.startsWith("乗車") && item.text.includes("一番町交差点"),
+    );
     const text = sheetText(pdf);
 
-    expect(text.split("一番町交差点").length - 1).toBe(1);
+    expect(alighting?.text).toBe("降車 一番町交差点");
+    expect(boarding?.text).toBe("乗車 一番町交差点");
+    expect(text.split("一番町交差点").length - 1).toBe(2);
     expect(text).toContain("待ち15分");
+  });
+
+  it("乗換の乗車の行に停留所名を組み、路線名を独立した行に置く", async () => {
+    const pdf = await render(transferRequest());
+    const lines = bodyLines(pdf);
+    const boardingIndex = lines.findIndex(
+      (item) => item.text === "乗車 一番町交差点",
+    );
+    const routeLine = lines.find((item) => item.text === "富士見ルート");
+
+    expect(boardingIndex).toBeGreaterThanOrEqual(0);
+    expect(routeLine).toBeDefined();
+    expect(boardingIndex + 1).toBe(lines.indexOf(routeLine!));
+    expect(lines[boardingIndex].text).not.toContain("富士見ルート");
   });
 
   it("地点表記がなくても役割の語を地名の代わりに置かない", async () => {

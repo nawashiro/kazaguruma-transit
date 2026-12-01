@@ -45,6 +45,8 @@ describe("結果ページの目的地施設情報", () => {
       level: 3,
       name: "車いす情報",
     });
+    expect(facilityHeading).toHaveClass("text-xl");
+    expect(wheelchairHeading).toHaveClass("text-lg");
     expect(
       facilityHeading.compareDocumentPosition(wheelchairHeading) &
         Node.DOCUMENT_POSITION_FOLLOWING,

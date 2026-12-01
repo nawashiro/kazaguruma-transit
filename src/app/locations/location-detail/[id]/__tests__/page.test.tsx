@@ -473,6 +473,8 @@ describe("/locations/location-detail/[id] public server page", () => {
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(heading.tagName).toBe("H1");
+    expect(wheelchairHeading).toHaveClass("text-xl");
+    expect(barrierInfoHeading).toHaveClass("text-xl");
     expect(heading.compareDocumentPosition(wheelchairHeading)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );

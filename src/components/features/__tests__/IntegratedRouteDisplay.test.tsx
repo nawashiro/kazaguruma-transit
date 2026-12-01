@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import IntegratedRouteDisplay from "../IntegratedRouteDisplay";
+import { LocationImageFigure } from "../LocationImageFigure";
 
 const STEPS_BADGE = "階段";
 const STEPS_DESCRIPTION = "この道には1つ以上の階段があります。";
@@ -297,6 +298,54 @@ describe("IntegratedRouteDisplay", () => {
       expect(time).toHaveClass("text-base");
       expect(time.parentElement).toHaveClass("flex-wrap");
     }
+  });
+
+  it("経路の行の幅を目的地の写真の幅に揃える", () => {
+    const { container } = render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+      />
+    );
+    const rows = [...container.querySelectorAll("time")].map(
+      (time) => time.parentElement,
+    );
+
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row).toHaveClass("w-full", "sm:w-2/3", "justify-between");
+    }
+  });
+
+  it("狭い画面の写真と同じ全幅の指定を持つ", () => {
+    render(
+      <LocationImageFigure
+        location={{
+          image: {
+            width: 1280,
+            height: 853,
+            variants: [
+              {
+                width: 480,
+                path: "/generated/location-images/0123456789abcdef-480.webp",
+              },
+              {
+                width: 1280,
+                path: "/generated/location-images/fedcba9876543210-1280.webp",
+              },
+            ],
+          },
+          imageLicense: "https://creativecommons.org/licenses/by-sa/4.0",
+        }}
+        compact
+      />,
+    );
+    const figure = document.querySelector("figure");
+
+    expect(figure).toHaveClass("w-2/3");
   });
 
   it("タイムラインの全行でノード列の幅をそろえる", () => {

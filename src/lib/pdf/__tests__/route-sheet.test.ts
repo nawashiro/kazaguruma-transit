@@ -244,14 +244,16 @@ describeIfFonts("1ページ目の内容", () => {
     );
   });
 
-  it("500mを超える徒歩区間に、バス停から遠いの警告を距離と同じ行で示す", async () => {
+  it("500mを超える徒歩区間に、バス停から遠いの警告を枠付きで示す", async () => {
     const pdf = await render({
       ...base,
       destinationWalkMeters: 535,
     });
-    const line = bodyLines(pdf).find((item) => item.text === "バス停から遠い 535m");
+    const line = bodyLines(pdf).find((item) => item.text.includes("バス停から遠い"));
+    const boxes = contentRects(pdf);
 
-    expect(line).toBeDefined();
+    expect(line?.text).toBe("バス停から遠い535m");
+    expect(boxes).toHaveLength(1);
   });
 
   it("500mちょうどでは遠いの警告を出さず、501mでは出す", async () => {
@@ -481,7 +483,7 @@ describeIfFonts("1ページ目の内容", () => {
     expect(text).toContain("緯度: 35.699900, 経度: 139.760100");
   });
 
-  it("停留所のメモを組む", async () => {
+  it("停留所のメモを、行程の下の独立した欄に組む", async () => {
     const pdf = await render({
       ...base,
       memoData: {
@@ -493,8 +495,58 @@ describeIfFonts("1ページ目の内容", () => {
         },
       },
     });
+    const lines = bodyLines(pdf);
+    const heading = lines.find((item) => item.text === "コミュニティによるメモ");
+    const stop = lines.find((item) => item.text === "麹町出張所");
+    const body = lines.find((item) => item.text === "メモの本文です。");
 
-    expect(sheetText(pdf)).toContain("メモの本文です。");
+    expect(heading).toBeDefined();
+    expect(stop).toBeDefined();
+    expect(body).toBeDefined();
+    expect([heading!.y, stop!.y, body!.y]).toEqual(
+      [...[heading!.y, stop!.y, body!.y]].sort((left, right) => right - left),
+    );
+    const timeline = lines.find((item) => item.text === "行程");
+    expect(heading!.y).toBeLessThan(timeline!.y);
+  });
+
+  it("メモを行程の行の中に置かない", async () => {
+    const pdf = await render({
+      ...base,
+      memoData: {
+        麹町出張所: {
+          id: "memo",
+          content: "メモの本文です。",
+          busStopTag: "麹町出張所",
+          evaluationStats: { positiveCount: 0, negativeCount: 0, score: 0 },
+        },
+      },
+    });
+    const lines = bodyLines(pdf);
+    const boarding = lines.find((item) => item.text.includes("乗車 麹町出張所"));
+
+    expect(boarding?.text).not.toContain("メモの本文です。");
+  });
+
+  it("メモの本文を1行に収める", async () => {
+    const pdf = await render({
+      ...base,
+      memoData: {
+        麹町出張所: {
+          id: "memo",
+          content:
+            "この停留所は入口が狭く、車いすの方は介助が必要です。朝は混み合いますので余裕を持ってお越しください。",
+          busStopTag: "麹町出張所",
+          evaluationStats: { positiveCount: 0, negativeCount: 0, score: 0 },
+        },
+      },
+    });
+    const lines = bodyLines(pdf).filter((item) => item.text.includes("この停留所は"));
+    const heading = bodyLines(pdf).find((item) => item.text === "コミュニティによるメモ");
+
+    expect(lines).toHaveLength(1);
+    expect(lines[0].text.endsWith("…")).toBe(true);
+    expect(heading).toBeDefined();
   });
 
   it("組版に使う文字をすべて12pt以上で組む", async () => {
@@ -796,12 +848,12 @@ describe("truncateMemo", () => {
     expect(truncateMemo("メモの本文です。")).toBe("メモの本文です。");
   });
 
-  it("長いメモは省略記号を付けて切る", () => {
+  it("長いメモは1行の長さで切って省略記号を付ける", () => {
     const memo = "メモの本文です。".repeat(20);
     const truncated = truncateMemo(memo);
 
     expect(truncated.endsWith("…")).toBe(true);
-    expect(truncated.length).toBeLessThan(memo.length);
+    expect(truncated.length).toBeLessThanOrEqual(32);
   });
 
   it("空白だけのメモは空にする", () => {

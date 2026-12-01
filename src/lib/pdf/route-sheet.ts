@@ -57,6 +57,7 @@ export const SHEET_MARGIN = 24;
  */
 export const SHEET_BODY_SIZE = 14;
 const HEADING_SIZE = 20;
+const MEMO_HEADING = "コミュニティによるメモ";
 const LINE_HEIGHT = 1.7;
 
 /** 縦のタイムラインの列の幅（pt）。 */
@@ -84,7 +85,15 @@ const RIDE_LINE_COLOR = "#111111";
  */
 const GAP_AFTER_ROW = 6;
 const GAP_BETWEEN_FIGURES = 12;
+const GAP_AFTER_SUMMARY = 4;
+const GAP_AFTER_RULE = 6;
 const GAP_BEFORE_ATTRIBUTION = 2;
+
+/** 行程の下に置くメモの欄。見出しと最初のメモの間に空ける行間（pt）。 */
+const GAP_BEFORE_MEMO_SECTION = 6;
+const GAP_BETWEEN_MEMOS = 2;
+/** 見出し「コミュニティによるメモ」と、停留所名の行の間（pt）。 */
+const GAP_AFTER_MEMO_HEADING = 2;
 
 export interface RouteSheetOptions {
   readonly fontDirectory: string;
@@ -434,16 +443,24 @@ function drawWarning(
   });
 }
 
-/** メモの文面を2行に切り、収まらない部分を省略記号にする。 */
-export function truncateMemo(content: string, maxLines = 2): string {
+/** メモの本文を1行に収める文字数。本文の幅を14ptの和文で割った数から、省略記号の分を引く。 */
+const MEMO_LINE_CHARS = Math.max(
+  1,
+  Math.floor(BODY_WIDTH / SHEET_BODY_SIZE) - 1,
+);
+
+/**
+ * メモの文面を1行に切り、収まらない部分を省略記号にする。Webの結果ページは
+ * 何行でも載せるが、紙面は1ページに収めるため1行に限る。
+ */
+export function truncateMemo(content: string): string {
   const normalized = content.replace(/\s+/g, " ").trim();
   if (normalized.length === 0) {
     return "";
   }
-  const limit = maxLines * 44;
-  return normalized.length <= limit
+  return normalized.length <= MEMO_LINE_CHARS
     ? normalized
-    : `${normalized.slice(0, limit - 1)}…`;
+    : `${normalized.slice(0, MEMO_LINE_CHARS - 1)}…`;
 }
 
 /**
@@ -460,13 +477,11 @@ function walkBlocks(
   if (meters !== undefined) {
     const level = walkAccessLevel(meters);
     const label = WALK_WARNING_LABEL[level];
-    blocks.push({
-      kind: "text",
-      text:
-        label === null
-          ? `${Math.round(meters)}m`
-          : `${label} ${Math.round(meters)}m`,
-    });
+    blocks.push(
+      label === null
+        ? { kind: "text", text: `${Math.round(meters)}m` }
+        : { kind: "warning", badge: label, description: `${Math.round(meters)}m` },
+    );
   }
   if (hasSteps === true) {
     blocks.push({ kind: "warning", ...STEPS_WARNING });
@@ -477,13 +492,41 @@ function walkBlocks(
   return blocks;
 }
 
-function memoOf(request: GeneratePdfRequest, stopName: string): string | undefined {
-  const memo = request.memoData?.[stopName];
-  if (memo === undefined) {
-    return undefined;
+/** 停留所のメモ。見出しの下に、停留所名と本文を並べて置く。 */
+interface SheetMemo {
+  readonly stopName: string;
+  readonly content: string;
+}
+
+/**
+ * 停留所のメモを、乗降する停留所の順に集める。Webの結果ページは経路の下に
+ * メモを独立した欄として並べるため、行程の行には混ぜない。
+ */
+function memosOf(request: GeneratePdfRequest): SheetMemo[] {
+  const stopNames = [
+    request.originStop.stopName,
+    ...(request.routes[0]?.transfers ?? []).map(
+      (transfer) => transfer.transferStop.stopName,
+    ),
+    request.destinationStop.stopName,
+  ];
+  const seen = new Set<string>();
+  const memos: SheetMemo[] = [];
+  for (const stopName of stopNames) {
+    if (seen.has(stopName)) {
+      continue;
+    }
+    seen.add(stopName);
+    const memo = request.memoData?.[stopName];
+    if (memo === undefined) {
+      continue;
+    }
+    const content = truncateMemo(memo.content);
+    if (content.length > 0) {
+      memos.push({ stopName, content });
+    }
   }
-  const text = truncateMemo(memo.content);
-  return text.length === 0 ? undefined : text;
+  return memos;
 }
 
 function lastArrival(request: GeneratePdfRequest): string | undefined {
@@ -582,10 +625,7 @@ function buildTimelineRows(request: GeneratePdfRequest): TimelineRow[] {
     role: "boarding",
     time: formatSheetTime(first?.departureTime) ?? "時刻不明",
     title: `${ROLE_LABEL.boarding} ${request.originStop.stopName}`,
-    details: [
-      textBlock(first?.routeName),
-      textBlock(memoOf(request, request.originStop.stopName)),
-    ].filter(isDetailBlock),
+    details: [textBlock(first?.routeName)].filter(isDetailBlock),
   });
 
   const alightStop = transfer?.transferStop.stopName ?? request.destinationStop.stopName;
@@ -600,10 +640,7 @@ function buildTimelineRows(request: GeneratePdfRequest): TimelineRow[] {
     role: "alighting",
     time: formatSheetTime(first?.arrivalTime) ?? "時刻不明",
     title: `${ROLE_LABEL.alighting} ${alightStop}`,
-    details: [
-      textBlock(transferNote),
-      textBlock(memoOf(request, alightStop)),
-    ].filter(isDetailBlock),
+    details: [textBlock(transferNote)].filter(isDetailBlock),
   });
 
   if (transfer !== undefined) {
@@ -617,9 +654,7 @@ function buildTimelineRows(request: GeneratePdfRequest): TimelineRow[] {
       role: "alighting",
       time: formatSheetTime(transfer.nextRoute.arrivalTime) ?? "時刻不明",
       title: `${ROLE_LABEL.alighting} ${request.destinationStop.stopName}`,
-      details: [textBlock(memoOf(request, request.destinationStop.stopName))].filter(
-        isDetailBlock,
-      ),
+      details: [],
     });
   }
 
@@ -777,7 +812,7 @@ function rule(doc: PDFKit.PDFDocument, x: number, y: number, width: number): num
     .lineWidth(0.5)
     .strokeColor("#999999")
     .stroke();
-  return y + 6;
+  return y + GAP_AFTER_RULE;
 }
 
 /**
@@ -795,6 +830,95 @@ function summaryLine(request: GeneratePdfRequest): string {
   }
   parts.push(`乗換${request.transfers}回`);
   return parts.join("　");
+}
+
+/**
+ * 行程を組み終えた高さ。メモの欄をその下へ置くため、組む前に見積もる。
+ * `drawTimeline`と同じ順に高さを足す。
+ */
+function timelineBottom(
+  fonts: Fonts,
+  request: GeneratePdfRequest,
+  rows: readonly TimelineRow[],
+  heights: readonly number[],
+  width: number,
+): number {
+  const originName =
+    placeNameOrCoordinates(
+      request.originPlace,
+      request.originLat,
+      request.originLng,
+    ) ?? request.originStop.stopName;
+  const destinationName =
+    placeNameOrCoordinates(
+      request.destinationPlace,
+      request.destLat,
+      request.destLng,
+    ) ?? request.destinationStop.stopName;
+  const title = paragraphHeight(
+    fonts,
+    `${originName} → ${destinationName}`,
+    { width, fontSize: HEADING_SIZE, bold: true },
+  );
+  const summary =
+    paragraphHeight(fonts, summaryLine(request), {
+      width,
+      fontSize: SHEET_BODY_SIZE,
+    }) +
+    GAP_AFTER_SUMMARY +
+    GAP_AFTER_RULE;
+  const heading = paragraphHeight(fonts, "行程", {
+    width,
+    fontSize: SHEET_BODY_SIZE,
+    bold: true,
+  });
+  return (
+    SHEET_MARGIN +
+    title +
+    summary +
+    heading +
+    heights.reduce((total, height) => total + height, 0) +
+    GAP_AFTER_ROW
+  );
+}
+
+/**
+ * メモの欄のうち、1ページ目の余白に収まる分を上から選ぶ。見出しから最後の
+ * メモの本文までが余白の内側に収まるものだけを残し、入らないメモは省く。
+ */
+function fittingMemos(
+  fonts: Fonts,
+  memos: readonly SheetMemo[],
+  top: number,
+  width: number,
+): SheetMemo[] {
+  const limit = SHEET_HEIGHT - SHEET_MARGIN;
+  const heading =
+    paragraphHeight(fonts, MEMO_HEADING, {
+      width,
+      fontSize: SHEET_BODY_SIZE,
+      bold: true,
+    }) + GAP_AFTER_MEMO_HEADING;
+  let y = top + GAP_BEFORE_MEMO_SECTION + heading;
+  const fitting: SheetMemo[] = [];
+  for (const memo of memos) {
+    const height =
+      paragraphHeight(fonts, memo.stopName, {
+        width,
+        fontSize: SHEET_BODY_SIZE,
+      }) +
+      paragraphHeight(fonts, memo.content, {
+        width,
+        fontSize: SHEET_BODY_SIZE,
+      }) +
+      GAP_BETWEEN_MEMOS;
+    if (y + height > limit) {
+      break;
+    }
+    fitting.push(memo);
+    y += height;
+  }
+  return fitting;
 }
 
 /** 1ページ目の本文を組む。 */
@@ -840,7 +964,7 @@ function sheetPage(
         width,
         fontSize: SHEET_BODY_SIZE,
       });
-      state.y += 4;
+      state.y += GAP_AFTER_SUMMARY;
       state.y = rule(doc, x, state.y, width);
     }),
   ];
@@ -871,6 +995,50 @@ function sheetPage(
         state.y = drawTimeline(doc, fonts, rows, heights, state.y);
       }),
     );
+  }
+
+  const memos =
+    rows === undefined || heights === undefined
+      ? []
+      : fittingMemos(
+          fonts,
+          memosOf(request),
+          timelineBottom(fonts, request, rows, heights, width),
+          width,
+        );
+  if (memos.length > 0) {
+    children.push(
+      structure.struct("H2", {}, () => {
+        state.y = paragraph(doc, fonts, MEMO_HEADING, {
+          x,
+          y: state.y + GAP_BEFORE_MEMO_SECTION,
+          width,
+          fontSize: SHEET_BODY_SIZE,
+          bold: true,
+        });
+      }),
+    );
+    for (const memo of memos) {
+      children.push(
+        structure.struct("H3", {}, () => {
+          state.y = paragraph(doc, fonts, memo.stopName, {
+            x,
+            y: state.y + GAP_AFTER_MEMO_HEADING,
+            width,
+            fontSize: SHEET_BODY_SIZE,
+          });
+        }),
+        structure.struct("P", {}, () => {
+          state.y = paragraph(doc, fonts, memo.content, {
+            x,
+            y: state.y,
+            width,
+            fontSize: SHEET_BODY_SIZE,
+          });
+          state.y += GAP_BETWEEN_MEMOS;
+        }),
+      );
+    }
   }
 
   structure.addStructure(

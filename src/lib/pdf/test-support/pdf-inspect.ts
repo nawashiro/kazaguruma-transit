@@ -439,3 +439,72 @@ export function imagePlacements(
   return placements;
 }
 
+
+export interface ContentLine {
+  /** 1から数えたページ番号。 */
+  readonly page: number;
+  readonly x: number;
+  readonly y: number;
+  readonly x2: number;
+  readonly y2: number;
+  /** 線の太さ（pt）。 */
+  readonly width: number;
+  /** 線の色。`SCN`で指定された値。 */
+  readonly stroke: string;
+}
+
+/**
+ * 内容ストリームに引かれた直線を返す。`m`の直後に`l`が続く形だけを読み、
+ * 曲線と図形の塗りは数えない。
+ */
+export function contentLines(pdf: Buffer): ContentLine[] {
+  const objects = parseObjects(pdf.toString("latin1"));
+  const lines: ContentLine[] = [];
+  for (const [index, body] of pageBodiesInOrder(objects).entries()) {
+    const contents = /\/Contents\s+(\d+)\s+0\s+R/.exec(body);
+    if (contents === null) {
+      continue;
+    }
+    const content = objects.streams.get(Number(contents[1]));
+    if (content === undefined) {
+      continue;
+    }
+    let start: { x: number; y: number } | undefined;
+    let pending: { x: number; y: number; x2: number; y2: number } | undefined;
+    let width = 1;
+    let stroke = "";
+    for (const raw of content.split(/\r?\n/)) {
+      const line = raw.trim();
+      const move = /^(-?[\d.]+) (-?[\d.]+) m$/.exec(line);
+      if (move !== null) {
+        start = { x: Number(move[1]), y: Number(move[2]) };
+        continue;
+      }
+      const to = /^(-?[\d.]+) (-?[\d.]+) l$/.exec(line);
+      if (to !== null && start !== undefined) {
+        pending = {
+          x: start.x,
+          y: start.y,
+          x2: Number(to[1]),
+          y2: Number(to[2]),
+        };
+        start = undefined;
+        continue;
+      }
+      const strokeWidth = /^(-?[\d.]+) w$/.exec(line);
+      if (strokeWidth !== null) {
+        width = Number(strokeWidth[1]);
+        continue;
+      }
+      if (/SCN$/.test(line)) {
+        stroke = line;
+        continue;
+      }
+      if (line === "S" && pending !== undefined) {
+        lines.push({ page: index + 1, ...pending, width, stroke });
+        pending = undefined;
+      }
+    }
+  }
+  return lines;
+}

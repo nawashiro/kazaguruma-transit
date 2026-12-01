@@ -64,6 +64,14 @@ const NODE_RADIUS = 5;
 /** 行のノードの中心を、行の上端からどれだけ下へ置くか。 */
 const NODE_CENTER_OFFSET = SHEET_BODY_SIZE * 0.65;
 
+/** 徒歩と乗換の区間を結ぶ線。 */
+const WALK_LINE_WIDTH = 1;
+const WALK_LINE_COLOR = "#999999";
+
+/** バスの乗車区間を結ぶ線。徒歩より太く、濃くする。 */
+const RIDE_LINE_WIDTH = 3;
+const RIDE_LINE_COLOR = "#111111";
+
 /** 行と行の間。時刻の列と本文の列を分けて読ませるため、行送りとは別に空ける。 */
 const GAP_AFTER_ROW = 14;
 const GAP_BETWEEN_FIGURES = 12;
@@ -132,21 +140,41 @@ function widthFunction(fonts: Fonts, font: fontkit.Font, fontSize: number) {
 const RUBY_SCALE = 0.5;
 
 /**
- * ルビと印のための帯の高さ（pt）。段落はこの帯を上に空けてから本文を組む。
+ * 読みのベースラインを、本文のベースラインから何倍上げるか。1を下回ると
+ * 読みの下端が本文の字面に食い込み、読みと本文がつながって見える。
+ */
+const RUBY_RISE = 1.08;
+
+/** 本文の字面の上端が、ベースラインから何倍の高さにあるか。 */
+const INK_ASCENT = 0.88;
+
+/** 読みの下端と本文の字面の上端の間に空ける隙間（pt）。 */
+const RUBY_GAP = 1;
+
+/**
+ * 読みと印のための帯の高さ（pt）。段落はこの帯を上に空けてから本文を組む。
  * 空けないと、1行目の読みと印が前の段落に重なる。
  */
-const RUBY_HEADROOM = 6;
+export function rubyHeadroom(fontSize: number): number {
+  const rise = RUBY_RISE + RUBY_SCALE * INK_ASCENT - INK_ASCENT;
+  return fontSize * rise + RUBY_GAP;
+}
 
 /** 段落が帯を要するか。読みか印を持つ段落だけが上を空ける。 */
 function needsHeadroom(text: string, glyphs: readonly unknown[] = []): number {
   const hasRuby = rubySegments(text).some(
     (segment) => segment.ruby !== undefined,
   );
-  return hasRuby || glyphs.length > 0 ? RUBY_HEADROOM : 0;
+  return hasRuby || glyphs.length > 0 ? rubyHeadroom(SHEET_BODY_SIZE) : 0;
 }
 
 interface InlineGlyph {
   readonly kind: MapEndpointKind;
+}
+
+/** 読みの文字の大きさ。本文の大きさから決める。 */
+export function rubySizeOf(fontSize: number): number {
+  return Math.round(fontSize * RUBY_SCALE * 10) / 10;
 }
 
 /** 文字列の幅。印の位置には印の幅を数える。 */
@@ -177,7 +205,7 @@ function drawInlineLine(
   },
 ): void {
   const font = options.bold ? fonts.bold : fonts.regular;
-  const rubySize = Math.round(options.fontSize * RUBY_SCALE * 10) / 10;
+  const rubySize = rubySizeOf(options.fontSize);
   const write = (text: string, size: number, baselineY: number, x: number) =>
     drawRunsOnBaseline(
       doc as unknown as Parameters<typeof drawRunsOnBaseline>[0],
@@ -197,7 +225,7 @@ function drawInlineLine(
           write(
             segment.ruby,
             rubySize,
-            options.baselineY - options.fontSize * 0.8,
+            options.baselineY - options.fontSize * RUBY_RISE,
             cursor + (pieceWidth - rubyWidth) / 2,
           );
         }
@@ -472,6 +500,25 @@ function measureRows(fonts: Fonts, rows: readonly TimelineRow[]): number[] {
   });
 }
 
+/** 縦線の区間。行の役割から、乗車の区間かどうかを決める。 */
+interface TimelineSegment {
+  readonly from: number;
+  readonly to: number;
+  readonly ride: boolean;
+}
+
+/**
+ * 縦線を引く区間を返す。乗車の行から降車の行までの間だけを、バスの区間と
+ * みなす。徒歩と乗換の区間は細く淡い線のままにする。
+ */
+export function timelineSegments(rows: readonly { role: RowRole }[]): TimelineSegment[] {
+  return rows.slice(1).map((row, index) => ({
+    from: index,
+    to: index + 1,
+    ride: rows[index].role === "boarding" && row.role === "alighting",
+  }));
+}
+
 function drawNode(
   doc: PDFKit.PDFDocument,
   y: number,
@@ -508,12 +555,15 @@ function drawTimeline(
     cursor += height;
   }
 
-  if (centers.length >= 2) {
+  for (const segment of timelineSegments(rows)) {
+    const style = segment.ride
+      ? { width: RIDE_LINE_WIDTH, color: RIDE_LINE_COLOR }
+      : { width: WALK_LINE_WIDTH, color: WALK_LINE_COLOR };
     doc
-      .moveTo(NODE_CENTER_X, centers[0])
-      .lineTo(NODE_CENTER_X, centers[centers.length - 1])
-      .lineWidth(1)
-      .strokeColor("#999999")
+      .moveTo(NODE_CENTER_X, centers[segment.from])
+      .lineTo(NODE_CENTER_X, centers[segment.to])
+      .lineWidth(style.width)
+      .strokeColor(style.color)
       .stroke();
   }
 

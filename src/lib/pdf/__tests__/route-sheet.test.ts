@@ -11,6 +11,7 @@ import {
   altTexts,
   catalogEntry,
   colourSpaces,
+  contentLines,
   extractText,
   imagePlacements,
   imageSizes,
@@ -19,6 +20,7 @@ import {
   sheetText,
   structureCount,
   textBottomPt,
+  textTopPt,
 } from "../test-support/pdf-inspect";
 import { SHEET_BODY_SIZE, SHEET_HEIGHT, SHEET_MARGIN } from "../route-sheet";
 import type { GeneratePdfRequest } from "../request";
@@ -389,6 +391,45 @@ describeIfFonts("1ページ目の内容", () => {
     expect(sizes.length).toBeGreaterThan(0);
     for (const size of sizes) {
       expect(size).toBeGreaterThanOrEqual(12);
+    }
+  });
+
+  it("バスの区間だけを太く濃い線で結ぶ", async () => {
+    const pdf = await render(base);
+    const vertical = contentLines(pdf)
+      .filter((line) => line.page === 1 && line.x === line.x2);
+
+    expect(vertical.length).toBeGreaterThan(0);
+    const ride = vertical.filter((line) => line.width > 1);
+    const walk = vertical.filter((line) => line.width === 1);
+
+    expect(ride.length).toBe(1);
+    expect(walk.length).toBe(vertical.length - 1);
+    expect(ride[0].stroke).toBe("0.06666666666666667 0.06666666666666667 0.06666666666666667 SCN");
+    expect(walk[0].stroke).toBe("0.6 0.6 0.6 SCN");
+  });
+
+  it("読みと本文の間に隙間を空ける", async () => {
+    const pdf = await render(base);
+    const page = extractText(pdf).filter((item) => item.page === 1);
+    const ruby = page.filter((item) => isRuby(item));
+    const body = page.filter(
+      (item) => !isRuby(item) && item.text.trim().length > 0,
+    );
+
+    expect(ruby.length).toBeGreaterThan(0);
+    for (const reading of ruby) {
+      const below = body.filter(
+        (item) =>
+          Math.abs(item.x - reading.x) < 4 &&
+          textTopPt(item, SHEET_HEIGHT) > textTopPt(reading, SHEET_HEIGHT),
+      );
+      expect(below.length).toBeGreaterThan(0);
+      for (const line of below) {
+        const gap =
+          textTopPt(line, SHEET_HEIGHT) - textBottomPt(reading, SHEET_HEIGHT);
+        expect(gap).toBeGreaterThan(0);
+      }
     }
   });
 

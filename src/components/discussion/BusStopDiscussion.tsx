@@ -271,7 +271,7 @@ export function BusStopDiscussion({
                   }))
                 }
                 className="textarea w-full h-24"
-                placeholder="このバス停での体験など、メモを投稿してください"
+                placeholder="このバス停での体験など、アドバイスを投稿してください"
                 required
                 disabled={isSubmitting}
                 maxLength={POST_CONTENT_MAX_LENGTH}

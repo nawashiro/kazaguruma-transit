@@ -98,7 +98,7 @@ export function BusStopMemo({ busStops }: BusStopMemoProps) {
         id="community-memo-heading"
         className="text-xl font-bold ruby-text break-words"
       >
-        コミュニティによるメモ
+        コミュニティによるアドバイス
       </h2>
       <div className="mt-4 space-y-6">
         {Array.from(topPostsByStop.entries()).map(([busStopName, topPost]) => (

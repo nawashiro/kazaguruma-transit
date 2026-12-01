@@ -496,7 +496,7 @@ describeIfFonts("1ページ目の内容", () => {
       },
     });
     const lines = bodyLines(pdf);
-    const heading = lines.find((item) => item.text === "コミュニティによるメモ");
+    const heading = lines.find((item) => item.text === "コミュニティによるアドバイス");
     const stop = lines.find((item) => item.text === "麹町出張所");
     const body = lines.find((item) => item.text === "メモの本文です。");
 
@@ -542,7 +542,7 @@ describeIfFonts("1ページ目の内容", () => {
       },
     });
     const lines = bodyLines(pdf).filter((item) => item.text.includes("この停留所は"));
-    const heading = bodyLines(pdf).find((item) => item.text === "コミュニティによるメモ");
+    const heading = bodyLines(pdf).find((item) => item.text === "コミュニティによるアドバイス");
 
     expect(lines).toHaveLength(1);
     expect(lines[0].text.endsWith("…")).toBe(true);

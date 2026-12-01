@@ -15,7 +15,7 @@ interface RouteResultMemoProps {
   onMemoData: (state: RouteMemoState) => void;
 }
 
-/** 経路の直下に出す停留所のメモ。取得した内容はPDF出力にも渡す。 */
+/** 経路の直下に出す停留所のアドバイス。取得した内容はPDF出力にも渡す。 */
 export default function RouteResultMemo({
   busStops,
   onMemoData,
@@ -27,7 +27,7 @@ export default function RouteResultMemo({
         const data = await getBusStopMemoData(busStops);
         if (active) onMemoData({ busStops, data });
       } catch (error: unknown) {
-        logger.error("停留所メモ取得エラー:", error);
+        logger.error("停留所アドバイス取得エラー:", error);
       }
     }
     void loadMemos();

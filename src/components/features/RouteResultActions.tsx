@@ -9,7 +9,7 @@ import type { PostWithStats } from "@/types/discussion";
 interface RouteResultActionsProps {
   routeInfo: RouteResultViewModel;
   query: RouteSearchQuery;
-  /** 経路直下のメモから引き継いだPDF用のメモ。 */
+  /** 経路直下のアドバイスから引き継いだPDF用のアドバイス。 */
   memoData?: Map<string, PostWithStats>;
 }
 

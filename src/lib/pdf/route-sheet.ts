@@ -57,7 +57,7 @@ export const SHEET_MARGIN = 24;
  */
 export const SHEET_BODY_SIZE = 14;
 const HEADING_SIZE = 20;
-const MEMO_HEADING = "コミュニティによるメモ";
+const MEMO_HEADING = "コミュニティによるアドバイス";
 const LINE_HEIGHT = 1.7;
 
 /** 縦のタイムラインの列の幅（pt）。 */
@@ -92,7 +92,7 @@ const GAP_BEFORE_ATTRIBUTION = 2;
 /** 行程の下に置くメモの欄。見出しと最初のメモの間に空ける行間（pt）。 */
 const GAP_BEFORE_MEMO_SECTION = 6;
 const GAP_BETWEEN_MEMOS = 2;
-/** 見出し「コミュニティによるメモ」と、停留所名の行の間（pt）。 */
+/** 見出し「コミュニティによるアドバイス」と、停留所名の行の間（pt）。 */
 const GAP_AFTER_MEMO_HEADING = 2;
 
 export interface RouteSheetOptions {

@@ -72,7 +72,7 @@ describe("BusStopMemo の見出し構造", () => {
     jest.clearAllMocks();
   });
 
-  it("「コミュニティによるメモ」の見出しを1つだけ出す", async () => {
+  it("「コミュニティによるアドバイス」の見出しを1つだけ出す", async () => {
     showMemoFor(
       new Map([
         ["乗車停留所", memoFor("乗車停留所", "乗車停留所のメモ")],
@@ -84,11 +84,11 @@ describe("BusStopMemo の見出し構造", () => {
 
     const heading = await screen.findByRole("heading", {
       level: 2,
-      name: "コミュニティによるメモ",
+      name: "コミュニティによるアドバイス",
     });
     expect(heading).toBeInTheDocument();
     expect(
-      screen.getAllByRole("heading", { level: 2, name: "コミュニティによるメモ" }),
+      screen.getAllByRole("heading", { level: 2, name: "コミュニティによるアドバイス" }),
     ).toHaveLength(1);
   });
 
@@ -127,13 +127,13 @@ describe("BusStopMemo の見出し構造", () => {
     ).toBeTruthy();
   });
 
-  it("メモが0件のときは見出しを出さない", () => {
+  it("アドバイスが0件のときは見出しを出さない", () => {
     showMemoFor(new Map());
 
     render(<BusStopMemo busStops={["乗車停留所"]} />);
 
     expect(
-      screen.queryByRole("heading", { name: "コミュニティによるメモ" }),
+      screen.queryByRole("heading", { name: "コミュニティによるアドバイス" }),
     ).not.toBeInTheDocument();
     expect(screen.queryAllByRole("heading", { level: 3 })).toHaveLength(0);
   });
@@ -146,7 +146,7 @@ describe("BusStopMemo の見出し構造", () => {
     expect(
       await screen.findByRole("heading", {
         level: 2,
-        name: "コミュニティによるメモ",
+        name: "コミュニティによるアドバイス",
       }),
     ).toHaveClass("text-xl", "font-bold");
     expect(

@@ -22,7 +22,7 @@ class CommunityBoundary extends Component<
   }
 
   componentDidCatch(error: Error) {
-    logger.error("停留所のメモ・掲示板表示エラー:", error);
+    logger.error("停留所のアドバイス・掲示板表示エラー:", error);
   }
 
   render() {
@@ -37,7 +37,7 @@ class CommunityBoundary extends Component<
 interface RouteResultCommunityProps {
   routeInfo: RouteResultViewModel;
   query: RouteSearchQuery;
-  /** メモの下に続ける目的地の施設情報。 */
+  /** アドバイスの下に続ける目的地の施設情報。 */
   children?: ReactNode;
 }
 
@@ -56,7 +56,7 @@ function collectBusStops(routeInfo: RouteResultViewModel): string[] {
 }
 
 /**
- * 経路直下のメモから出力操作までの並び。メモの取得結果はPDF出力にも渡す。
+ * 経路直下のアドバイスから出力操作までの並び。アドバイスの取得結果はPDF出力にも渡す。
  * Nostrの初期化と取得はブラウザでだけ始め、失敗しても経路本文と出力操作を
  * 隠さない。
  */
@@ -89,7 +89,7 @@ export default function RouteResultCommunity({
       {communityEnabled && (
         <CommunityBoundary
           key={`memo-${busStopsKey}`}
-          message="停留所のメモを表示できません"
+          message="停留所のアドバイスを表示できません"
         >
           <Suspense fallback={null}>
             <RouteResultMemo busStops={busStops} onMemoData={setMemoState} />

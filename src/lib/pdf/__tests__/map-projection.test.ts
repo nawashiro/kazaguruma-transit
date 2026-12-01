@@ -2,13 +2,13 @@
 
 import {
   MAP_PIXEL_WIDTH,
-  MAX_ZOOM,
-  MIN_SPAN_METERS,
   MIN_ZOOM,
+  TILE_MAX_ZOOM,
   chooseZoom,
   lngLatToWorldPixel,
   mapPixelSize,
   mapViewport,
+  minimumSpanMeters,
   tileRange,
   worldPixelToLngLat,
 } from "../map-projection";
@@ -17,8 +17,22 @@ const ORIGIN: [number, number] = [139.7499, 35.6901];
 const ORIGIN_STOP: [number, number] = [139.7532, 35.6941];
 
 /** 2ページ目の地図の枠（pt）。 */
-const MAP_FRAME = { width: 547.28, height: 356.945 };
+const MAP_FRAME = { width: 547.28, height: 331.385 };
 const MAP_PIXELS = mapPixelSize(MAP_FRAME);
+
+/** 地図を1枚だけ置くときの枠（pt）。 */
+const SINGLE_FRAME = { width: 547.28, height: 734.33 };
+const SINGLE_PIXELS = mapPixelSize(SINGLE_FRAME);
+
+/** 緯度`latitude`でズーム`zoom`の1画素が写す距離（メートル）。 */
+function metersPerPixel(latitude: number, zoom: number): number {
+  return (156543.03392 * Math.cos((latitude * Math.PI) / 180)) / 2 ** zoom;
+}
+
+/** 枠の短い辺が、配信元の上限のズームで写す距離（メートル）。 */
+function spanAtTileLimit(shortSidePixels: number, latitude: number): number {
+  return shortSidePixels * metersPerPixel(latitude, TILE_MAX_ZOOM);
+}
 
 describe("lngLatToWorldPixel", () => {
   it("経度0、緯度0はズーム0の世界画素の中央になる", () => {
@@ -47,28 +61,60 @@ describe("worldPixelToLngLat", () => {
 });
 
 describe("chooseZoom", () => {
-  it("近い2地点でも、200メートルを下回る縮尺まで寄らない", () => {
+  it("2枚の枠で、ズームが配信元の上限を越えない", () => {
     const viewport = mapViewport([ORIGIN, ORIGIN_STOP], {
       width: MAP_PIXELS.width,
       height: MAP_PIXELS.height,
     });
-    const metersPerPixel =
-      (156543.03392 * Math.cos((ORIGIN[1] * Math.PI) / 180)) /
-      2 ** viewport.zoom;
+    const single = mapViewport([ORIGIN], {
+      width: MAP_PIXELS.width,
+      height: MAP_PIXELS.height,
+    });
 
-    expect(viewport.height * metersPerPixel).toBeGreaterThanOrEqual(200);
+    expect(viewport.zoom).toBeLessThanOrEqual(TILE_MAX_ZOOM);
+    expect(single.zoom).toBeLessThanOrEqual(TILE_MAX_ZOOM);
   });
 
-  it("より狭い地図では、200メートルを保つためにより広い範囲を写す", () => {
-    const wide = chooseZoom([ORIGIN], MAP_PIXELS.width, MAP_PIXELS.height);
-    const narrow = chooseZoom([ORIGIN], 400, 200);
+  it("表示範囲の短い辺が、枠の短い辺をズーム19で写した距離を下回らない", () => {
+    const viewport = mapViewport([ORIGIN], {
+      width: MAP_PIXELS.width,
+      height: MAP_PIXELS.height,
+    });
+    const floorSpan = spanAtTileLimit(MAP_PIXELS.height, ORIGIN[1]);
+    const shown = viewport.height * metersPerPixel(ORIGIN[1], viewport.zoom);
 
-    expect(narrow).toBeLessThan(wide);
+    expect(shown).toBeGreaterThanOrEqual(floorSpan - 0.001);
+    expect(floorSpan).toBeCloseTo(226, 0);
+  });
+
+  it("1枚の枠でも、ズームが配信元の上限を越えない", () => {
+    const viewport = mapViewport([ORIGIN], {
+      width: SINGLE_PIXELS.width,
+      height: SINGLE_PIXELS.height,
+    });
+    const floorSpan = spanAtTileLimit(SINGLE_PIXELS.height, ORIGIN[1]);
+
+    expect(viewport.zoom).toBeLessThanOrEqual(TILE_MAX_ZOOM);
+    expect(viewport.height * metersPerPixel(ORIGIN[1], viewport.zoom)).toBeGreaterThanOrEqual(
+      floorSpan - 0.001,
+    );
+    expect(floorSpan).toBeGreaterThan(400);
+  });
+
+  it("枠の短い辺が小さいほど、写す距離の下限も小さくなる", () => {
+    const wideFloor = minimumSpanMeters(MAP_PIXELS.height, ORIGIN[1]);
+    const narrowFloor = minimumSpanMeters(200, ORIGIN[1]);
+
+    expect(narrowFloor).toBeLessThan(wideFloor);
+    expect(minimumSpanMeters(200, ORIGIN[1]) * 2).toBeCloseTo(
+      minimumSpanMeters(400, ORIGIN[1]),
+      6,
+    );
   });
 
   it("離れた2地点ではズームを下げる", () => {
     const far: [number, number][] = [[139.7499, 35.6901], [139.86, 35.78]];
-    expect(chooseZoom(far, 1536, 700)).toBeLessThan(MAX_ZOOM);
+    expect(chooseZoom(far, 1536, 700)).toBeLessThan(TILE_MAX_ZOOM);
   });
 
   it("ズームの下限を下回らない", () => {
@@ -128,17 +174,14 @@ describe("mapViewport", () => {
     }
   });
 
-  it("1点に縮んだ地点でも、最短の辺に街区が2つ以上入る広がりを保つ", () => {
+  it("1点に縮んだ地点でも、最短の辺が枠から求めた距離を下回らない", () => {
     const viewport = mapViewport([ORIGIN], { width: 1024, height: 640 });
-    const metersPerPixel =
-      (156543.03392 * Math.cos((ORIGIN[1] * Math.PI) / 180)) /
-      2 ** viewport.zoom;
+    const floorSpan = spanAtTileLimit(640, ORIGIN[1]);
+    const shown = viewport.height * metersPerPixel(ORIGIN[1], viewport.zoom);
 
-    expect(viewport.width * metersPerPixel).toBeGreaterThanOrEqual(
-      MIN_SPAN_METERS,
-    );
-    expect(viewport.height * metersPerPixel).toBeGreaterThanOrEqual(
-      MIN_SPAN_METERS,
+    expect(shown).toBeGreaterThanOrEqual(floorSpan - 0.001);
+    expect(viewport.width * metersPerPixel(ORIGIN[1], viewport.zoom)).toBeGreaterThanOrEqual(
+      floorSpan - 0.001,
     );
   });
 

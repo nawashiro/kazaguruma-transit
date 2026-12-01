@@ -3,7 +3,7 @@
 import sharp from "sharp";
 
 import { renderPrintMap } from "../map-image";
-import { mapViewport } from "../map-projection";
+import { mapPixelSize, mapViewport, TILE_MAX_ZOOM } from "../map-projection";
 
 const START: [number, number] = [139.7499, 35.6901];
 const END: [number, number] = [139.7532, 35.6941];
@@ -113,5 +113,73 @@ describe("renderPrintMap", () => {
         tiles: failing,
       }),
     ).rejects.toThrow(/地図タイル/);
+  });
+
+  it("タイルを求めるズームは整数で、配信元の上限を越えない", async () => {
+    const requested: number[] = [];
+    const recording = {
+      tile: async (zoom: number) => {
+        requested.push(zoom);
+        return solidTile("#dddddd");
+      },
+    };
+
+    await renderPrintMap({
+      viewport,
+      path: [],
+      start: START,
+      end: END,
+      tiles: recording,
+    });
+
+    expect(requested.length).toBeGreaterThan(0);
+    for (const zoom of requested) {
+      expect(Number.isInteger(zoom)).toBe(true);
+      expect(zoom).toBeLessThanOrEqual(TILE_MAX_ZOOM);
+    }
+  });
+
+  it("表示ズームが18.515の地図でも組める", async () => {
+    // 科学技術館の降車停留所から目的地までの徒歩区間。配信元は小数のズームを
+    // 受け付けず、400を返す。
+    const points: [number, number][] = [
+      [139.753191, 35.693989],
+      [139.753141, 35.69401],
+      [139.753009, 35.693869],
+      [139.753053, 35.692057],
+      [139.752338, 35.691671],
+      [139.752604, 35.691366],
+      [139.752666, 35.6913],
+      [139.753241, 35.694049],
+    ];
+    const fractional = mapViewport(
+      points,
+      mapPixelSize({ width: 547.28, height: 356.945 }),
+    );
+    const requested: number[] = [];
+    const accepting = {
+      tile: async (zoom: number) => {
+        if (!Number.isInteger(zoom)) {
+          throw new Error(`地図タイルを取得できません: ${zoom} (400)`);
+        }
+        requested.push(zoom);
+        return solidTile("#dddddd");
+      },
+    };
+
+    expect(Number.isInteger(fractional.zoom)).toBe(false);
+
+    const png = await renderPrintMap({
+      viewport: fractional,
+      path: [],
+      start: points[0],
+      end: points[points.length - 1],
+      tiles: accepting,
+    });
+
+    const metadata = await sharp(png).metadata();
+    expect(metadata.width).toBe(fractional.width);
+    expect(metadata.height).toBe(fractional.height);
+    expect(requested.length).toBeGreaterThan(0);
   });
 });

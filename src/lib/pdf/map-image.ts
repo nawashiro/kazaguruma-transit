@@ -83,7 +83,7 @@ async function stitchTiles(
   viewport: MapViewport,
   tiles: TileSource,
 ): Promise<Buffer> {
-  const tileZoom = Math.min(viewport.zoom, TILE_MAX_ZOOM);
+  const tileZoom = Math.min(Math.ceil(viewport.zoom), TILE_MAX_ZOOM);
   const scale = 2 ** (viewport.zoom - tileZoom);
   const range = tileRange({
     ...viewport,

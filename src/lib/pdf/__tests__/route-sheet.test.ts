@@ -712,6 +712,36 @@ describeIfFonts("経路のない紙面", () => {
 });
 
 describeIfFonts("2ページ目の地図", () => {
+  it("表示ズームが18.515になる徒歩区間の地図も組める", async () => {
+    // 科学技術館の降車停留所から目的地までの徒歩区間。タイル配信元は
+    // 小数のズームを受け付けない。
+    const walkPath: Array<[number, number]> = [
+      [139.753191, 35.693989],
+      [139.753141, 35.69401],
+      [139.753009, 35.693869],
+      [139.753053, 35.692057],
+      [139.752338, 35.691671],
+      [139.752604, 35.691366],
+      [139.752666, 35.6913],
+      [139.753241, 35.694049],
+    ];
+    const pdf = await render({
+      ...base,
+      destinationStop: {
+        ...base.destinationStop,
+        stopName: "千代田区役所",
+        stop_lat: 35.694049,
+        stop_lon: 139.753241,
+      },
+      destLat: 35.6915625,
+      destLng: 139.7530799,
+      walkPaths: { stopToDestination: walkPath },
+    });
+
+    expect(pageCount(pdf)).toBe(2);
+    expect(imageSizes(pdf)).toHaveLength(2);
+  });
+
   it("上下2枚の地図の見出しに、役割の語ではなく印と地名を組む", async () => {
     const pdf = await render({
       ...base,

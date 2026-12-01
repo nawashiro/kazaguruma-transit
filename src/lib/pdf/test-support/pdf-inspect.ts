@@ -16,6 +16,8 @@ export interface ExtractedText {
   readonly y: number;
   readonly fontSize: number;
   readonly fontName: string;
+  /** 1から数えたページ番号。 */
+  readonly page: number;
 }
 
 function inflateText(stream: string): string {
@@ -121,14 +123,38 @@ function cmapsForPage(
   return result;
 }
 
+/**
+ * ページの入れ物が並べた順に、ページの本文を返す。紙面の検査は「何ページ目に
+ * 何があるか」を見るため、オブジェクトの番号順ではなく紙面の順に読む。
+ */
+function pageBodiesInOrder(objects: PdfObjects): string[] {
+  const pagesNode = [...objects.bodies.values()].find((body) =>
+    /\/Type\s*\/Pages[^a-zA-Z]/.test(body),
+  );
+  const kids =
+    pagesNode === undefined
+      ? null
+      : /\/Kids\s*\[([^\]]*)\]/.exec(pagesNode);
+  if (kids !== null) {
+    const ordered = [...kids[1].matchAll(/(\d+)\s+0\s+R/g)]
+      .map((entry) => objects.bodies.get(Number(entry[1])))
+      .filter((body): body is string => body !== undefined);
+    if (ordered.length > 0) {
+      return ordered;
+    }
+  }
+  return [...objects.bodies.values()].filter((body) =>
+    /\/Type\s*\/Page[^a-zA-Z]/.test(body),
+  );
+}
+
 /** 文字を置く命令を読み、位置と大きさを返す。 */
 export function extractText(pdf: Buffer): ExtractedText[] {
   const objects = parseObjects(pdf.toString("latin1"));
   const results: ExtractedText[] = [];
-  for (const [id, body] of objects.bodies) {
-    if (!/\/Type\s*\/Page[^s]/.test(body)) {
-      continue;
-    }
+  const pages = pageBodiesInOrder(objects);
+  for (const [index, body] of pages.entries()) {
+    const page = index + 1;
     const contents = /\/Contents\s+(\d+)\s+0\s+R/.exec(body);
     if (contents === null) {
       continue;
@@ -178,9 +204,9 @@ export function extractText(pdf: Buffer): ExtractedText[] {
         y,
         fontSize,
         fontName,
+        page,
       });
     }
-    void id;
   }
   return results;
 }
@@ -190,6 +216,24 @@ export function sheetText(pdf: Buffer): string {
   return extractText(pdf)
     .map((item) => item.text)
     .join("");
+}
+
+/** 指定したページの文字をまとめて返す。 */
+export function pageText(pdf: Buffer, page: number): string {
+  return extractText(pdf)
+    .filter((item) => item.page === page)
+    .map((item) => item.text)
+    .join("");
+}
+
+/** 文字の下端。`y`はベースラインなので、下降部の分だけ足す。 */
+export function textBottomPt(item: ExtractedText, sheetHeight: number): number {
+  return sheetHeight - item.y + item.fontSize * 0.15;
+}
+
+/** 文字の上端。`y`はベースラインなので、上昇部の分だけ引く。 */
+export function textTopPt(item: ExtractedText, sheetHeight: number): number {
+  return sheetHeight - item.y - item.fontSize * 0.88;
 }
 
 /** 使われている書体の名前を返す。 */
@@ -268,5 +312,52 @@ export function altTexts(pdf: Buffer): string[] {
 /** ページ数を数える。 */
 export function pageCount(pdf: Buffer): number {
   const raw = pdf.toString("latin1");
-  return [...raw.matchAll(/\/Type\s*\/Page[^s]/g)].length;
+  return [...raw.matchAll(/\/Type\s*\/Page[^a-zA-Z]/g)].length;
+}
+
+/** 構造要素のうち、指定した名前のものを数える。 */
+export function structureCount(pdf: Buffer, type: string): number {
+  const raw = pdf.toString("latin1");
+  return raw.split(`/S /${type}`).length - 1;
+}
+
+/** 埋め込んだ画像の寸法を、埋め込まれた順に返す。 */
+export function imageSizes(pdf: Buffer): Array<{ width: number; height: number }> {
+  const raw = pdf.toString("latin1");
+  const sizes: Array<{ width: number; height: number }> = [];
+  for (const match of raw.matchAll(
+    /\/Subtype\s*\/Image[\s\S]{0,400}?\/Width\s+(\d+)[\s\S]{0,200}?\/Height\s+(\d+)/g,
+  )) {
+    sizes.push({ width: Number(match[1]), height: Number(match[2]) });
+  }
+  return sizes;
+}
+
+/** 画像を置く変換行列の縦横の倍率を、置かれた順に返す。 */
+export function imagePlacements(
+  pdf: Buffer,
+): Array<{ width: number; height: number; x: number; y: number }> {
+  const objects = parseObjects(pdf.toString("latin1"));
+  const placements: Array<{ width: number; height: number; x: number; y: number }> = [];
+  for (const body of pageBodiesInOrder(objects)) {
+    const contents = /\/Contents\s+(\d+)\s+0\s+R/.exec(body);
+    if (contents === null) {
+      continue;
+    }
+    const content = objects.streams.get(Number(contents[1]));
+    if (content === undefined) {
+      continue;
+    }
+    for (const match of content.matchAll(
+      /([-\d.]+) 0 0 ([-\d.]+) ([-\d.]+) ([-\d.]+) cm\s*\n\s*\/\w+ Do/g,
+    )) {
+      placements.push({
+        width: Number(match[1]),
+        height: Math.abs(Number(match[2])),
+        x: Number(match[3]),
+        y: Number(match[4]),
+      });
+    }
+  }
+  return placements;
 }

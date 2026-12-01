@@ -1,11 +1,13 @@
 /**
  * 1ページ目（ルート情報）と2ページ目（地図）を組む。
  *
- * 1ページ目はWebの結果ページと同じ情報を持つ。地点、時刻、路線、乗換、
- * 徒歩距離、階段と坂の警告、停留所のメモを、見出しと表で組む。
+ * 1ページ目はWebの結果ページの経路図と同じ縦の流れで組む。左に固定幅の時刻
+ * 列、中央に縦線と役割のノード、右に地名と注記を置く。時刻のベースラインを
+ * 行の上端に固定するので、本文が折り返しても時刻の横位置は動かない。
  *
  * 2ページ目は上半分が出発地から乗車停留所まで、下半分が降車停留所から
- * 目的地までの地図。地図の上に役割と地名を文字で置き、下に出典を置く。
+ * 目的地までの地図。地図の高さは見出しと帰属の実高を引いた残りから決め、
+ * 帰属が版面の外へ出ないようにする。
  */
 
 import PDFDocument from "pdfkit";
@@ -14,18 +16,15 @@ import type * as fontkit from "fontkit";
 import { drawRunsOnBaseline } from "./baseline";
 import { loadPrintFonts, type PrintFonts } from "./font-set";
 import { breakLines } from "./line-break";
-import {
-  DEFAULT_MAP_HEIGHT,
-  DEFAULT_MAP_WIDTH,
-  mapViewport,
-  type LngLat,
-} from "./map-projection";
+import { mapPixelSize, mapViewport, type LngLat } from "./map-projection";
 import { PRINT_MAP_ATTRIBUTION, renderPrintMap } from "./map-image";
 import type { TileSource } from "./map-image";
+import { formatRoutePlaceCoordinates } from "../transit/route-place-display";
 import {
   formatSheetDate,
   formatSheetTime,
   shiftSheetTime,
+  timeToMinutes,
   type GeneratePdfRequest,
 } from "./request";
 import { structureApi } from "./structure";
@@ -38,16 +37,34 @@ export const SHEET_HEIGHT = 841.89;
 /** 紙面の余白（pt）。 */
 export const SHEET_MARGIN = 24;
 
-/** 本文の文字の大きさ（pt）。12ptは16pxに相当する。 */
-export const SHEET_BODY_SIZE = 12;
-const HEADING_SIZE = 16;
+/**
+ * 本文の文字の大きさ（pt）。12ptは16pxに相当する下限で、紙に刷って読む
+ * 利用者（高齢者・障害者）に合わせて14ptを採る。
+ */
+export const SHEET_BODY_SIZE = 14;
+const HEADING_SIZE = 20;
 const LINE_HEIGHT = 1.7;
+
+/** 縦のタイムラインの列の幅（pt）。 */
+const TIME_COLUMN_WIDTH = 64;
+const LINE_COLUMN_WIDTH = 24;
+const BODY_X = SHEET_MARGIN + TIME_COLUMN_WIDTH + LINE_COLUMN_WIDTH;
+const BODY_WIDTH = SHEET_WIDTH - SHEET_MARGIN * 2 - TIME_COLUMN_WIDTH - LINE_COLUMN_WIDTH;
+const NODE_CENTER_X = SHEET_MARGIN + TIME_COLUMN_WIDTH + LINE_COLUMN_WIDTH / 2;
+const NODE_RADIUS = 5;
+
+/** 行のノードの中心を、行の上端からどれだけ下へ置くか。 */
+const NODE_CENTER_OFFSET = SHEET_BODY_SIZE * 0.65;
+
+/** 行と行の間。時刻の列と本文の列を分けて読ませるため、行送りとは別に空ける。 */
+const GAP_AFTER_ROW = 14;
+const GAP_BETWEEN_FIGURES = 12;
+const GAP_BEFORE_ATTRIBUTION = 2;
 
 export interface RouteSheetOptions {
   readonly fontDirectory: string;
   readonly tiles: TileSource;
   readonly withMap: boolean;
-  readonly mapSize?: { width: number; height: number };
 }
 
 interface Fonts {
@@ -64,6 +81,32 @@ function toFonts(loaded: PrintFonts): Fonts {
     fallback: loaded.fallback,
     primary: loaded.primaryRegular,
   };
+}
+
+/** 地名を得られないときに置く表記。結果ページの地点行と同じ関数で組み立てる。 */
+function placeNameOrCoordinates(
+  place: { label: string } | undefined,
+  lat: number | undefined,
+  lng: number | undefined,
+): string | undefined {
+  if (place !== undefined) {
+    return place.label;
+  }
+  return lat === undefined || lng === undefined
+    ? undefined
+    : formatRoutePlaceCoordinates(lat, lng);
+}
+
+/**
+ * 見出しを部品から組む。地名を得られない部品は落とし、役割の語だけを残す。
+ * 役割の語を地名の代わりに置かない。
+ */
+function joinHeading(parts: readonly (string | undefined)[]): string {
+  return parts
+    .filter(
+      (part): part is string => part !== undefined && part.trim().length > 0,
+    )
+    .join(" ");
 }
 
 function runsFor(fonts: Fonts, text: string): TextRun[] {
@@ -122,10 +165,14 @@ function paragraph(
 
 /** 折り返しを含めた段落の高さ。 */
 function paragraphHeight(
-  doc: PDFKit.PDFDocument,
   fonts: Fonts,
   text: string,
-  options: { width: number; fontSize: number; bold?: boolean; lineHeight?: number },
+  options: {
+    width: number;
+    fontSize: number;
+    bold?: boolean;
+    lineHeight?: number;
+  },
 ): number {
   const font = options.bold === true ? fonts.bold : fonts.regular;
   const lines = breakLines(
@@ -166,180 +213,6 @@ function walkLabel(
   return notes.length === 0 ? undefined : notes.join("・");
 }
 
-function heading(
-  doc: PDFKit.PDFDocument,
-  fonts: Fonts,
-  text: string,
-  options: { x: number; y: number; width: number; fontSize: number },
-): number {
-  return paragraph(doc, fonts, text, { ...options, bold: true });
-}
-
-/** 1ページ目の本文を組む。 */
-function sheetPage(
-  doc: PDFKit.PDFDocument,
-  fonts: Fonts,
-  request: GeneratePdfRequest,
-): void {
-  const x = SHEET_MARGIN;
-  const width = SHEET_WIDTH - SHEET_MARGIN * 2;
-  const originName =
-    request.originPlace?.label ?? request.originStop.stopName;
-  const destinationName =
-    request.destinationPlace?.label ?? request.destinationStop.stopName;
-
-  const structure = structureApi(doc);
-  structure.addStructure(
-    structure.struct("Document", { lang: "ja-JP" }, [
-      structure.struct("Sect", {}, () => {
-        let y = SHEET_MARGIN;
-        y = heading(
-          doc,
-          fonts,
-          `${originName} → ${destinationName}`,
-          { x, y, width, fontSize: HEADING_SIZE },
-        );
-        y = paragraph(
-          doc,
-          fonts,
-          formatSheetDate(request.selectedDateTime),
-          { x, y, width, fontSize: SHEET_BODY_SIZE },
-        );
-        y += 6;
-
-        if (request.type === "none") {
-          doc
-            .moveTo(x, y)
-            .lineTo(x + width, y)
-            .lineWidth(0.75)
-            .strokeColor("#111111")
-            .stroke();
-          y += 10;
-          paragraph(
-            doc,
-            fonts,
-            request.message ?? "この2つの地点を結ぶルートが見つかりませんでした。",
-            { x, y, width, fontSize: SHEET_BODY_SIZE },
-          );
-          return;
-        }
-
-        const first = request.routes[0];
-        const originWalk = walkLabel(
-          request.originWalkMeters,
-          request.originWalkHasSteps,
-          request.originWalkHasSteepSlope,
-        );
-        const destinationWalk = walkLabel(
-          request.destinationWalkMeters,
-          request.destinationWalkHasSteps,
-          request.destinationWalkHasSteepSlope,
-        );
-
-        const originWalkingMinutes = request.originStop.walkingTimeMinutes;
-        y = placeRow(
-          doc,
-          fonts,
-          {
-            x,
-            y,
-            width,
-            role: "出発地",
-            label: originName,
-            address: request.originPlace?.address,
-            time:
-              shiftSheetTime(
-                first?.departureTime,
-                originWalkingMinutes === undefined
-                  ? undefined
-                  : -originWalkingMinutes,
-              ) ?? formatSheetTime(first?.departureTime),
-            note: originWalk,
-          },
-        );
-
-        y = stopRow(
-          doc,
-          fonts,
-          { x, y, width },
-          {
-            time: formatSheetTime(first?.departureTime),
-            stopName: request.originStop.stopName,
-            routeName: first?.routeName,
-            note: memoOf(request, request.originStop.stopName),
-          },
-        );
-
-        let arrival = formatSheetTime(first?.arrivalTime);
-        if (arrival === undefined && first?.departureTime !== undefined) {
-          arrival = undefined;
-        }
-        const transfer = first?.transfers?.[0];
-        const alightStop = transfer?.transferStop.stopName ?? request.destinationStop.stopName;
-        y = stopRow(
-          doc,
-          fonts,
-          { x, y, width },
-          {
-            time: arrival,
-            stopName: alightStop,
-            routeName: undefined,
-            note: memoOf(request, alightStop),
-          },
-        );
-
-        if (transfer !== undefined) {
-          y = transferRow(doc, fonts, { x, y, width }, transfer.transferStop.stopName);
-          y = stopRow(
-            doc,
-            fonts,
-            { x, y, width },
-            {
-              time: formatSheetTime(transfer.nextRoute.departureTime),
-              stopName: transfer.transferStop.stopName,
-              routeName: transfer.nextRoute.routeName,
-              note: memoOf(request, transfer.nextRoute.routeName),
-            },
-          );
-          const finalStop = request.destinationStop.stopName;
-          y = stopRow(
-            doc,
-            fonts,
-            { x, y, width },
-            {
-              time: formatSheetTime(transfer.nextRoute.arrivalTime),
-              stopName: finalStop,
-              routeName: undefined,
-              note: memoOf(request, finalStop),
-            },
-          );
-        }
-
-        const destinationWalkingMinutes =
-          request.destinationStop.walkingTimeMinutes;
-        y = placeRow(
-          doc,
-          fonts,
-          {
-            x,
-            y,
-            width,
-            role: "目的地",
-            label: destinationName,
-            address: request.destinationPlace?.address,
-            time:
-              shiftSheetTime(
-                lastArrival(request),
-                destinationWalkingMinutes,
-              ) ?? formatSheetTime(lastArrival(request)),
-            note: destinationWalk,
-          },
-        );
-      }),
-    ]),
-  );
-}
-
 function memoOf(request: GeneratePdfRequest, stopName: string): string | undefined {
   const memo = request.memoData?.[stopName];
   if (memo === undefined) {
@@ -355,6 +228,231 @@ function lastArrival(request: GeneratePdfRequest): string | undefined {
   return transfer?.nextRoute.arrivalTime ?? first?.arrivalTime;
 }
 
+/** タイムラインの行の役割。ノードの形と本文の先頭の語で区別する。 */
+type RowRole = "origin" | "boarding" | "alighting" | "destination";
+
+const ROLE_LABEL: Record<RowRole, string> = {
+  origin: "出発地",
+  boarding: "乗車",
+  alighting: "降車",
+  destination: "目的地",
+};
+
+interface TimelineRow {
+  readonly role: RowRole;
+  readonly time?: string;
+  /** 役割の語と地名を続けた見出し。 */
+  readonly title: string;
+  readonly details: readonly string[];
+}
+
+/** 2つの時刻の差を分で返す。読めないときは何も返さない。 */
+function minutesBetween(from: string | undefined, to: string | undefined): number | undefined {
+  const start = timeToMinutes(from);
+  const end = timeToMinutes(to);
+  if (start === undefined || end === undefined) {
+    return undefined;
+  }
+  return end - start;
+}
+
+/** 1ページ目の本文に置く行を、上から順に組み立てる。 */
+function buildTimelineRows(request: GeneratePdfRequest): TimelineRow[] {
+  const first = request.routes[0];
+  const originLabel =
+    placeNameOrCoordinates(
+      request.originPlace,
+      request.originLat,
+      request.originLng,
+    ) ?? request.originStop.stopName;
+  const destinationLabel =
+    placeNameOrCoordinates(
+      request.destinationPlace,
+      request.destLat,
+      request.destLng,
+    ) ?? request.destinationStop.stopName;
+  const originWalkingMinutes = request.originStop.walkingTimeMinutes;
+  const destinationWalkingMinutes = request.destinationStop.walkingTimeMinutes;
+  const transfer = first?.transfers?.[0];
+
+  const rows: TimelineRow[] = [];
+  rows.push({
+    role: "origin",
+    time:
+      shiftSheetTime(first?.departureTime, originWalkingMinutes === undefined
+        ? undefined
+        : -originWalkingMinutes) ?? formatSheetTime(first?.departureTime),
+    title: `${ROLE_LABEL.origin} ${originLabel}`,
+    details: [
+      request.originPlace?.address,
+      walkLabel(
+        request.originWalkMeters,
+        request.originWalkHasSteps,
+        request.originWalkHasSteepSlope,
+      ),
+    ].filter((detail): detail is string => detail !== undefined),
+  });
+
+  rows.push({
+    role: "boarding",
+    time: formatSheetTime(first?.departureTime) ?? "時刻不明",
+    title: `${ROLE_LABEL.boarding} ${request.originStop.stopName}`,
+    details: [
+      first?.routeName,
+      memoOf(request, request.originStop.stopName),
+    ].filter((detail): detail is string => detail !== undefined),
+  });
+
+  const alightStop = transfer?.transferStop.stopName ?? request.destinationStop.stopName;
+  const wait = minutesBetween(first?.arrivalTime, transfer?.nextRoute.departureTime);
+  const transferNote =
+    transfer === undefined
+      ? undefined
+      : wait === undefined
+        ? "ここで乗り換え"
+        : `ここで乗り換え・待ち${wait}分`;
+  rows.push({
+    role: "alighting",
+    time: formatSheetTime(first?.arrivalTime) ?? "時刻不明",
+    title: `${ROLE_LABEL.alighting} ${alightStop}`,
+    details: [transferNote, memoOf(request, alightStop)].filter(
+      (detail): detail is string => detail !== undefined,
+    ),
+  });
+
+  if (transfer !== undefined) {
+    rows.push({
+      role: "boarding",
+      time: formatSheetTime(transfer.nextRoute.departureTime) ?? "時刻不明",
+      title: `${ROLE_LABEL.boarding} ${transfer.nextRoute.routeName}`,
+      details: [],
+    });
+    rows.push({
+      role: "alighting",
+      time: formatSheetTime(transfer.nextRoute.arrivalTime) ?? "時刻不明",
+      title: `${ROLE_LABEL.alighting} ${request.destinationStop.stopName}`,
+      details: [memoOf(request, request.destinationStop.stopName)].filter(
+        (detail): detail is string => detail !== undefined,
+      ),
+    });
+  }
+
+  rows.push({
+    role: "destination",
+    time:
+      shiftSheetTime(lastArrival(request), destinationWalkingMinutes) ??
+      formatSheetTime(lastArrival(request)),
+    title: `${ROLE_LABEL.destination} ${destinationLabel}`,
+    details: [
+      request.destinationPlace?.address,
+      walkLabel(
+        request.destinationWalkMeters,
+        request.destinationWalkHasSteps,
+        request.destinationWalkHasSteepSlope,
+      ),
+    ].filter((detail): detail is string => detail !== undefined),
+  });
+
+  return rows;
+}
+
+/** 行の高さを測る。縦線を引く前に全体の高さを知るために使う。 */
+function measureRows(fonts: Fonts, rows: readonly TimelineRow[]): number[] {
+  return rows.map((row) => {
+    const titleHeight = paragraphHeight(fonts, row.title, {
+      width: BODY_WIDTH,
+      fontSize: SHEET_BODY_SIZE,
+      bold: true,
+    });
+    const detailHeight = row.details.reduce(
+      (total, detail) =>
+        total +
+        paragraphHeight(fonts, detail, {
+          width: BODY_WIDTH,
+          fontSize: SHEET_BODY_SIZE,
+        }),
+      0,
+    );
+    return titleHeight + detailHeight + GAP_AFTER_ROW;
+  });
+}
+
+function drawNode(
+  doc: PDFKit.PDFDocument,
+  y: number,
+  role: RowRole,
+): void {
+  const isRide = role === "boarding" || role === "alighting";
+  const circle = doc.circle(NODE_CENTER_X, y, NODE_RADIUS);
+  if (isRide) {
+    circle.fillColor("#000000").fill();
+    return;
+  }
+  circle
+    .lineWidth(1.5)
+    .fillColor("#ffffff")
+    .strokeColor("#000000")
+    .fillAndStroke();
+}
+
+/**
+ * タイムラインを組む。縦線を先に引き、その上に行とノードを置く。時刻は列の
+ * 左端から、行の上端のベースラインに載せる。
+ */
+function drawTimeline(
+  doc: PDFKit.PDFDocument,
+  fonts: Fonts,
+  rows: readonly TimelineRow[],
+  heights: readonly number[],
+  top: number,
+): number {
+  const centers: number[] = [];
+  let cursor = top;
+  for (const height of heights) {
+    centers.push(cursor + NODE_CENTER_OFFSET);
+    cursor += height;
+  }
+
+  if (centers.length >= 2) {
+    doc
+      .moveTo(NODE_CENTER_X, centers[0])
+      .lineTo(NODE_CENTER_X, centers[centers.length - 1])
+      .lineWidth(1)
+      .strokeColor("#999999")
+      .stroke();
+  }
+
+  let y = top;
+  for (const [index, row] of rows.entries()) {
+    if (row.time !== undefined) {
+      drawRunsOnBaseline(
+        doc as unknown as Parameters<typeof drawRunsOnBaseline>[0],
+        runsFor(fonts, row.time),
+        { x: SHEET_MARGIN, baselineY: y + SHEET_BODY_SIZE, fontSize: SHEET_BODY_SIZE },
+        { primary: fonts.bold, fallback: fonts.fallback },
+      );
+    }
+    drawNode(doc, centers[index], row.role);
+    let bodyY = paragraph(doc, fonts, row.title, {
+      x: BODY_X,
+      y,
+      width: BODY_WIDTH,
+      fontSize: SHEET_BODY_SIZE,
+      bold: true,
+    });
+    for (const detail of row.details) {
+      bodyY = paragraph(doc, fonts, detail, {
+        x: BODY_X,
+        y: bodyY,
+        width: BODY_WIDTH,
+        fontSize: SHEET_BODY_SIZE,
+      });
+    }
+    y += heights[index];
+  }
+  return y + GAP_AFTER_ROW;
+}
+
 function rule(doc: PDFKit.PDFDocument, x: number, y: number, width: number): number {
   doc
     .moveTo(x, y)
@@ -365,151 +463,159 @@ function rule(doc: PDFKit.PDFDocument, x: number, y: number, width: number): num
   return y + 6;
 }
 
-/** 地点の行。役割、表記、住所、徒歩の注記を組む。 */
-function placeRow(
-  doc: PDFKit.PDFDocument,
-  fonts: Fonts,
-  options: {
-    x: number;
-    y: number;
-    width: number;
-    role: string;
-    label: string;
-    address?: string;
-    time?: string;
-    note?: string;
-  },
-): number {
-  const { x, width } = options;
-  let y = options.y;
-  const timeColumn = 56;
-  const textWidth = width - timeColumn;
-
-  y = paragraph(doc, fonts, options.role, {
-    x,
-    y,
-    width: textWidth,
-    fontSize: SHEET_BODY_SIZE,
-    bold: true,
-  });
-  y = paragraph(doc, fonts, options.label, {
-    x,
-    y,
-    width: textWidth,
-    fontSize: SHEET_BODY_SIZE,
-  });
-  if (options.address !== undefined && options.address !== options.label) {
-    y = paragraph(doc, fonts, options.address, {
-      x,
-      y,
-      width: textWidth,
-      fontSize: SHEET_BODY_SIZE,
-    });
+/** 要約の行。出発と到着の時刻、所要、乗換の回数を並べる。 */
+function summaryLine(request: GeneratePdfRequest): string | undefined {
+  const departure = formatSheetTime(request.routes[0]?.departureTime);
+  const arrival = formatSheetTime(lastArrival(request));
+  if (departure === undefined && arrival === undefined) {
+    return undefined;
   }
-  if (options.note !== undefined) {
-    y = paragraph(doc, fonts, options.note, {
-      x,
-      y,
-      width: textWidth,
-      fontSize: SHEET_BODY_SIZE,
-    });
+  const parts: string[] = [];
+  if (departure !== undefined && arrival !== undefined) {
+    parts.push(`${departure} → ${arrival}`);
+  } else {
+    parts.push(departure ?? arrival ?? "");
   }
-  if (options.time !== undefined) {
-    drawRunsOnBaseline(
-      doc as unknown as Parameters<typeof drawRunsOnBaseline>[0],
-      runsFor(fonts, options.time),
-      {
-        x: x + width - timeColumn,
-        baselineY: options.y + SHEET_BODY_SIZE,
-        fontSize: SHEET_BODY_SIZE,
-      },
-      { primary: fonts.bold, fallback: fonts.fallback },
-    );
-  }
-  return y + 4;
-}
-
-/** 停留所の行。時刻と停留所名、路線名、メモを組む。 */
-function stopRow(
-  doc: PDFKit.PDFDocument,
-  fonts: Fonts,
-  area: { x: number; y: number; width: number },
-  options: {
-    time?: string;
-    stopName: string;
-    routeName?: string;
-    note?: string;
-  },
-): number {
-  const timeColumn = 64;
-  const x = area.x;
-  let y = area.y;
-  const textX = x + timeColumn;
-  const textWidth = area.width - timeColumn;
-
-  const timeText = options.time ?? "時刻不明";
-  drawRunsOnBaseline(
-    doc as unknown as Parameters<typeof drawRunsOnBaseline>[0],
-    runsFor(fonts, timeText),
-    { x, baselineY: y + SHEET_BODY_SIZE, fontSize: SHEET_BODY_SIZE },
-    { primary: fonts.bold, fallback: fonts.fallback },
+  const duration = minutesBetween(
+    request.routes[0]?.departureTime,
+    lastArrival(request),
   );
-  y = paragraph(doc, fonts, options.stopName, {
-    x: textX,
-    y,
-    width: textWidth,
-    fontSize: SHEET_BODY_SIZE,
-    bold: true,
-  });
-  if (options.routeName !== undefined) {
-    y = paragraph(doc, fonts, options.routeName, {
-      x: textX,
-      y,
-      width: textWidth,
-      fontSize: SHEET_BODY_SIZE,
-    });
+  if (duration !== undefined) {
+    parts.push(`所要${duration}分`);
   }
-  if (options.note !== undefined) {
-    y = paragraph(doc, fonts, options.note, {
-      x: textX,
-      y,
-      width: textWidth,
-      fontSize: SHEET_BODY_SIZE,
-    });
-  }
-  y = rule(doc, x, y, area.width);
-  return y;
+  parts.push(`乗換${request.transfers}回`);
+  return parts.join("　");
 }
 
-function transferRow(
-  doc: PDFKit.PDFDocument,
-  fonts: Fonts,
-  area: { x: number; y: number; width: number },
-  stopName: string,
-): number {
-  const y = paragraph(doc, fonts, `ここで乗り換え（${stopName}）`, {
-    x: area.x,
-    y: area.y,
-    width: area.width,
-    fontSize: SHEET_BODY_SIZE,
-  });
-  return y + 4;
-}
-
-/** 2ページ目の地図を組む。 */
-async function mapPage(
+/** 1ページ目の本文を組む。 */
+function sheetPage(
   doc: PDFKit.PDFDocument,
   fonts: Fonts,
   request: GeneratePdfRequest,
-  options: RouteSheetOptions,
-): Promise<void> {
+): void {
   const x = SHEET_MARGIN;
-  const width = SHEET_WIDTH - SHEET_MARGIN * 2;
-  const mapHeight = (SHEET_HEIGHT - SHEET_MARGIN * 2 - 80) / 2;
-  const mapWidth = width;
+  const width = BODY_WIDTH + TIME_COLUMN_WIDTH + LINE_COLUMN_WIDTH;
+  const originName =
+    placeNameOrCoordinates(
+      request.originPlace,
+      request.originLat,
+      request.originLng,
+    ) ?? request.originStop.stopName;
+  const destinationName =
+    placeNameOrCoordinates(
+      request.destinationPlace,
+      request.destLat,
+      request.destLng,
+    ) ?? request.destinationStop.stopName;
+  const structure = structureApi(doc);
+  const state = { y: SHEET_MARGIN };
+  const rows =
+    request.type === "none" ? undefined : buildTimelineRows(request);
+  const heights = rows === undefined ? undefined : measureRows(fonts, rows);
 
-  const originName = request.originPlace?.label ?? "出発地";
-  const destinationName = request.destinationPlace?.label ?? "目的地";
+  const children: PDFKit.PDFStructureElement[] = [
+    structure.struct("H1", {}, () => {
+      state.y = paragraph(doc, fonts, `${originName} → ${destinationName}`, {
+        x,
+        y: state.y,
+        width,
+        fontSize: HEADING_SIZE,
+        bold: true,
+      });
+    }),
+    structure.struct("P", {}, () => {
+      const summary = summaryLine(request);
+      if (summary !== undefined) {
+        state.y = paragraph(doc, fonts, summary, {
+          x,
+          y: state.y,
+          width,
+          fontSize: SHEET_BODY_SIZE,
+        });
+      }
+      state.y = paragraph(doc, fonts, formatSheetDate(request.selectedDateTime), {
+        x,
+        y: state.y,
+        width,
+        fontSize: SHEET_BODY_SIZE,
+      });
+      state.y += 4;
+      state.y = rule(doc, x, state.y, width);
+    }),
+  ];
+
+  if (rows === undefined || heights === undefined) {
+    children.push(
+      structure.struct("P", {}, () => {
+        state.y = paragraph(
+          doc,
+          fonts,
+          request.message ?? "この2つの地点を結ぶルートが見つかりませんでした。",
+          { x, y: state.y, width, fontSize: SHEET_BODY_SIZE },
+        );
+      }),
+    );
+  } else {
+    children.push(
+      structure.struct("H2", {}, () => {
+        state.y = paragraph(doc, fonts, "行程", {
+          x,
+          y: state.y,
+          width,
+          fontSize: SHEET_BODY_SIZE,
+          bold: true,
+        });
+      }),
+      structure.struct("P", {}, () => {
+        state.y = drawTimeline(doc, fonts, rows, heights, state.y);
+      }),
+    );
+  }
+
+  structure.addStructure(
+    structure.struct("Document", { lang: "ja-JP" }, [
+      structure.struct("Sect", {}, children),
+    ]),
+  );
+}
+
+interface MapSection {
+  readonly heading: string;
+  readonly alt: string;
+  readonly points: readonly LngLat[];
+  readonly path: readonly LngLat[];
+  readonly start: LngLat;
+  readonly end: LngLat;
+  readonly startKind: "place" | "stop";
+  readonly endKind: "place" | "stop";
+  readonly headingHeight: number;
+}
+
+interface MapPlan {
+  readonly sections: readonly MapSection[];
+  readonly mapWidth: number;
+  readonly mapHeight: number;
+  readonly attributionHeight: number;
+}
+
+/** 2ページ目の配置を決める。地図の高さは見出しと帰属の実高から引く。 */
+function planMapPage(
+  fonts: Fonts,
+  request: GeneratePdfRequest,
+): MapPlan {
+  const mapWidth = BODY_WIDTH + TIME_COLUMN_WIDTH + LINE_COLUMN_WIDTH;
+  const originName =
+    placeNameOrCoordinates(
+      request.originPlace,
+      request.originLat,
+      request.originLng,
+    ) ?? request.originStop.stopName;
+  const destinationName =
+    placeNameOrCoordinates(
+      request.destinationPlace,
+      request.destLat,
+      request.destLng,
+    ) ?? request.destinationStop.stopName;
   const originStopLat = request.originStop.stop_lat ?? request.originStop.lat;
   const originStopLng = request.originStop.stop_lon ?? request.originStop.lng;
   const destinationStopLat =
@@ -517,16 +623,7 @@ async function mapPage(
   const destinationStopLng =
     request.destinationStop.stop_lon ?? request.destinationStop.lng;
 
-  const sections: Array<{
-    heading: string;
-    alt: string;
-    points: LngLat[];
-    path: readonly LngLat[];
-    start: LngLat;
-    end: LngLat;
-    startKind: "place" | "stop";
-    endKind: "place" | "stop";
-  }> = [];
+  const sections: MapSection[] = [];
 
   if (
     request.originLat !== undefined &&
@@ -538,7 +635,12 @@ async function mapPage(
     const end: LngLat = [Number(originStopLng), Number(originStopLat)];
     const path = request.walkPaths?.originToStop ?? [];
     sections.push({
-      heading: `出発地 ${originName} から 乗車停留所 ${request.originStop.stopName}`,
+      heading: joinHeading([
+        "出発地",
+        originName,
+        "から 乗車停留所",
+        request.originStop.stopName,
+      ]),
       alt: `${originName}から${request.originStop.stopName}までの徒歩経路の地図`,
       points: [start, end, ...path],
       path,
@@ -546,6 +648,7 @@ async function mapPage(
       end,
       startKind: "place",
       endKind: "stop",
+      headingHeight: 0,
     });
   }
 
@@ -562,7 +665,12 @@ async function mapPage(
     const end: LngLat = [request.destLng, request.destLat];
     const path = request.walkPaths?.stopToDestination ?? [];
     sections.push({
-      heading: `降車停留所 ${request.destinationStop.stopName} から 目的地 ${destinationName}`,
+      heading: joinHeading([
+        "降車停留所",
+        request.destinationStop.stopName,
+        "から 目的地",
+        destinationName,
+      ]),
       alt: `${request.destinationStop.stopName}から${destinationName}までの徒歩経路の地図`,
       points: [start, end, ...path],
       path,
@@ -570,73 +678,97 @@ async function mapPage(
       end,
       startKind: "stop",
       endKind: "place",
+      headingHeight: 0,
     });
   }
 
-  const structure = structureApi(doc);
-  doc.addPage();
-  structure.addStructure(structure.struct("Sect", {}, () => {}));
-  let y = SHEET_MARGIN;
-
-  for (const section of sections) {
-    const viewport = mapViewport(section.points, {
-      width: options.mapSize?.width ?? DEFAULT_MAP_WIDTH,
-      height: options.mapSize?.height ?? DEFAULT_MAP_HEIGHT,
-    });
-    const image = await renderPrintMap({
-      viewport,
-      path: section.path,
-      start: section.start,
-      end: section.end,
-      tiles: options.tiles,
-      startKind: section.startKind,
-      endKind: section.endKind,
-    });
-
-    const headingHeight = paragraphHeight(doc, fonts, section.heading, {
-      width,
+  const measured = sections.map((section) => ({
+    ...section,
+    headingHeight: paragraphHeight(fonts, section.heading, {
+      width: mapWidth,
       fontSize: SHEET_BODY_SIZE,
       bold: true,
-    });
-    structure.addStructure(
+    }),
+  }));
+  const attributionHeight = paragraphHeight(fonts, PRINT_MAP_ATTRIBUTION, {
+    width: mapWidth,
+    fontSize: SHEET_BODY_SIZE,
+  });
+  const count = Math.max(1, measured.length);
+  const available = SHEET_HEIGHT - SHEET_MARGIN * 2;
+  const reserved =
+    measured.reduce((total, section) => total + section.headingHeight, 0) +
+    count * (attributionHeight + GAP_BEFORE_ATTRIBUTION) +
+    GAP_BETWEEN_FIGURES * Math.max(0, count - 1);
+  const mapHeight = Math.max(120, (available - reserved) / count);
+
+  return {
+    sections: measured,
+    mapWidth,
+    mapHeight,
+    attributionHeight,
+  };
+}
+
+/** 2ページ目の地図を組む。計画と画像は先に用意し、組むのは同期で行う。 */
+function mapPage(
+  doc: PDFKit.PDFDocument,
+  fonts: Fonts,
+  plan: MapPlan,
+  images: readonly Buffer[],
+): void {
+  const x = SHEET_MARGIN;
+  const structure = structureApi(doc);
+  const state = { y: SHEET_MARGIN };
+  const children: PDFKit.PDFStructureElement[] = [];
+
+  plan.sections.forEach((section, index) => {
+    children.push(
+      structure.struct("H2", {}, () => {
+        state.y = paragraph(doc, fonts, section.heading, {
+          x,
+          y: state.y,
+          width: plan.mapWidth,
+          fontSize: SHEET_BODY_SIZE,
+          bold: true,
+        });
+      }),
+    );
+    children.push(
       structure.struct(
         "Figure",
         {
           alt: section.alt,
-          bbox: [
-            x,
-            y + headingHeight,
-            x + mapWidth,
-            y + headingHeight + mapHeight,
-          ],
+          bbox: [x, state.y, x + plan.mapWidth, state.y + plan.mapHeight],
         },
         () => {
-          paragraph(doc, fonts, section.heading, {
-            x,
-            y,
-            width,
-            fontSize: SHEET_BODY_SIZE,
-            bold: true,
-          });
-          doc.image(image, x, y + headingHeight, {
-            width: mapWidth,
-            height: mapHeight,
-          });
-          paragraph(doc, fonts, PRINT_MAP_ATTRIBUTION, {
-            x,
-            y: y + headingHeight + mapHeight + 2,
-            width,
-            fontSize: SHEET_BODY_SIZE,
+          doc.image(images[index], x, state.y, {
+            width: plan.mapWidth,
+            height: plan.mapHeight,
           });
         },
       ),
     );
-    y += headingHeight + mapHeight + 2 + SHEET_BODY_SIZE * LINE_HEIGHT + 12;
-  }
+    children.push(
+      structure.struct("P", {}, () => {
+        state.y = paragraph(doc, fonts, PRINT_MAP_ATTRIBUTION, {
+          x,
+          y: state.y + plan.mapHeight + GAP_BEFORE_ATTRIBUTION,
+          width: plan.mapWidth,
+          fontSize: SHEET_BODY_SIZE,
+        });
+        state.y += GAP_BETWEEN_FIGURES;
+      }),
+    );
+  });
+
+  doc.addPage();
+  structure.addStructure(structure.struct("Sect", {}, children));
 }
 
 /**
  * 紙面全体を組む。経路がなければ1ページだけ、経路があれば2ページ。
+ * 地図の画像は、記録を組む前に用意する。記録の組み立ては同期で進める。
  */
 export async function renderRouteSheet(
   request: GeneratePdfRequest,
@@ -644,9 +776,42 @@ export async function renderRouteSheet(
 ): Promise<Buffer> {
   const loaded = loadPrintFonts(options.fontDirectory);
   const fonts = toFonts(loaded);
-  const originName = request.originPlace?.label ?? request.originStop.stopName;
+  const originName =
+    placeNameOrCoordinates(
+      request.originPlace,
+      request.originLat,
+      request.originLng,
+    ) ?? request.originStop.stopName;
   const destinationName =
-    request.destinationPlace?.label ?? request.destinationStop.stopName;
+    placeNameOrCoordinates(
+      request.destinationPlace,
+      request.destLat,
+      request.destLng,
+    ) ?? request.destinationStop.stopName;
+
+  const withMap = options.withMap && request.type !== "none";
+  const plan = withMap ? planMapPage(fonts, request) : undefined;
+  const images: Buffer[] = [];
+  if (plan !== undefined) {
+    const pixels = mapPixelSize({
+      width: plan.mapWidth,
+      height: plan.mapHeight,
+    });
+    for (const section of plan.sections) {
+      const viewport = mapViewport(section.points, pixels);
+      images.push(
+        await renderPrintMap({
+          viewport,
+          path: section.path,
+          start: section.start,
+          end: section.end,
+          tiles: options.tiles,
+          startKind: section.startKind,
+          endKind: section.endKind,
+        }),
+      );
+    }
+  }
 
   const doc = new PDFDocument({
     size: "A4",
@@ -665,8 +830,8 @@ export async function renderRouteSheet(
   const finished = new Promise<void>((resolve) => doc.on("end", () => resolve()));
 
   sheetPage(doc, fonts, request);
-  if (options.withMap && request.type !== "none") {
-    await mapPage(doc, fonts, request, options);
+  if (plan !== undefined) {
+    mapPage(doc, fonts, plan, images);
   }
 
   doc.end();

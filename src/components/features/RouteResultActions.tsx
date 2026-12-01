@@ -31,6 +31,14 @@ export default function RouteResultActions({
     originLng: query.origin.lng,
     destLat: query.destination.lat,
     destLng: query.destination.lng,
+    originPlace: routeInfo.originPlace,
+    destinationPlace: routeInfo.destinationPlace,
+    originWalkMeters: routeInfo.originWalkMeters,
+    destinationWalkMeters: routeInfo.destinationWalkMeters,
+    originWalkHasSteps: routeInfo.originWalkHasSteps,
+    destinationWalkHasSteps: routeInfo.destinationWalkHasSteps,
+    originWalkHasSteepSlope: routeInfo.originWalkHasSteepSlope,
+    destinationWalkHasSteepSlope: routeInfo.destinationWalkHasSteepSlope,
   };
 
   return (

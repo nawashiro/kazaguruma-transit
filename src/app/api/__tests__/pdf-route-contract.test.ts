@@ -81,7 +81,7 @@ describe("紙面の表記", () => {
     expect(formatSheetDate("2026-12-01T08:00")).toBe("2026年12月1日（火）");
   });
 
-  it("時刻から秒を落とす", () => {
-    expect(formatSheetTime("08:45:00")).toBe("8:45");
+  it("時刻から秒を落とし、時と分を漢字で組む", () => {
+    expect(formatSheetTime("08:45:00")).toBe("8時45分");
   });
 });

@@ -142,16 +142,14 @@ export function shiftSheetTime(
     return undefined;
   }
   const total = ((base + minutes) % 1440 + 1440) % 1440;
-  return `${String(Math.floor(total / 60)).padStart(1, "0")}:${String(
-    total % 60,
-  ).padStart(2, "0")}`;
+  return `${Math.floor(total / 60)}時${total % 60}分`;
 }
 
-/** `08:45:00`を`8:45`にする。読めない表記はそのまま返す。 */
+/**
+ * `08:45:00`を`8時45分`にする。ウェブの結果ページと同じ表記へ揃えるため、
+ * 時と分を漢字で結び、分が0でも時だけに略さない。読めない表記はそのまま返す。
+ */
 export function formatSheetTime(time: string | undefined): string | undefined {
-  if (time === undefined) {
-    return undefined;
-  }
-  const match = /^(\d{1,2}):(\d{2})/.exec(time);
-  return match === null ? time : `${Number(match[1])}:${match[2]}`;
+  const minutes = timeToMinutes(time);
+  return minutes === undefined ? time : `${Math.floor(minutes / 60)}時${minutes % 60}分`;
 }

@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { logger } from "@/utils/logger";
 import { track } from "@/lib/analytics/tracking";
 import { Departure } from "@/types/core";
+import type { RoutePlaceDisplay } from "@/lib/transit/route-place-display";
 import type { PostWithStats } from "@/types/discussion";
 import Button from "@/components/ui/Button";
 import { Download } from "lucide-react";
@@ -61,6 +62,18 @@ interface RoutePdfExportProps {
     originToStop?: Array<[number, number]>;
     stopToDestination?: Array<[number, number]>;
   };
+  /** 出発地の地点行の表記。 */
+  originPlace?: RoutePlaceDisplay;
+  /** 目的地の地点行の表記。 */
+  destinationPlace?: RoutePlaceDisplay;
+  /** 出発地から乗車停留所までの徒歩距離（メートル）。 */
+  originWalkMeters?: number;
+  /** 降車停留所から目的地までの徒歩距離（メートル）。 */
+  destinationWalkMeters?: number;
+  originWalkHasSteps?: boolean;
+  destinationWalkHasSteps?: boolean;
+  originWalkHasSteepSlope?: boolean;
+  destinationWalkHasSteepSlope?: boolean;
 }
 
 // PDF出力機能を提供するメインコンポーネント
@@ -99,6 +112,14 @@ const RoutePdfExport: React.FC<RoutePdfExportProps> = (props) => {
           selectedDateTime: props.selectedDateTime,
           walkPaths: props.walkPaths,
           memoData: props.memoData ? Object.fromEntries(props.memoData) : undefined,
+          originPlace: props.originPlace,
+          destinationPlace: props.destinationPlace,
+          originWalkMeters: props.originWalkMeters,
+          destinationWalkMeters: props.destinationWalkMeters,
+          originWalkHasSteps: props.originWalkHasSteps,
+          destinationWalkHasSteps: props.destinationWalkHasSteps,
+          originWalkHasSteepSlope: props.originWalkHasSteepSlope,
+          destinationWalkHasSteepSlope: props.destinationWalkHasSteepSlope,
         }),
       });
 

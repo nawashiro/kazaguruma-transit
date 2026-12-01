@@ -305,3 +305,100 @@ describe("RoutePdfExport", () => {
     });
   });
 });
+
+describe("RoutePdfExport の送信本文", () => {
+  type SentBody = Record<string, unknown>;
+
+  async function sendPdfBody(props: Record<string, unknown>): Promise<SentBody> {
+    const fetchMock = global.fetch as jest.Mock;
+    fetchMock.mockClear();
+    fetchMock.mockImplementation((url: string) => {
+      if (url === "/api/pdf/generate") {
+        return Promise.resolve({
+          ok: true,
+          blob: () =>
+            Promise.resolve(new Blob(["test"], { type: "application/pdf" })),
+        });
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+    });
+
+    render(
+      <RoutePdfExport
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={mockRoutes}
+        type="direct"
+        transfers={0}
+        {...props}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "印刷する" }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/pdf/generate",
+        expect.objectContaining({ method: "POST" })
+      );
+    });
+    const calls = fetchMock.mock.calls.filter(
+      ([url]) => url === "/api/pdf/generate"
+    );
+    return JSON.parse(calls[0][1].body as string) as SentBody;
+  }
+
+  it("地点表記と徒歩の注記を送る", async () => {
+    const body = await sendPdfBody({
+      originPlace: { role: "origin", label: "一番町1-2", address: "千代田区一番町1-2" },
+      destinationPlace: { role: "destination", label: "千代田区役所" },
+      originWalkMeters: 320,
+      destinationWalkMeters: 240,
+      originWalkHasSteps: true,
+      destinationWalkHasSteps: false,
+      originWalkHasSteepSlope: false,
+      destinationWalkHasSteepSlope: true,
+    });
+
+    expect(body.originPlace).toEqual({
+      role: "origin",
+      label: "一番町1-2",
+      address: "千代田区一番町1-2",
+    });
+    expect(body.destinationPlace).toEqual({
+      role: "destination",
+      label: "千代田区役所",
+    });
+    expect(body.originWalkMeters).toBe(320);
+    expect(body.destinationWalkMeters).toBe(240);
+    expect(body.originWalkHasSteps).toBe(true);
+    expect(body.destinationWalkHasSteps).toBe(false);
+    expect(body.originWalkHasSteepSlope).toBe(false);
+    expect(body.destinationWalkHasSteepSlope).toBe(true);
+  });
+
+  it("経路本文と同じ項目を渡す", async () => {
+    const body = await sendPdfBody({
+      selectedDateTime: "2026-12-01T09:07",
+      originLat: 35.6901,
+      originLng: 139.7499,
+      destLat: 35.6999,
+      destLng: 139.7601,
+      walkPaths: { originToStop: [[139.7499, 35.6901]] },
+      memoData: new Map(),
+    });
+
+    for (const key of [
+      "originStop",
+      "destinationStop",
+      "routes",
+      "selectedDateTime",
+      "originLat",
+      "originLng",
+      "destLat",
+      "destLng",
+      "walkPaths",
+    ]) {
+      expect(body).toHaveProperty(key);
+    }
+  });
+});

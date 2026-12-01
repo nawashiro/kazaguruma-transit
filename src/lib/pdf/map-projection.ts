@@ -6,9 +6,11 @@
 /** タイルの一辺の画素。ラスタタイルの配布元が256を使う。 */
 export const TILE_SIZE = 256;
 
-/** 紙面の地図に使う画素数。300ptに縮めても250dpi程度になる。 */
-export const DEFAULT_MAP_WIDTH = 1536;
-export const DEFAULT_MAP_HEIGHT = 700;
+/**
+ * 紙面の地図に使う画素の幅。紙面の枠の幅と組み合わせて、およそ200dpi相当に
+ * なる値。高さは枠の縦横比から導く。
+ */
+export const MAP_PIXEL_WIDTH = 1536;
 
 /** 地図の縮尺の範囲。これより広げると街区が読めず、狭めると地点が入らない。 */
 export const MIN_ZOOM = 12;
@@ -160,6 +162,24 @@ export function mapViewport(
     centerX,
     centerY,
   };
+}
+
+/**
+ * 紙面の枠の縦横比に合わせた画素の寸法を返す。Webメルカトルは1画素が東西でも
+ * 南北でも同じ距離なので、画素の縦横比を枠の縦横比から外すと距離が歪む。
+ */
+export function mapPixelSize(frame: {
+  readonly width: number;
+  readonly height: number;
+}): { width: number; height: number } {
+  const width = MAP_PIXEL_WIDTH;
+  const usable =
+    Number.isFinite(frame.width) &&
+    frame.width > 0 &&
+    Number.isFinite(frame.height) &&
+    frame.height > 0;
+  const ratio = usable ? frame.height / frame.width : 1;
+  return { width, height: Math.max(1, Math.round(width * ratio)) };
 }
 
 /** 枠を覆うタイルの範囲。世界の端を越えない。 */

@@ -27,9 +27,13 @@ describe("formatSheetDate", () => {
 });
 
 describe("formatSheetTime", () => {
-  it("秒を落とし、時を1桁で組む", () => {
-    expect(formatSheetTime("08:45:00")).toBe("8:45");
-    expect(formatSheetTime("09:12")).toBe("9:12");
+  it("秒を落とし、時と分を漢字で組む", () => {
+    expect(formatSheetTime("08:45:00")).toBe("8時45分");
+    expect(formatSheetTime("09:12")).toBe("9時12分");
+  });
+
+  it("分が0でも時だけに略さない", () => {
+    expect(formatSheetTime("09:00")).toBe("9時0分");
   });
 
   it("時刻がなければ何も返さない", () => {
@@ -43,16 +47,16 @@ describe("formatSheetTime", () => {
 
 describe("shiftSheetTime", () => {
   it("乗車の時刻から徒歩の分だけ前へずらす", () => {
-    expect(shiftSheetTime("08:45:00", -5)).toBe("8:40");
+    expect(shiftSheetTime("08:45:00", -5)).toBe("8時40分");
   });
 
   it("降車の時刻から徒歩の分だけ後ろへずらす", () => {
-    expect(shiftSheetTime("09:12", 5)).toBe("9:17");
+    expect(shiftSheetTime("09:12", 5)).toBe("9時17分");
   });
 
   it("日をまたぐ時刻を24時間で折り返す", () => {
-    expect(shiftSheetTime("00:03", -5)).toBe("23:58");
-    expect(shiftSheetTime("23:58", 5)).toBe("0:03");
+    expect(shiftSheetTime("00:03", -5)).toBe("23時58分");
+    expect(shiftSheetTime("23:58", 5)).toBe("0時3分");
   });
 
   it("徒歩時間が分からなければ何も返さない", () => {

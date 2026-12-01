@@ -1,12 +1,12 @@
 /** @jest-environment node */
 
 import {
-  DEFAULT_MAP_HEIGHT,
-  DEFAULT_MAP_WIDTH,
+  MAP_PIXEL_WIDTH,
   MAX_ZOOM,
   MIN_ZOOM,
   chooseZoom,
   lngLatToWorldPixel,
+  mapPixelSize,
   mapViewport,
   tileRange,
   worldPixelToLngLat,
@@ -14,6 +14,10 @@ import {
 
 const ORIGIN: [number, number] = [139.7499, 35.6901];
 const ORIGIN_STOP: [number, number] = [139.7532, 35.6941];
+
+/** 2ページ目の地図の枠（pt）。 */
+const MAP_FRAME = { width: 547.28, height: 356.945 };
+const MAP_PIXELS = mapPixelSize(MAP_FRAME);
 
 describe("lngLatToWorldPixel", () => {
   it("経度0、緯度0はズーム0の世界画素の中央になる", () => {
@@ -44,8 +48,8 @@ describe("worldPixelToLngLat", () => {
 describe("chooseZoom", () => {
   it("近い2地点でも、200メートルを下回る縮尺まで寄らない", () => {
     const viewport = mapViewport([ORIGIN, ORIGIN_STOP], {
-      width: DEFAULT_MAP_WIDTH,
-      height: DEFAULT_MAP_HEIGHT,
+      width: MAP_PIXELS.width,
+      height: MAP_PIXELS.height,
     });
     const metersPerPixel =
       (156543.03392 * Math.cos((ORIGIN[1] * Math.PI) / 180)) /
@@ -55,7 +59,7 @@ describe("chooseZoom", () => {
   });
 
   it("より狭い地図では、200メートルを保つためにより広い範囲を写す", () => {
-    const wide = chooseZoom([ORIGIN], DEFAULT_MAP_WIDTH, DEFAULT_MAP_HEIGHT);
+    const wide = chooseZoom([ORIGIN], MAP_PIXELS.width, MAP_PIXELS.height);
     const narrow = chooseZoom([ORIGIN], 400, 200);
 
     expect(narrow).toBeLessThan(wide);
@@ -75,18 +79,18 @@ describe("chooseZoom", () => {
 describe("mapViewport", () => {
   it("2地点を中心に、指定した画素数の枠を返す", () => {
     const viewport = mapViewport([ORIGIN, ORIGIN_STOP], {
-      width: DEFAULT_MAP_WIDTH,
-      height: DEFAULT_MAP_HEIGHT,
+      width: MAP_PIXELS.width,
+      height: MAP_PIXELS.height,
     });
 
-    expect(viewport.width).toBe(DEFAULT_MAP_WIDTH);
-    expect(viewport.height).toBe(DEFAULT_MAP_HEIGHT);
+    expect(viewport.width).toBe(MAP_PIXELS.width);
+    expect(viewport.height).toBe(MAP_PIXELS.height);
     expect(viewport.left).toBeCloseTo(
-      viewport.centerX - DEFAULT_MAP_WIDTH / 2,
+      viewport.centerX - MAP_PIXELS.width / 2,
       6,
     );
     expect(viewport.top).toBeCloseTo(
-      viewport.centerY - DEFAULT_MAP_HEIGHT / 2,
+      viewport.centerY - MAP_PIXELS.height / 2,
       6,
     );
   });
@@ -176,5 +180,51 @@ describe("tileRange", () => {
     const rows = Math.ceil(700 / 256) + 1;
 
     expect(range.count).toBeLessThanOrEqual(columns * rows);
+  });
+});
+
+describe("mapPixelSize", () => {
+  it("紙面の枠の縦横比と画素の縦横比を一致させる", () => {
+    const pixels = mapPixelSize(MAP_FRAME);
+
+    expect(pixels.height / pixels.width).toBeCloseTo(
+      MAP_FRAME.height / MAP_FRAME.width,
+      2,
+    );
+    expect(pixels.width).toBe(MAP_PIXEL_WIDTH);
+  });
+
+  it("枠の幅547.28pt、高さ356.945ptでは、横1536画素・縦1002画素になる", () => {
+    expect(mapPixelSize({ width: 547.28, height: 356.945 })).toEqual({
+      width: 1536,
+      height: 1002,
+    });
+  });
+
+  it("横1536画素を下回らず、解像度を落とさない", () => {
+    for (const frame of [
+      { width: 547.28, height: 356.945 },
+      { width: 400, height: 400 },
+      { width: 547.28, height: 700 },
+    ]) {
+      expect(mapPixelSize(frame).width).toBe(MAP_PIXEL_WIDTH);
+    }
+  });
+
+  it("同じ距離を東西と南北に測ると、紙面の長さが同じになる", () => {
+    const pixels = mapPixelSize(MAP_FRAME);
+    const metersPerPixel = 156543.03392 * Math.cos((ORIGIN[1] * Math.PI) / 180);
+    const metersPerPtEastWest = (metersPerPixel / pixels.width) * MAP_FRAME.width;
+    const metersPerPtNorthSouth =
+      (metersPerPixel / pixels.height) * MAP_FRAME.height;
+
+    expect(metersPerPtNorthSouth / metersPerPtEastWest).toBeCloseTo(1, 3);
+  });
+
+  it("枠の高さが0でも例外にならず、正方形として扱う", () => {
+    const pixels = mapPixelSize({ width: 400, height: 0 });
+
+    expect(pixels.width).toBe(MAP_PIXEL_WIDTH);
+    expect(pixels.height).toBe(MAP_PIXEL_WIDTH);
   });
 });

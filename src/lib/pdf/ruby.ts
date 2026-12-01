@@ -6,23 +6,45 @@
  * 地名と停留所名は情報源の表記をそのまま置き、読みを推測しない。
  */
 
-/** 読みを持つ固定の文言。長い語から先に照合する。 */
-export const RUBY_READINGS: Readonly<Record<string, string>> = {
-  出発地: "しゅっぱつち",
-  目的地: "もくてきち",
-  停留所: "ていりゅうじょ",
-  乗り換え: "のりかえ",
-  乗車: "じょうしゃ",
-  降車: "こうしゃ",
-  乗換: "のりかえ",
-  所要: "しょよう",
-  行程: "こうてい",
-  徒歩: "とほ",
-  階段: "かいだん",
-  勾配: "こうばい",
-  坂道: "さかみち",
-  遠い: "とおい",
-  停: "てい",
+/**
+ * ルビを振る単位。`reading`を持つ区間にだけ読みを添え、持たない区間は
+ * 送り仮名として素の文字で組む。
+ */
+export interface RubyRun {
+  readonly text: string;
+  readonly reading?: string;
+}
+
+/**
+ * 読みを持つ固定の文言。長い語から先に照合する。
+ *
+ * 読みをどの字に割り当てるかは区間で示す。読みの文字列から送り仮名の位置を
+ * 推し量ると、同じ仮名を含む語で字を取り違える。
+ */
+export const RUBY_READINGS: Readonly<Record<string, readonly RubyRun[]>> = {
+  出発地: [{ text: "出発地", reading: "しゅっぱつち" }],
+  目的地: [{ text: "目的地", reading: "もくてきち" }],
+  停留所: [{ text: "停留所", reading: "ていりゅうじょ" }],
+  乗り換え: [
+    { text: "乗", reading: "の" },
+    { text: "り" },
+    { text: "換", reading: "か" },
+    { text: "え" },
+  ],
+  乗車: [{ text: "乗車", reading: "じょうしゃ" }],
+  降車: [{ text: "降車", reading: "こうしゃ" }],
+  乗換: [{ text: "乗換", reading: "のりかえ" }],
+  所要: [{ text: "所要", reading: "しょよう" }],
+  行程: [{ text: "行程", reading: "こうてい" }],
+  徒歩: [{ text: "徒歩", reading: "とほ" }],
+  階段: [{ text: "階段", reading: "かいだん" }],
+  勾配: [{ text: "勾配", reading: "こうばい" }],
+  坂道: [{ text: "坂道", reading: "さかみち" }],
+  遠い: [
+    { text: "遠", reading: "とお" },
+    { text: "い" },
+  ],
+  停: [{ text: "停", reading: "てい" }],
 };
 
 const TERMS = Object.keys(RUBY_READINGS).sort(
@@ -41,21 +63,32 @@ export interface RubySegment {
  */
 export function rubySegments(text: string): RubySegment[] {
   const segments: RubySegment[] = [];
+  const push = (segment: RubySegment): void => {
+    const last = segments[segments.length - 1];
+    if (
+      segment.ruby === undefined &&
+      last !== undefined &&
+      last.ruby === undefined
+    ) {
+      segments[segments.length - 1] = { text: last.text + segment.text };
+      return;
+    }
+    segments.push(segment);
+  };
   let index = 0;
   while (index < text.length) {
     const term = TERMS.find((candidate) => text.startsWith(candidate, index));
     if (term === undefined) {
-      const last = segments[segments.length - 1];
-      const character = text[index];
-      if (last !== undefined && last.ruby === undefined) {
-        segments[segments.length - 1] = { text: last.text + character };
-      } else {
-        segments.push({ text: character });
-      }
+      const character = String.fromCodePoint(text.codePointAt(index) ?? 0);
+      push({ text: character });
       index += character.length;
       continue;
     }
-    segments.push({ text: term, ruby: RUBY_READINGS[term] });
+    for (const run of RUBY_READINGS[term]) {
+      push(run.reading === undefined
+        ? { text: run.text }
+        : { text: run.text, ruby: run.reading });
+    }
     index += term.length;
   }
   return segments;

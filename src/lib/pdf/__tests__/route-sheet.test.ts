@@ -289,19 +289,22 @@ describeIfFonts("1ページ目の内容", () => {
     });
     const ruby = rubyText(pdf);
 
-    expect(ruby).toContain("とおい");
+    expect(ruby).toContain("とお");
     expect(ruby).toContain("かいだん");
     expect(ruby).toContain("さかみち");
 
     const page = extractText(pdf).filter((item) => item.page === 1);
-    const far = page.filter((item) => item.text === "遠い");
-    const reading = page.filter((item) => item.text === "とおい");
+    const far = page.filter((item) => item.text === "遠");
+    const okurigana = page.filter((item) => item.text === "い");
+    const reading = page.filter((item) => item.text === "とお");
     const stop = page.filter((item) => item.text === "停");
 
     expect(far).toHaveLength(1);
+    expect(okurigana).toHaveLength(1);
     expect(reading).toHaveLength(1);
     expect(stop).toHaveLength(1);
     expect(reading[0].y).toBeGreaterThan(far[0].y);
+    expect(reading[0].x).toBeLessThan(okurigana[0].x);
   });
 
   it("地点行の時刻を徒歩時間だけ加減する", async () => {
@@ -432,6 +435,11 @@ describeIfFonts("1ページ目の内容", () => {
     expect(text).toContain("ここで乗り換え");
     expect(text).toContain("一番町交差点");
     expect(text).toContain("富士見ルート");
+
+    const page = extractText(pdf).filter((item) => item.page === 1);
+    const readings = page.filter((item) => item.text === "の" || item.text === "か");
+
+    expect(readings.map((item) => item.text)).toEqual(["の", "か"]);
   });
 
   it("乗換の停留所名を1度だけ組み、待ち時間を分で示す", async () => {

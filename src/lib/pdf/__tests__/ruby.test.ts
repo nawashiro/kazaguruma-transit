@@ -21,7 +21,32 @@ describe("rubySegments", () => {
   it("長い語を先に照合する", () => {
     const segments = rubySegments("乗り換え");
 
-    expect(segments).toEqual([{ text: "乗り換え", ruby: "のりかえ" }]);
+    expect(segments.map((segment) => segment.text).join("")).toBe("乗り換え");
+    expect(segments.filter((segment) => segment.ruby !== undefined)).toEqual([
+      { text: "乗", ruby: "の" },
+      { text: "換", ruby: "か" },
+    ]);
+  });
+
+  it("送り仮名を読みに含めず、漢字の部分だけに振る", () => {
+    const segments = rubySegments("遠い");
+
+    expect(segments).toEqual([
+      { text: "遠", ruby: "とお" },
+      { text: "い" },
+    ]);
+  });
+
+  it("2つの漢字の間に送り仮名があれば、漢字ごとに振る", () => {
+    const segments = rubySegments("ここで乗り換え");
+
+    expect(segments).toEqual([
+      { text: "ここで" },
+      { text: "乗", ruby: "の" },
+      { text: "り" },
+      { text: "換", ruby: "か" },
+      { text: "え" },
+    ]);
   });
 
   it("読みを持たない字は1つの区間にまとめる", () => {
@@ -45,9 +70,29 @@ describe("stripRuby", () => {
 
 describe("RUBY_READINGS", () => {
   it("読みはひらがなだけで書く", () => {
-    for (const [term, reading] of Object.entries(RUBY_READINGS)) {
+    for (const [term, runs] of Object.entries(RUBY_READINGS)) {
       expect(term).not.toBe("");
-      expect(reading).toMatch(/^[\u3041-\u3096ー]+$/u);
+      expect(runs.map((run) => run.text).join("")).toBe(term);
+      for (const run of runs) {
+        if (run.reading === undefined) {
+          continue;
+        }
+        expect(run.reading).toMatch(/^[\u3041-\u3096ー]+$/u);
+      }
+    }
+  });
+
+  it("読みを持つ区間が1つ以上ある", () => {
+    for (const runs of Object.values(RUBY_READINGS)) {
+      expect(runs.some((run) => run.reading !== undefined)).toBe(true);
+    }
+  });
+
+  it("区間は空にしない", () => {
+    for (const runs of Object.values(RUBY_READINGS)) {
+      for (const run of runs) {
+        expect(run.text).not.toBe("");
+      }
     }
   });
 });

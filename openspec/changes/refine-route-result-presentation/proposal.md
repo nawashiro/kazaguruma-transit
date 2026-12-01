@@ -9,7 +9,7 @@
 - 紙面の出発地と目的地の行は、役割の語、地点表記、住所を同じ行に続けて組む。住所を次の行へ送らない。
 - 紙面の乗換の乗車の行は、1回目の乗車と同じく乗車停留所名を書き、路線名を独立した行に置く。
 - **BREAKING**（紙面）: 乗換の停留所名を1度だけ置く規則をやめ、降車の行と乗車の行の両方に置く。Webの結果ページと同じ並びになる。
-- 結果ページの経路の行は、地点の表記と時刻を1行の両端に置く。行の幅を目的地の写真の幅（本文の列の3分の2）に合わせ、時刻の右端を写真の右端と同じ縦線に揃える。狭い画面では本文の列いっぱいにする。
+- 結果ページの経路の行は、地点の表記と時刻を1行の両端に置く。時刻の右端を目的地の写真の右端と同じ縦線に揃える。行の幅は写真の幅ではなく、写真の幅から経路図の丸の列と行の余白を引いた値にする。狭い画面では本文の列いっぱいにする。
 - 結果ページの目的地の施設情報は、「車いす情報」と「バリアフリー情報」の見出しを、施設名の`h2`の次の階層に応じた18pxにする。施設詳細の`h2`は20pxのまま変えない。
 - `data/destinations.json`へ麹町出張所（`urn:uuid:01a22420-b243-7834-8f5a-3c2bcf97645b`）を加え、`includeInRouteForm: true`で掲載する。「役場支所及び出張所」の掲載が5件から6件、全体の掲載が29件から30件になる。
 - ビルド後の件数を記した`docs/how-to/update-location-data.md`を、実測に合わせて直す。いまの記述は場所91件・掲載36件・カテゴリ9件で、生成物の29件・6件とずれている。
@@ -29,7 +29,7 @@
 
 ## Impact
 
-- 変更: `src/lib/pdf/route-sheet.ts`（地点の行の組み立て、乗換の乗車の行）、`src/components/features/StopTimeDisplay.tsx`（行の幅と時刻の位置）、`src/components/features/BarrierAccessibility.tsx`（見出しの大きさ）、`data/destinations.json`、`docs/how-to/update-location-data.md`。
+- 変更: `src/lib/pdf/route-sheet.ts`（地点の行の組み立て、乗換の乗車の行）、`src/components/features/StopTimeDisplay.tsx`（行の右端の位置）、`src/components/features/BarrierAccessibility.tsx`（見出しの大きさ）、`data/destinations.json`、`docs/how-to/update-location-data.md`。
 - 生成: `public/generated/location-data.json`（ビルド生成物、追跡外）。
 - 検査: `src/lib/pdf/__tests__/route-sheet.test.ts`、`src/components/features/__tests__/StopTimeDisplay.test.tsx`、`src/components/features/__tests__/BarrierAccessibility.test.tsx`、`src/components/features/__tests__/IntegratedRouteDisplay.test.tsx`。
 - 変えない: 経路検索の判断、紙面の警告の文言と並び、施設詳細の見出しの大きさ、地点索引と施設データの取得。

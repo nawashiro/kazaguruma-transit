@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import StopTimeDisplay from "../StopTimeDisplay";
+import StopTimeDisplay, { ROUTE_ROW_WIDTH_CLASS } from "../StopTimeDisplay";
 
 it("時刻をテーマ本文色と背景色の組み合わせで表示する", () => {
   render(<StopTimeDisplay stopName="千代田区役所" time="09時57分" dateTime="09:57:00" />);
@@ -56,7 +56,7 @@ it("地点表記を折り返し、時刻は折り返さない", () => {
   expect(label?.parentElement).toHaveClass("text-base");
 });
 
-it("広い画面では行の幅を写真の幅に揃え、時刻を右端に置く", () => {
+it("広い画面では行の右端を写真の右端に揃え、幅は写真より狭くする", () => {
   render(<StopTimeDisplay stopName="千代田区役所" time="09時57分" />);
 
   const row = screen.getByText("千代田区役所").closest(".flex");
@@ -64,8 +64,8 @@ it("広い画面では行の幅を写真の幅に揃え、時刻を右端に置�
     throw new Error("expected the row");
   }
 
-  expect(row).toHaveClass("w-full", "sm:w-2/3");
-  expect(row).toHaveClass("justify-between");
-  expect(row).not.toHaveClass("sm:w-72", "w-72");
+  expect(row).toHaveClass("w-full", "justify-between");
+  expect(row).toHaveClass(ROUTE_ROW_WIDTH_CLASS);
+  expect(row).not.toHaveClass("sm:w-2/3", "sm:w-72");
   expect(screen.getByText("千代田区役所").closest("div")).toHaveClass("flex-1");
 });

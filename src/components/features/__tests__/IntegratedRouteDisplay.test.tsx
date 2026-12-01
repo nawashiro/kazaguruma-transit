@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import IntegratedRouteDisplay from "../IntegratedRouteDisplay";
 import { LocationImageFigure } from "../LocationImageFigure";
+import { ROUTE_ROW_WIDTH_CLASS } from "../StopTimeDisplay";
 
 const STEPS_BADGE = "階段";
 const STEPS_DESCRIPTION = "この道には1つ以上の階段があります。";
@@ -300,7 +301,7 @@ describe("IntegratedRouteDisplay", () => {
     }
   });
 
-  it("経路の行の幅を目的地の写真の幅に揃える", () => {
+  it("経路の行の右端を写真の右端に届かせ、幅は写真より狭くする", () => {
     const { container } = render(
       <IntegratedRouteDisplay
         originStop={mockOriginStop}
@@ -316,7 +317,12 @@ describe("IntegratedRouteDisplay", () => {
 
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) {
-      expect(row).toHaveClass("w-full", "sm:w-2/3", "justify-between");
+      expect(row).toHaveClass(
+        "w-full",
+        ROUTE_ROW_WIDTH_CLASS,
+        "justify-between",
+      );
+      expect(row).not.toHaveClass("sm:w-2/3");
     }
   });
 

@@ -14,9 +14,9 @@
 
 ## 3. 結果ページの行の幅と時刻の位置
 
-- [x] 3.1 `src/components/features/__tests__/StopTimeDisplay.test.tsx`へ、行の幅が広い画面で本文の列の3分の2になり、時刻が行の右端に置かれることを確かめる検査を加え、失敗することを確認する。
-- [x] 3.2 `src/components/features/StopTimeDisplay.tsx`の外側の`div`の幅を`sm:w-72`から`sm:w-2/3`へ変え、地点の列を`flex-1`のまま残す。3.1の検査が通ることを確認する。
-- [x] 3.3 `src/components/features/__tests__/IntegratedRouteDisplay.test.tsx`へ、写真のある目的地の経路で、行の幅と`LocationImageFigure`の写真の幅が同じ指定になることを確かめる検査を加え、通ることを確認する。
+- [x] 3.1 `src/components/features/__tests__/StopTimeDisplay.test.tsx`へ、行の右端が広い画面で写真の右端に揃い、幅が写真より狭くなることを確かめる検査を加え、失敗することを確認する。
+- [x] 3.2 `src/components/features/StopTimeDisplay.tsx`の外側の`div`の幅を`sm:w-72`から、写真の幅から丸の列と余白を引いた`ROUTE_ROW_WIDTH_CLASS`へ変え、地点の列を`flex-1`のまま残す。3.1の検査が通ることを確認する。
+- [x] 3.3 `src/components/features/__tests__/IntegratedRouteDisplay.test.tsx`へ、経路のすべての行が`ROUTE_ROW_WIDTH_CLASS`を持ち、`justify-between`で時刻を右端に置くことを確かめる検査を加え、通ることを確認する。
 
 ## 4. 目的地の施設情報の見出しの大きさ
 
@@ -35,7 +35,7 @@
 
 - [x] 6.1 `npm run test:unit`と`npm run test:server`を実行し、既存の検査を含めて通ることを確認する。
 - [x] 6.2 `docs/how-to/printed-pdf.md`の紙面の確認項目を、地点の行の住所と乗換の乗車の行の変更に合わせて直す。
-- [x] 6.3 開発サーバーで、麹町出張所を目的地に選んだ経路の結果ページを開き、行の幅、時刻の右端、`車いす情報`の文字の大きさをブラウザの算出値で確かめる。あわせて「よく利用される施設から選択」の「役場支所及び出張所」に麹町出張所が出ることを確認する。
+- [x] 6.3 開発サーバーで、麹町出張所を目的地に選んだ経路の結果ページを開き、時刻の右端と写真の右端が複数の画面幅で一致すること、`車いす情報`の文字の大きさをブラウザの算出値で確かめる。あわせて「よく利用される施設から選択」の「役場支所及び出張所」に麹町出張所が出ることを確認する。
 
 ## Workflow follow-up
 

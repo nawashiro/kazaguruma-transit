@@ -17,22 +17,22 @@
     "description": "施設名と座標、バリアフリー情報のwheelchairタグ、電話・ウェブサイト・営業時間の抽出元。地点検索の名前索引と、経路検索の徒歩ネットワーク（歩行可能な道とその接続）の抽出元でもあります。徒歩ネットワークは徒歩距離と地図の徒歩経路に使います。印刷用PDFの地図タイルの原データでもあります。WheelMapまたはOpenStreetMapで確認・更新できます。"
   },
   {
-    "id": "openfreemap",
-    "name": "OpenFreeMap",
-    "provider": "Zsolt Ero",
-    "licenseName": "MIT",
-    "licenseUrl": "https://github.com/hyperknot/openfreemap/blob/main/LICENSE.md",
-    "sourceUrl": "https://openfreemap.org/",
-    "description": "印刷用PDFの地図タイルとスタイルの配信元。タイルのスキーマはOpenMapTiles、データはOpenStreetMapに由来します。"
+    "id": "biz-ud-gothic",
+    "name": "BIZ UDGothic",
+    "provider": "モリサワ",
+    "licenseName": "OFL 1.1",
+    "licenseUrl": "https://scripts.sil.org/OFL",
+    "sourceUrl": "https://github.com/googlefonts/morisawa-biz-ud-gothic",
+    "description": "印刷用PDFの本文と見出しに使うユニバーサルデザインの和文書体。ビルド時に取得し、紙面へ埋め込みます。"
   },
   {
-    "id": "openmaptiles",
-    "name": "OpenMapTiles",
-    "provider": "MapTiler",
-    "licenseName": "BSD-3-Clause",
-    "licenseUrl": "https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md",
-    "sourceUrl": "https://www.openmaptiles.org/",
-    "description": "印刷用PDFの地図タイルが使うベクタタイルのスキーマ。OpenFreeMapのPositronスタイルもこのスキーマに基づきます。"
+    "id": "noto-sans-cjk-jp",
+    "name": "Noto Sans CJK JP",
+    "provider": "Google",
+    "licenseName": "OFL 1.1",
+    "licenseUrl": "https://scripts.sil.org/OFL",
+    "sourceUrl": "https://github.com/notofonts/noto-cjk",
+    "description": "印刷用PDFで、BIZ UDGothicが字形を持たない文字を補う書体。ビルド時に取得し、紙面へ埋め込みます。"
   },
   {
     "id": "chiyoda-town-geojson",

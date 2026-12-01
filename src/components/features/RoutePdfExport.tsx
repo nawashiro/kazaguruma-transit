@@ -17,6 +17,8 @@ interface StopInfo {
   stop_lon?: number;
   lat?: number;
   lng?: number;
+  /** 徒歩ネットワークから求めた徒歩時間（分）。紙面の地点行の時刻に使う。 */
+  walkingTimeMinutes?: number;
 }
 
 interface RouteInfo {

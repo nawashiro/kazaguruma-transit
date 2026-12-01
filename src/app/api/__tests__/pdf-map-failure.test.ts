@@ -23,38 +23,24 @@ jest.mock("@/lib/api/rate-limit-middleware", () => ({
   appRouterRateLimitMiddleware: async () => undefined,
 }));
 
-const launch = jest.fn();
-const waitForNetworkIdle = jest.fn();
-const pdf = jest.fn();
-const setContent = jest.fn();
-const pageClose = jest.fn();
-const browserClose = jest.fn();
-const addStyleTag = jest.fn();
-const addScriptTag = jest.fn();
-const evaluate = jest.fn();
+const renderRouteSheet = jest.fn();
 
-jest.mock("puppeteer", () => ({
-  __esModule: true,
-  default: { launch: (...args: unknown[]) => launch(...args) },
+jest.mock("@/lib/pdf/route-sheet", () => ({
+  renderRouteSheet: (...args: unknown[]) => renderRouteSheet(...args),
 }));
 
-function createBrowser() {
-  const page = {
-    setDefaultNavigationTimeout: jest.fn(),
-    setDefaultTimeout: jest.fn(),
-    setContent: (...args: unknown[]) => setContent(...args),
-    waitForNetworkIdle: (...args: unknown[]) => waitForNetworkIdle(...args),
-    addStyleTag: (...args: unknown[]) => addStyleTag(...args),
-    addScriptTag: (...args: unknown[]) => addScriptTag(...args),
-    evaluate: (...args: unknown[]) => evaluate(...args),
-    pdf: (...args: unknown[]) => pdf(...args),
-    close: (...args: unknown[]) => pageClose(...args),
-  };
-  return {
-    newPage: jest.fn().mockResolvedValue(page),
-    close: (...args: unknown[]) => browserClose(...args),
-  };
-}
+jest.mock("@/lib/pdf/map-tiles", () => ({
+  createTileFetcher: () => ({ tile: async () => Buffer.from(""), fetched: 0 }),
+}));
+
+jest.mock("@/lib/pdf/font-paths", () => ({
+  resolvePrintFontDirectory: () => "/tmp/fonts",
+}));
+
+jest.mock("@/lib/pdf/tile-paths", () => ({
+  PRINT_MAP_TIMEOUT_MS: 50,
+  resolvePrintTileDirectory: () => "/tmp/tiles",
+}));
 
 const routeRequest = {
   originStop: {
@@ -81,90 +67,74 @@ const routeRequest = {
       routeTextColor: "#ffffff",
     },
   ],
-  type: "direct",
+  type: "direct" as const,
   transfers: 0,
   originLat: 35.6901,
   originLng: 139.7499,
   destLat: 35.6999,
   destLng: 139.7601,
+  walkPaths: {
+    originToStop: [
+      [139.7499, 35.6901],
+      [139.7532, 35.6941],
+    ] as Array<[number, number]>,
+  },
 };
 
-function createRequest(body: unknown): NextRequest {
-  return {
+async function callPost(body: unknown): Promise<Response> {
+  const { POST } = await import("@/app/api/pdf/generate/route");
+  const request = {
     json: async () => body,
-    headers: new Headers({ "content-type": "application/json" }),
   } as unknown as NextRequest;
+  return POST(request);
 }
 
-async function callPost(body: unknown) {
-  const { POST } = await import("../pdf/generate/route");
-  return POST(createRequest(body));
-}
-
-describe("POST /api/pdf/generate の地図失敗", () => {
+describe("PDF生成APIの地図の失敗", () => {
   beforeEach(() => {
-    jest.clearAllMocks();
-    launch.mockResolvedValue(createBrowser());
-    setContent.mockResolvedValue(undefined);
-    waitForNetworkIdle.mockResolvedValue(undefined);
-    addStyleTag.mockResolvedValue(undefined);
-    addScriptTag.mockResolvedValue(undefined);
-    pageClose.mockResolvedValue(undefined);
-    browserClose.mockResolvedValue(undefined);
-    pdf.mockResolvedValue(Buffer.from("%PDF-1.4"));
+    renderRouteSheet.mockReset();
   });
 
-  it("地図の描画に失敗したらPDFを返さず500を返す", async () => {
-    evaluate.mockResolvedValue({
-      ok: false,
-      failed: [
-        { id: "origin", reason: "timeout" },
-        { id: "destination", reason: "timeout" },
-      ],
-    });
+  it("地図を描けないときはPDFを返さず、日本語のエラーを返す", async () => {
+    renderRouteSheet.mockRejectedValue(
+      new Error("地図タイルを取得できません: 503"),
+    );
 
     const response = await callPost(routeRequest);
 
     expect(response.status).toBe(500);
-    expect(pdf).not.toHaveBeenCalled();
     const body = (await response.json()) as { success: boolean; error: string };
     expect(body.success).toBe(false);
     expect(body.error).toContain("PDFを生成できませんでした");
+    expect(response.headers.get("content-type")).not.toBe("application/pdf");
   });
 
-  it("地図が1枚だけ失敗しても部分的なPDFを返さない", async () => {
-    evaluate.mockResolvedValue({
-      ok: false,
-      failed: [{ id: "destination", reason: "map-error" }],
-    });
+  it("地図の描画が上限時間を超えたらエラーを返す", async () => {
+    renderRouteSheet.mockImplementation(
+      () => new Promise(() => undefined) as Promise<Buffer>,
+    );
 
     const response = await callPost(routeRequest);
 
     expect(response.status).toBe(500);
-    expect(pdf).not.toHaveBeenCalled();
-  });
-
-  it("MapLibreを読み込めない場合もPDFを返さない", async () => {
-    addScriptTag.mockRejectedValueOnce(new Error("injection failed"));
-
-    const response = await callPost(routeRequest);
-
-    expect(response.status).toBe(500);
-    expect(pdf).not.toHaveBeenCalled();
+    const body = (await response.json()) as { error: string };
+    expect(body.error).toContain("PDFを生成できませんでした");
   });
 
   it("地図を描けたときはPDFを返す", async () => {
-    evaluate.mockResolvedValue({ ok: true, failed: [] });
+    renderRouteSheet.mockResolvedValue(Buffer.from("%PDF-1.7 test"));
 
     const response = await callPost(routeRequest);
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("application/pdf");
-    expect(pdf).toHaveBeenCalledTimes(1);
+    expect(response.headers.get("cache-control")).toBe("no-cache");
+    expect(response.headers.get("content-disposition")).toContain(
+      encodeURIComponent("出発"),
+    );
   });
 
-  it("経路がないPDFは地図を描かずに返す", async () => {
-    evaluate.mockResolvedValue({ ok: true, failed: [] });
+  it("経路がないときは地図を作らずに1ページのPDFを返す", async () => {
+    renderRouteSheet.mockResolvedValue(Buffer.from("%PDF-1.7 test"));
 
     const response = await callPost({
       ...routeRequest,
@@ -173,7 +143,28 @@ describe("POST /api/pdf/generate の地図失敗", () => {
     });
 
     expect(response.status).toBe(200);
-    expect(addScriptTag).not.toHaveBeenCalled();
-    expect(pdf).toHaveBeenCalledTimes(1);
+    const options = renderRouteSheet.mock.calls[0][1] as { withMap: boolean };
+    expect(options.withMap).toBe(false);
+  });
+
+  it("必須データが欠けていれば400を返し、描画しない", async () => {
+    const response = await callPost({ routes: [] });
+
+    expect(response.status).toBe(400);
+    expect(renderRouteSheet).not.toHaveBeenCalled();
+  });
+
+  it("JSONとして読めなければ400を返す", async () => {
+    const { POST } = await import("@/app/api/pdf/generate/route");
+    const request = {
+      json: async () => {
+        throw new Error("invalid");
+      },
+    } as unknown as NextRequest;
+
+    const response = await POST(request);
+
+    expect(response.status).toBe(400);
+    expect(renderRouteSheet).not.toHaveBeenCalled();
   });
 });

@@ -1,169 +1,32 @@
 import { describe, expect, it } from "@jest/globals";
-import { generateRouteHTML } from "@/lib/pdf/route-html";
-import { buildPrintMapDrawing } from "@/lib/pdf/print-map";
-import { collectPrintMapLegs } from "@/lib/pdf/route-html";
-import { getWalkNetwork, prepareWalkSearch, walkLeg } from "@/lib/transit/walk-network";
 
+import type { GeneratePdfRequest } from "@/lib/pdf/request";
+import { formatSheetDate, formatSheetTime } from "@/lib/pdf/request";
+
+/**
+ * PDF生成の入力契約。経路の意味を持つ項目は必須で、地点の表記や徒歩の
+ * 折れ線は任意。経路検索の結果から組み立てる形を写す。
+ */
 describe("PDF route input contract", () => {
-  it("keeps legacy fields optional while requiring route meaning fields", () => {
-    const request = {
+  it("経路の意味を持つ項目を必須にし、任意の項目を欠いても受け付けられる", () => {
+    const request: GeneratePdfRequest = {
       originStop: { stopId: "origin", stopName: "出発", distance: 0 },
       destinationStop: { stopId: "destination", stopName: "到着", distance: 0 },
       routes: [],
-      type: "none" as const,
+      type: "none",
       transfers: 0,
-      departures: undefined,
-      message: undefined,
     };
+
     expect(request.originStop.stopId).toBe("origin");
     expect(request.type).toBe("none");
-    expect(request).toHaveProperty("departures");
-    expect(request).toHaveProperty("message");
+    expect(request.walkPaths).toBeUndefined();
+    expect(request.memoData).toBeUndefined();
   });
 
-  it("徒歩区間の折れ線を任意の項目として受け付ける", async () => {
-    const base = {
-      originStop: {
-        stopId: "origin",
-        stopName: "出発",
-        distance: 100,
-        stop_lat: 35.6941,
-        stop_lon: 139.7532,
-      },
-      destinationStop: {
-        stopId: "destination",
-        stopName: "到着",
-        distance: 100,
-        stop_lat: 35.6925,
-        stop_lon: 139.7559,
-      },
-      routes: [
-        {
-          routeId: "000001",
-          routeName: "麹町ルート",
-          routeShortName: "",
-          routeLongName: "麹町ルート",
-          routeColor: "#000000",
-          routeTextColor: "#ffffff",
-        },
-      ],
-      type: "direct" as const,
-      transfers: 0,
-      originLat: 35.6901,
-      originLng: 139.7499,
-      destLat: 35.6999,
-      destLng: 139.7601,
-    };
-
-    const withoutPaths = await generateRouteHTML(base);
-    const withPaths = await generateRouteHTML({
-      ...base,
-      walkPaths: {
-        originToStop: [
-          [139.7499, 35.6901],
-          [139.7532, 35.6941],
-        ],
-        stopToDestination: [
-          [139.7559, 35.6925],
-          [139.7599, 35.6999],
-        ],
-      },
-    });
-
-    const stripMapArea = (html: string) =>
-      html.replace(/<div class="print-map-frame">[\s\S]*?<\/p>\s*<\/div>/g, "");
-    expect(stripMapArea(withPaths)).toBe(stripMapArea(withoutPaths));
-  });
-});
-
-describe("徒歩経路の折れ線", () => {
-  const base = {
-    originStop: {
-      stopId: "origin",
-      stopName: "出発",
-      distance: 100,
-      stop_lat: 35.6941,
-      stop_lon: 139.7532,
-    },
-    destinationStop: {
-      stopId: "destination",
-      stopName: "到着",
-      distance: 100,
-      stop_lat: 35.6925,
-      stop_lon: 139.7559,
-    },
-    routes: [
-      {
-        routeId: "000001",
-        routeName: "麹町ルート",
-        routeShortName: "",
-        routeLongName: "麹町ルート",
-        routeColor: "#000000",
-        routeTextColor: "#ffffff",
-      },
-    ],
-    type: "direct" as const,
-    transfers: 0,
-    originLat: 35.6901,
-    originLng: 139.7499,
-    destLat: 35.6999,
-    destLng: 139.7601,
-  };
-
-  it("折れ線を渡すと地図がその折れ線に沿った実線になる", async () => {
-    const legs = collectPrintMapLegs({
-      ...base,
-      walkPaths: {
-        originToStop: [
-          [139.7499, 35.6901],
-          [139.7515, 35.6918],
-          [139.7532, 35.6941],
-        ],
-      },
-    });
-    const origin = legs.find((leg) => leg.id === "origin");
-    const drawing = buildPrintMapDrawing(origin!);
-
-    expect(drawing.hasLine).toBe(true);
-    expect(drawing.path).toHaveLength(3);
-  });
-
-  it("折れ線を渡さないと線を描かない", async () => {
-    const legs = collectPrintMapLegs(base);
-    const origin = legs.find((leg) => leg.id === "origin");
-    const drawing = buildPrintMapDrawing(origin!);
-
-    expect(drawing.hasLine).toBe(false);
-    expect(drawing.path).toEqual([]);
-  });
-});
-
-describe("麹町出張所を目的地にした地図", () => {
-  it("降車停留所から目的地までの折れ線が1点になり、往復の線を描かない", () => {
-    const graph = getWalkNetwork();
-    const stop = { lat: 35.68577, lng: 139.739865 };
-    const destination = { lat: 35.6857645, lng: 139.7398931 };
-    const leg = walkLeg(graph, prepareWalkSearch(graph, stop), destination);
-
-    expect(leg).not.toBeNull();
-    const path = (leg as NonNullable<typeof leg>).path;
-    expect(path).toEqual([[139.740246, 35.685814]]);
-
-    const legs = collectPrintMapLegs({
-      originStop: {
-        stopId: "STP_000001_008",
-        stopName: "麹町出張所",
-        distance: 67,
-        stop_lat: stop.lat,
-        stop_lon: stop.lng,
-      },
-      destinationStop: {
-        stopId: "STP_000001_008",
-        stopName: "麹町出張所",
-        distance: 67,
-        stop_lat: stop.lat,
-        stop_lon: stop.lng,
-      },
+  it("徒歩区間の折れ線を任意の項目として受け付ける", () => {
+    const request: GeneratePdfRequest = {
+      originStop: { stopId: "origin", stopName: "出発", distance: 100 },
+      destinationStop: { stopId: "destination", stopName: "到着", distance: 100 },
       routes: [
         {
           routeId: "000001",
@@ -176,17 +39,49 @@ describe("麹町出張所を目的地にした地図", () => {
       ],
       type: "direct",
       transfers: 0,
-      originLat: stop.lat,
-      originLng: stop.lng,
-      destLat: destination.lat,
-      destLng: destination.lng,
-      walkPaths: { originToStop: path, stopToDestination: path },
-    });
+      walkPaths: {
+        originToStop: [
+          [139.7499, 35.6901],
+          [139.7532, 35.6941],
+        ],
+        stopToDestination: [
+          [139.7559, 35.6925],
+          [139.7599, 35.6999],
+        ],
+      },
+    };
 
-    const destinationLeg = buildPrintMapDrawing(
-      legs.find((entry) => entry.id === "destination")!,
-    );
-    expect(destinationLeg.hasLine).toBe(false);
-    expect(destinationLeg.path).toHaveLength(1);
+    expect(request.walkPaths?.originToStop).toHaveLength(2);
+    expect(request.walkPaths?.stopToDestination).toHaveLength(2);
+  });
+
+  it("地点の表記と徒歩の距離を任意の項目として受け付ける", () => {
+    const request: GeneratePdfRequest = {
+      originStop: { stopId: "origin", stopName: "出発", distance: 100 },
+      destinationStop: { stopId: "destination", stopName: "到着", distance: 100 },
+      routes: [],
+      type: "none",
+      transfers: 0,
+      originPlace: { label: "一番町1-2", address: "千代田区一番町1-2" },
+      destinationPlace: { label: "千代田区役所" },
+      originWalkMeters: 320,
+      destinationWalkMeters: 240,
+      originWalkHasSteps: true,
+      destinationWalkHasSteepSlope: true,
+    };
+
+    expect(request.originPlace?.address).toBe("千代田区一番町1-2");
+    expect(request.originWalkMeters).toBe(320);
+    expect(request.originWalkHasSteps).toBe(true);
+  });
+});
+
+describe("紙面の表記", () => {
+  it("日付を和文で組む", () => {
+    expect(formatSheetDate("2026-12-01T08:00")).toBe("2026年12月1日（火）");
+  });
+
+  it("時刻から秒を落とす", () => {
+    expect(formatSheetTime("08:45:00")).toBe("8:45");
   });
 });

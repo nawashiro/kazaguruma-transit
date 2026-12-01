@@ -76,7 +76,7 @@ describe("dependency security", () => {
     ).toBe(true);
     expect(
       isVersionAtLeast(
-        getDeclaredMinimumVersion(packageJson.dependencies?.puppeteer),
+        getDeclaredMinimumVersion(packageJson.devDependencies?.puppeteer),
         "25.10.0"
       )
     ).toBe(true);
@@ -118,15 +118,13 @@ describe("dependency security", () => {
     ).toBe(true);
   });
 
-  it("declares the patched print-map and image-optimization dependencies", () => {
+  it("declares the patched PDF and image-optimization dependencies", () => {
     const packageJson = readPackageManifest(join(__dirname, "..", "package.json"));
 
-    expect(
-      isVersionAtLeast(
-        getDeclaredMinimumVersion(packageJson.dependencies?.["maplibre-gl"]),
-        "6.4.1"
-      )
-    ).toBe(true);
+    expect(packageJson.dependencies).toHaveProperty("pdfkit");
+    expect(packageJson.dependencies).not.toHaveProperty("maplibre-gl");
+    expect(packageJson.dependencies).not.toHaveProperty("puppeteer");
+    expect(packageJson.devDependencies).toHaveProperty("puppeteer");
     expect(
       isVersionAtLeast(
         getDeclaredMinimumVersion(packageJson.dependencies?.next),
@@ -141,14 +139,11 @@ describe("dependency security", () => {
     ).toBe(true);
   });
 
-  it("resolves the patched print-map and image-optimization dependencies", () => {
-    const maplibreGlVersion = readInstalledPackageVersion("maplibre-gl");
-
-    expect(maplibreGlVersion).toBeDefined();
-    expect(isVersionAtLeast(maplibreGlVersion, "6.4.1")).toBe(true);
-    expect(isVersionAtLeast(readInstalledPackageVersion("next"), "15.5.29")).toBe(
-      true
-    );
+  it("resolves the installed PDF and image-optimization dependencies", () => {
+    expect(readInstalledPackageVersion("pdfkit")).toBeDefined();
+    expect(
+      isVersionAtLeast(readInstalledPackageVersion("next"), "15.5.29")
+    ).toBe(true);
   });
 
   it("resolves the effect used by the Prisma CLI to a patched version", () => {

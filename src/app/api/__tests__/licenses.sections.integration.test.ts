@@ -13,13 +13,13 @@ describe("GET /api/licenses section mapping", () => {
     expect(data.openData.length).toBeGreaterThan(0);
   });
 
-  it("lists the sources of the printed map", async () => {
+  it("lists the sources and fonts of the printed sheet", async () => {
     const response = await GET();
     const data = await response.json();
     const ids = data.openData.map((entry: { id: string }) => entry.id);
 
     expect(ids).toContain("openstreetmap");
-    expect(ids).toContain("openfreemap");
-    expect(ids).toContain("openmaptiles");
+    expect(ids).not.toContain("openfreemap");
+    expect(ids).not.toContain("openmaptiles");
   });
 });

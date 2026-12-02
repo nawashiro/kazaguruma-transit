@@ -39,7 +39,7 @@
 
 - [x] 6.1 `npm test` を実行し、unit と server の両プロジェクトが通ることを確かめる
 - [x] 6.2 `npm run build` を実行し、`.next/server/app/usage.html` と `.next/server/app/beginners-guide.html` が生成され、本文、目次、見出しの中身がMarkdownの内容と一致することを確かめる
-- [x] 6.3 ビルド済みの `/usage` と `/beginners-guide` のHTMLを検査し、見出しがh1の下にh2だけで並ぶこと、目次の全リンクが実在する `id` を指すこと、画像すべてに `alt` があること、`html` の `lang` が `ja` であることを確かめる。`npm run accessibility` はこの環境では実行できない。Chromeの共有ライブラリ `libatk-1.0.so.0` が無く、PuppeteerのChromeが起動しないため。代替として `src/app/__tests__/color-compliance.test.ts` と `font-size-compliance.test.ts` を実行し、通ることを確かめる
+- [x] 6.3 PodmanのrootlessコンテナにChromiumを入れ、`LIGHTHOUSE_BASE_URL=http://127.0.0.1:3300`で`scripts/accessibility-audit.ts --strict`を実行する。`/usage`、`/beginners-guide`を含む7ルートがaccessibility 1.00かつcolor-contrast 1.00で、失敗項目が無いことを確かめる。あわせて`scripts/__tests__/skip-link-targets.test.mjs`を同じコンテナで実行し、通ることを確かめる。実測値と再現手順は`verification.md`に残す
 - [x] 6.4 `content/guides/usage.md` の段落を一時的に書き換えて `npm run build` を実行し、その文が `usage.html` にだけ現れ、`beginners-guide.html` に現れないことを確かめる。確認後に書き換えを戻す
 
 ## Workflow follow-up

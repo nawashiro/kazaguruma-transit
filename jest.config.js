@@ -5,7 +5,22 @@ const createJestConfig = nextJest({
 });
 
 // fontkitとpdfkitの依存はESMでだけ配布されているため、変換の対象に含める。
+// unifiedとremark-parseの依存もESMでだけ配布されている。
 const ESM_DEPENDENCIES = [
+  "unified",
+  "remark-parse",
+  "mdast-util-.*",
+  "micromark.*",
+  "vfile.*",
+  "unist-util-.*",
+  "bail",
+  "devlop",
+  "dequal",
+  "extend",
+  "is-plain-obj",
+  "trough",
+  "character-entities",
+  "decode-named-character-reference",
   "uncrypto",
   "iron-session",
   "next-auth",

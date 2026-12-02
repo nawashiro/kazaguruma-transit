@@ -12,12 +12,14 @@ describe("依頼されたKISSレイアウト契約", () => {
     expect(readSource(file)).not.toContain("lg:grid-cols-2");
   });
 
-  it("使い方の画像へレスポンシブ寸法を共通指定する", () => {
-    const source = readSource("src/app/usage/page.tsx");
+  it("案内ページの画像へ共通のレスポンシブ寸法を指定する", () => {
+    const source = readSource("src/components/guide/GuideRender.tsx");
 
-    expect(source).toContain("function UsageImage");
     expect(source).toContain('className="h-auto w-full max-w-[300px]"');
-    expect(source).toContain('sizes="(max-width: 640px) calc(100vw - 4rem), 300px"');
+    expect(source).toMatch(
+      /IMAGE_SIZES\s*=\s*`\(max-width: 640px\) calc\(100vw - 4rem\), \$\{IMAGE_MAX_WIDTH_PX\}px`/u,
+    );
+    expect(source).toContain("IMAGE_MAX_WIDTH_PX = 300");
   });
 
   it("設定の未ログイン表示に人物アイコンを置かない", () => {

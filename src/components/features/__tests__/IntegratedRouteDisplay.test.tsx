@@ -2,7 +2,6 @@ import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import IntegratedRouteDisplay from "../IntegratedRouteDisplay";
 import { LocationImageFigure } from "../LocationImageFigure";
-import { ROUTE_ROW_WIDTH_CLASS } from "../StopTimeDisplay";
 
 const STEPS_BADGE = "階段";
 const STEPS_DESCRIPTION = "この道には1つ以上の階段があります。";
@@ -301,7 +300,7 @@ describe("IntegratedRouteDisplay", () => {
     }
   });
 
-  it("経路の行の右端を写真の右端に届かせ、幅は写真より狭くする", () => {
+  it("経路のすべての行で時刻を右端に置く", () => {
     const { container } = render(
       <IntegratedRouteDisplay
         originStop={mockOriginStop}
@@ -317,16 +316,12 @@ describe("IntegratedRouteDisplay", () => {
 
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) {
-      expect(row).toHaveClass(
-        "w-full",
-        ROUTE_ROW_WIDTH_CLASS,
-        "justify-between",
-      );
-      expect(row).not.toHaveClass("sm:w-2/3");
+      expect(row).toHaveClass("w-full", "justify-between");
+      expect(row?.lastElementChild?.tagName).toBe("TIME");
     }
   });
 
-  it("狭い画面の写真と同じ全幅の指定を持つ", () => {
+  it("狭い画面の写真と同じ全幅の指定を持ち、割合で縮めない", () => {
     render(
       <LocationImageFigure
         location={{
@@ -350,8 +345,13 @@ describe("IntegratedRouteDisplay", () => {
       />,
     );
     const figure = document.querySelector("figure");
+    const image = figure?.querySelector("img");
 
-    expect(figure).toHaveClass("w-2/3");
+    expect(figure).toHaveClass("w-full", "max-w-xs");
+    expect(figure).not.toHaveClass("w-2/3");
+    expect(image?.getAttribute("srcset")).toContain(
+      "/generated/location-images/0123456789abcdef-480.webp",
+    );
   });
 
   it("タイムラインの全行でノード列の幅をそろえる", () => {

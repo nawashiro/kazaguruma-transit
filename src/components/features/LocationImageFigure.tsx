@@ -6,8 +6,7 @@ import {
 } from "@/lib/location/location-image";
 
 export const LOCATION_IMAGE_SIZES = "(min-width: 896px) 864px, calc(100vw - 32px)";
-export const COMPACT_LOCATION_IMAGE_SIZES =
-  "(min-width: 896px) 576px, calc((100vw - 32px) * 2 / 3)";
+export const COMPACT_LOCATION_IMAGE_SIZES = "320px";
 
 interface LocationImageFigureProps {
   location: Parameters<typeof resolveLocationImage>[0];
@@ -32,7 +31,7 @@ export function LocationImageFigure({
     <figure
       className={
         compact
-          ? "relative w-2/3 overflow-hidden"
+          ? "relative w-full max-w-xs overflow-hidden"
           : "relative w-full overflow-hidden"
       }
     >

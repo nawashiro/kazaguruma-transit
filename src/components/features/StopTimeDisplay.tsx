@@ -1,12 +1,5 @@
 import React from "react";
 
-/**
- * 広い画面での行の幅。行の右端を目的地の写真の右端へ揃えるため、写真の幅
- * （本文の列の3分の2）から、経路図の丸の列16pxと行の余白4pxを引く。
- * 行は丸の列の内側で組むため、この指定がなければ写真より20px右へ出る。
- */
-export const ROUTE_ROW_WIDTH_CLASS = "sm:w-[calc(66.667%-0.5833rem)]";
-
 interface StopTimeDisplayProps {
   stopName: string;
   time: string;
@@ -40,7 +33,7 @@ const StopTimeDisplay: React.FC<StopTimeDisplayProps> = ({
   );
   return (
     <div
-      className={`flex w-full flex-wrap items-center justify-between gap-2 text-base ${ROUTE_ROW_WIDTH_CLASS}`}
+      className="flex w-full max-w-xl flex-wrap items-center justify-between gap-2 text-base"
     >
       <div className="min-w-0 flex-1 break-words font-bold">
         {href ? (

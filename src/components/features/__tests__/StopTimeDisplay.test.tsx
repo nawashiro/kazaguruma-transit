@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import StopTimeDisplay, { ROUTE_ROW_WIDTH_CLASS } from "../StopTimeDisplay";
+import StopTimeDisplay from "../StopTimeDisplay";
 
 it("時刻をテーマ本文色と背景色の組み合わせで表示する", () => {
   render(<StopTimeDisplay stopName="千代田区役所" time="09時57分" dateTime="09:57:00" />);
@@ -56,16 +56,16 @@ it("地点表記を折り返し、時刻は折り返さない", () => {
   expect(label?.parentElement).toHaveClass("text-base");
 });
 
-it("広い画面では行の右端を写真の右端に揃え、幅は写真より狭くする", () => {
+it("時刻を行の右端に置く", () => {
   render(<StopTimeDisplay stopName="千代田区役所" time="09時57分" />);
 
   const row = screen.getByText("千代田区役所").closest(".flex");
   if (!(row instanceof HTMLElement)) {
     throw new Error("expected the row");
   }
+  const time = screen.getByText("09時57分");
 
   expect(row).toHaveClass("w-full", "justify-between");
-  expect(row).toHaveClass(ROUTE_ROW_WIDTH_CLASS);
-  expect(row).not.toHaveClass("sm:w-2/3", "sm:w-72");
+  expect(row.lastElementChild).toBe(time);
   expect(screen.getByText("千代田区役所").closest("div")).toHaveClass("flex-1");
 });

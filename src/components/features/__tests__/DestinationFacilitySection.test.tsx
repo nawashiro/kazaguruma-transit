@@ -72,11 +72,12 @@ describe("結果ページの目的地施設情報", () => {
     const image = figure.querySelector("img");
     expect(image).toHaveAttribute("src", IMAGE.variants[2].path);
     expect(image).toHaveAttribute("loading", "lazy");
-    expect(figure).toHaveClass("w-2/3");
     expect(image).toHaveAttribute(
-      "sizes",
-      "(min-width: 896px) 576px, calc((100vw - 32px) * 2 / 3)",
+      "srcset",
+      expect.stringContaining(IMAGE.variants[0].path),
     );
+    expect(figure).toHaveClass("max-w-xs");
+    expect(image).toHaveAttribute("sizes", "320px");
     expect(figure.querySelector("figcaption")).toHaveTextContent(
       "さくら・CC BY-SA 3.0",
     );

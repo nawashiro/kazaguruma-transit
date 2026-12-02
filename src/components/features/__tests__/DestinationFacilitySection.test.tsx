@@ -53,6 +53,17 @@ describe("結果ページの目的地施設情報", () => {
     ).toBeTruthy();
   });
 
+  it("施設名にはルビを付けず、車いす情報の見出しには付ける", () => {
+    renderFacility({ wheelchair: "yes" });
+
+    expect(
+      screen.getByRole("heading", { level: 2, name: "千代田区役所" }),
+    ).not.toHaveClass("ruby-text");
+    expect(
+      screen.getByRole("heading", { level: 3, name: "車いす情報" }),
+    ).toHaveClass("ruby-text");
+  });
+
   it("写真があれば施設名の直下に派生画像と撮影者・ライセンスを表示する", () => {
     const { container } = renderFacility({
       image: IMAGE,

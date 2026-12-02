@@ -154,4 +154,35 @@ describe("BusStopMemo の見出し構造", () => {
     ).toHaveClass("text-lg");
     expect(screen.getByText("メモ")).toHaveClass("text-base");
   });
+
+  it("停留所名の見出しにはルビを付けず、節の見出しと本文には付ける", async () => {
+    showMemoFor(new Map([["乗車停留所", memoFor("乗車停留所", "メモ")]]));
+
+    render(<BusStopMemo busStops={["乗車停留所"]} />);
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "コミュニティによるアドバイス",
+      }),
+    ).toHaveClass("ruby-text");
+    expect(
+      screen.getByRole("heading", { level: 3, name: "乗車停留所" }),
+    ).not.toHaveClass("ruby-text");
+    expect(screen.getByText("メモ")).toHaveClass("ruby-text");
+  });
+
+  it("停留所名の見出しを太字にしない", async () => {
+    showMemoFor(new Map([["乗車停留所", memoFor("乗車停留所", "メモ")]]));
+
+    render(<BusStopMemo busStops={["乗車停留所"]} />);
+
+    const heading = await screen.findByRole("heading", {
+      level: 3,
+      name: "乗車停留所",
+    });
+    for (const weight of ["font-bold", "font-semibold"]) {
+      expect(heading).not.toHaveClass(weight);
+    }
+  });
 });

@@ -43,7 +43,7 @@ function SectionHeading({
   return (
     <Tag
       id={id}
-      className={`mb-4 ${level === "h2" ? "text-xl" : "text-lg"} font-bold ruby-text`}
+      className={`mb-4 ${level === "h2" ? "text-xl font-bold" : "text-lg font-medium"} ruby-text`}
     >
       {children}
     </Tag>

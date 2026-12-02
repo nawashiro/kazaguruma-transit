@@ -254,6 +254,34 @@ describe("見出しの大きさ", () => {
     );
   });
 
+  it("下位の見出しだけ太字をやめ、上位の見出しとの区別を残す", () => {
+    const { unmount } = render(
+      <BarrierDetailBlock
+        wheelchair="limited"
+        osmElement={{ type: "node", id: 1 }}
+      />,
+    );
+    expect(screen.getByRole("heading", { level: 2, name: "車いす情報" })).toHaveClass(
+      "font-bold",
+    );
+    unmount();
+
+    render(
+      <BarrierDetailBlock
+        wheelchair="limited"
+        osmElement={{ type: "node", id: 1 }}
+        relatedPages={[{ name: "東京バリアフリーマップ", url: "https://example.test/bfm" }]}
+        headingLevel="h3"
+      />,
+    );
+    for (const name of ["車いす情報", "バリアフリー情報"]) {
+      const heading = screen.getByRole("heading", { level: 3, name });
+      for (const weight of ["font-bold", "font-semibold"]) {
+        expect(heading).not.toHaveClass(weight);
+      }
+    }
+  });
+
   it("下位のバリアフリー情報の見出しも18pxで組む", () => {
     render(
       <BarrierDetailBlock

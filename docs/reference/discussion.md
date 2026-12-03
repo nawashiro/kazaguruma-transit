@@ -1,76 +1,29 @@
 # 意見交換機能リファレンス
 
-この文書は、現在の意見交換機能を説明します。現行の実装、設定、テストと照合します。このアプリの権限・表示ルールを説明します。
-
-Nostrの仕様は説明しません。NIP文書をご覧ください。
-
-## 仕様と実装
-
-本アプリはNIP-72「管理されたコミュニティ」を運用します。
+意見交換はNostr上で動きます。プロトコルの仕様はここに写さず、原文を参照します。
 
 - [NIP-72: Moderated Communities](https://github.com/nostr-protocol/nips/blob/master/72.md)
 - [NIP-25: Reactions](https://github.com/nostr-protocol/nips/blob/master/25.md)
 - [NIP-18: Reposts and quote tags](https://github.com/nostr-protocol/nips/blob/master/18.md)
 - [NIP-14: Subject tag](https://github.com/nostr-protocol/nips/blob/master/14.md)
 
-## 識別子とURL
+保存した原文は[`external-docs/discussion/`](../../external-docs/discussion/)にあります。
 
-画面URLはnaddrを使います。会話詳細の実在するルートは次です。
+## 有効にする条件
 
-```text
-/discussions/[naddr]
-```
+`app-config.json`（開発中は`app-config.local.json`）に次を設定します。
 
-## Nostrイベント
+- `discussion.enabled`と`discussion.adminPubkey`を設定します。
+- 掲載一覧の`discussionListNaddr`を設定します。
 
-### 会話への投稿
+`discussion.enabled`を`true`にしても、掲載一覧naddrが無ければ意見交換は有効になりません。両方が揃ってはじめて有効になります。入力例は[`app-config.json.example`](../../app-config.json.example)です。
 
-`t=moderator-request`を持つ`kind:1111`は通常投稿から除外します。これはモデレーター申請として別に扱います。
+必須の設定が欠けると設定検証エラーになり、意見交換は有効になりません。リレー設定は読み書きの両方に使います。
 
-### 評価
+## 画面の入口
 
-評価はNIP-25の`kind:7`です。評価値はタグではなく本文で読み取ります。
+会話は`/discussions/[naddr]`で開きます。
 
-- 本文が`+`: 賛成
-- 本文が`-`: 反対
-- 空の本文: 無効
-- `-`以外の空でない本文: 現行パーサーは賛成として解釈
+## モデレーター
 
-現在の表示と合意分析は、承認済み投稿だけを対象にします。
-
-### 会話一覧への掲載申請
-
-会話作成画面は、会話定義を公開してnaddrを表示します。現行画面は作成処理で掲載申請を同時送信しません。作成者が基本情報画面の「会話一覧へ掲載申請」を押すと、次の`kind:1111`を作ります。
-
-- `q`: 掲載する会話の正規形
-- `content`: `nostr:<discussion-naddr>`
-
-掲載管理画面は`q`タグの会話を解決します。掲載申請に承認があり、参照先を取得できた会話だけを公開一覧に表示します。
-
-### モデレーター申請
-
-会話固有のモデレーター申請は`kind:1111`で作ります。
-
-`t`: `moderator-request`
-
-申請画面は`/discussions/[naddr]/moderators`です。作成者だけが申請を承認・削除し、次の`kind:34550`更新イベントを発行します。申請者は任意の理由を本文に書きます。
-
-## 権限
-
-権限は会話作成者 + 会話のモデレーターで判定します。
-
-ここでは掲載申請管理も、通常の会話と同様の会話として説明しています。
-
-| 役割           | 概要                     | 現行画面でできる操作                                                |
-| -------------- | ------------------------ | ------------------------------------------------------------------- |
-| 未ログイン     | 閲覧。                   | 公開データの読み取り。                                              |
-| ログイン利用者 | ユーザーとして活動。     | 未ログイン権限 + 会話作成、会話への投稿、投稿評価、モデレーター申請 |
-| モデレーター   | 担当会話の管理メンバー。 | ログイン利用者権限 + 担当会話の投稿承認。                           |
-| 会話作成者     | 自分の会話の管理者。     | モデレーター権限 + 会話情報の編集、モデレーターを任命               |
-
-## 設定
-
-- アプリは環境に応じた設定ファイルを読み込みます。本番は`app-config.json`、開発は`app-config.local.json`です。入力例は[`app-config.json.example`](../../app-config.json.example)です。
-- `isDiscussionsEnabled()`は`discussion.enabled`と掲載一覧naddrの両方を確認します。
-- リレー設定は読み書き両方に使います。
-- 設定ファイルの不備は設定検証エラーになります。必須設定が欠ける場合、意見交換を有効化しません。
+会話ごとにモデレーターを申請できます。申請と承認は`/discussions/[naddr]/moderators`で行います。承認できるのは会話の作成者だけです。

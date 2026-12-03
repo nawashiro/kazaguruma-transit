@@ -107,6 +107,7 @@ describe("mergeNames", () => {
           lat: 35.6751,
           lng: 139.7526,
           kind: "public",
+          element: { type: "node", id: 1 },
         },
       ],
     });
@@ -139,9 +140,97 @@ describe("mergeNames", () => {
           lat: 35.6751,
           lng: 139.7526,
           kind: "culture",
+          element: { type: "node", id: 2 },
         },
       ],
     });
     expect(result.names[0]?.aliases).toEqual(["ニコライ堂"]);
+  });
+});
+
+describe("要素の同一性", () => {
+  it("施設データの主張がない候補は、要素が一つに決まるときだけ要素を持つ", () => {
+    const result = mergeNames({
+      blocks: BLOCKS,
+      artifactNames: [],
+      stops: [],
+      osm: [
+        {
+          name: "神田神社",
+          aliases: [],
+          lat: 35.6751,
+          lng: 139.7526,
+          kind: "culture",
+          element: { type: "node", id: 100 },
+          wheelchair: "yes",
+        },
+      ],
+    });
+    expect(result.names[0]?.osmElement).toEqual({ type: "node", id: 100 });
+    expect(result.names[0]?.wheelchair).toBe("yes");
+  });
+
+  it("同じ街区に複数の要素があれば要素を持たない", () => {
+    const result = mergeNames({
+      blocks: BLOCKS,
+      artifactNames: [],
+      stops: [],
+      osm: [
+        { name: "千代田区役所", aliases: [], lat: 35.6751, lng: 139.7526, kind: "public", element: { type: "node", id: 1 } },
+        { name: "千代田区役所", aliases: [], lat: 35.67511, lng: 139.75261, kind: "public", element: { type: "node", id: 2 } },
+      ],
+    });
+    expect(result.names).toHaveLength(1);
+    expect(result.names[0]?.osmElement).toBeUndefined();
+    expect(result.names[0]?.wheelchair).toBeUndefined();
+  });
+
+  it("施設データの主張が複数の要素より優先される", () => {
+    const result = mergeNames({
+      blocks: BLOCKS,
+      artifactNames: [
+        {
+          name: "千代田区役所",
+          lat: 35.6751,
+          lng: 139.7526,
+          categoryIds: ["1302"],
+          osmElement: { type: "way", id: 300 },
+        },
+      ],
+      stops: [],
+      osm: [
+        { name: "千代田区役所", aliases: [], lat: 35.6751, lng: 139.7526, kind: "public", element: { type: "node", id: 1 } },
+        { name: "千代田区役所", aliases: [], lat: 35.67511, lng: 139.75261, kind: "public", element: { type: "node", id: 2 } },
+      ],
+    });
+    expect(result.names).toHaveLength(1);
+    expect(result.names[0]?.osmElement).toEqual({ type: "way", id: 300 });
+  });
+
+  it("二つの施設が同じ要素を主張したら生成を失敗させる", () => {
+    expect(() =>
+      mergeNames({
+        blocks: BLOCKS,
+        artifactNames: [
+          { name: "千代田区役所", lat: 35.6751, lng: 139.7526, categoryIds: ["1302"], osmElement: { type: "node", id: 9 } },
+          { name: "千代田区役所", lat: 35.67511, lng: 139.75261, categoryIds: ["1512"], osmElement: { type: "node", id: 8 } },
+        ],
+        stops: [],
+        osm: [],
+      }),
+    ).toThrow(/node\/8|node\/9|主張/u);
+  });
+
+  it("未知の車いすタグは索引に残さない", () => {
+    const result = mergeNames({
+      blocks: BLOCKS,
+      artifactNames: [],
+      stops: [],
+      osm: [
+        { name: "千代田区役所", aliases: [], lat: 35.6751, lng: 139.7526, kind: "public", element: { type: "node", id: 1 }, wheelchair: "-1" },
+      ],
+    });
+    expect(result.names[0]?.osmElement).toEqual({ type: "node", id: 1 });
+    expect(result.names[0]?.wheelchair).toBeUndefined();
   });
 });

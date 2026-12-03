@@ -73,7 +73,7 @@ export default function SidebarLayout({
       <div className="drawer-side z-40">
         <label
           htmlFor="drawer"
-          aria-label="メニューを閉じる"
+          aria-hidden="true"
           className="drawer-overlay"
         ></label>
         <Sidebar

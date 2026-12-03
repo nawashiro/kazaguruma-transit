@@ -7,6 +7,9 @@ export interface OSMNamedFeature {
   lat: number;
   lng: number;
   kind: GeocodeKind;
+  element: { type: "node" | "way" | "relation"; id: number };
+  /** `wheelchair` タグの値。索引へは既知の3値だけを写す。 */
+  wheelchair?: string;
 }
 
 export interface OSMItem {
@@ -385,6 +388,7 @@ export async function extractOsmFeatures(
   const accept = (
     tags: Record<string, string>,
     position: { lat: number; lng: number },
+    element: OSMNamedFeature["element"],
   ) => {
     const name = tags.name?.trim() ?? "";
     if (name.length === 0) {
@@ -404,6 +408,8 @@ export async function extractOsmFeatures(
       lat: position.lat,
       lng: position.lng,
       kind: classifyKind(tags),
+      element,
+      ...(tags.wheelchair === undefined ? {} : { wheelchair: tags.wheelchair }),
     });
     return true;
   };
@@ -430,7 +436,7 @@ export async function extractOsmFeatures(
     if (tags === undefined || position === undefined) {
       continue;
     }
-    if (accept(tags, position)) {
+    if (accept(tags, position, { type: "node", id })) {
       stats.namedNodes += 1;
     }
   }
@@ -446,7 +452,7 @@ export async function extractOsmFeatures(
       continue;
     }
     stats.wayCenters += 1;
-    accept(way.tags, center);
+    accept(way.tags, center, { type: "way", id });
   }
 
   for (const relation of [...relations].sort(
@@ -471,7 +477,7 @@ export async function extractOsmFeatures(
       continue;
     }
     stats.namedRelations += 1;
-    accept(relation.tags, center);
+    accept(relation.tags, center, { type: "relation", id: relation.id });
   }
 
   return { features, stats };

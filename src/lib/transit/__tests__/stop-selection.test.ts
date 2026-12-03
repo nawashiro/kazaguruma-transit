@@ -3,6 +3,7 @@ import {
   walkDistanceKm,
   type WalkNetworkArtifact,
 } from "../walk-network";
+import { testWalkEnvelope } from "../test-support/walk-network-envelope";
 import {
   calculateHaversineDistanceKm,
   selectNearbyStops,
@@ -46,7 +47,13 @@ function crossArtifact(): WalkNetworkArtifact {
     connect(previous, next);
     previous = next;
   }
-  return { version: 1, nodes: nodes as [number, number, number][], edges };
+  return {
+    ...testWalkEnvelope(),
+    nodes: nodes as [number, number, number][],
+    edges,
+    steps: [],
+    steep: [],
+  };
 }
 
 const graph = buildWalkGraph(crossArtifact());
@@ -89,12 +96,20 @@ describe("calculateHaversineDistanceKm", () => {
 });
 
 describe("selectNearbyStops", () => {
-  it("徒歩距離が500m以内の停留所を採用する", () => {
+  it("徒歩距離が上限以内の停留所を採用する", () => {
     const stops = [stopOnNorthRoad("stop-300m", 0.3), stopOnNorthRoad("stop-too-far", 2)];
 
     expect(
-      selectNearbyStops(stops, ORIGIN.lat, ORIGIN.lng, 0.5, graph).map((stop) => stop.id),
+      selectNearbyStops(stops, ORIGIN.lat, ORIGIN.lng, 0.75, graph).map((stop) => stop.id),
     ).toEqual(["stop-300m"]);
+  });
+
+  it("500mを超え750m以内の停留所も採用する", () => {
+    const stops = [stopOnNorthRoad("stop-600m", 0.6)];
+
+    expect(
+      selectNearbyStops(stops, ORIGIN.lat, ORIGIN.lng, 0.75, graph).map((stop) => stop.id),
+    ).toEqual(["stop-600m"]);
   });
 
   it("接続区間を含めると徒歩距離が直線距離より長くなる", () => {
@@ -153,8 +168,8 @@ describe("selectNearbyStops", () => {
     expect(selected.distance).toBeCloseTo(straightDistanceTo(stop), 6);
   });
 
-  it("既定の探索半径は500mである", () => {
-    const stops = [stopOnNorthRoad("stop-just-inside", 0.49), stopOnNorthRoad("stop-just-outside", 0.6)];
+  it("既定の探索半径は750mである", () => {
+    const stops = [stopOnNorthRoad("stop-just-inside", 0.74), stopOnNorthRoad("stop-just-outside", 0.76)];
 
     expect(
       selectNearbyStops(stops, ORIGIN.lat, ORIGIN.lng, undefined, graph).map((stop) => stop.id),
@@ -170,5 +185,61 @@ describe("selectNearbyStops", () => {
         (stop) => stop.id,
       ).sort(),
     ).toEqual(["east-400m", "north-400m"]);
+  });
+});
+
+describe("selectNearbyStopsの階段判定", () => {
+  const CENTER = { lat: 35.69, lng: 139.75 };
+
+  function micro(northKm: number, eastKm = 0): [number, number] {
+    return [
+      Math.round((CENTER.lat + northKm / KM_PER_LAT_DEGREE) * 1e6),
+      Math.round((CENTER.lng + eastKm / KM_PER_LNG_DEGREE) * 1e6),
+    ];
+  }
+
+  function stopAt(id: string, northKm: number, eastKm = 0): StopPosition {
+    const [lat, lng] = micro(northKm, eastKm);
+    return { id, name: id, lat: lat / 1e6, lon: lng / 1e6 };
+  }
+
+  /**
+   * 中心のノード1から北東と北西へ、経線について鏡写しの道が伸びる。2つの道の
+   * 長さは同じで、北東の道だけが階段である。
+   */
+  function mirroredArtifact(): WalkNetworkArtifact {
+    const [lat, lng] = micro(0);
+    const [northEastLat, northEastLng] = micro(0.01, 0.005);
+    const [northWestLat, northWestLng] = micro(0.01, -0.005);
+    return {
+      ...testWalkEnvelope(),
+      nodes: [
+        [1, lat, lng],
+        [2, northEastLat, northEastLng],
+        [3, northWestLat, northWestLng],
+      ],
+      edges: [
+        [1, 2],
+        [1, 3],
+      ],
+      steps: [[1, 2]],
+      steep: [],
+    };
+  }
+
+  it("同じ距離なら階段を通らない停留所を先に並べる", () => {
+    const mirrored = buildWalkGraph(mirroredArtifact());
+    const steps = stopAt("north-east-steps", 0.01, 0.005);
+    const flat = stopAt("north-west-flat", 0.01, -0.005);
+
+    expect(
+      selectNearbyStops(
+        [steps, flat],
+        CENTER.lat,
+        CENTER.lng,
+        0.5,
+        mirrored,
+      ).map((stop) => stop.id),
+    ).toEqual(["north-west-flat", "north-east-steps"]);
   });
 });

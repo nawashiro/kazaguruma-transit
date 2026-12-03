@@ -13,6 +13,17 @@ function success(name = "サーバー路線") {
   return { status: "success" as const, query, routeInfo: createRouteResultViewModel({ journeys: [{ from: "始発", to: "終点", departure: "09:30", arrival: "10:00", duration: 30, transfers: 0, route: name }], stops: [] }, query.origin, query.destination) };
 }
 
+function successWithPlaces() {
+  return {
+    ...success(),
+    routeInfo: {
+      ...success().routeInfo,
+      originPlace: { role: "origin" as const, label: "千代田区麹町1丁目3番" },
+      destinationPlace: { role: "destination" as const, label: "千代田区役所", address: "千代田区九段南1丁目2番" },
+    },
+  };
+}
+
 describe("RoutesPage server HTML", () => {
   beforeEach(() => { jest.clearAllMocks(); jest.mocked(searchRoutes).mockResolvedValue(success()); global.fetch = jest.fn(); });
   it("URLの重複値を保ってサーバー検索しHTMLに本文を含める", async () => {
@@ -57,6 +68,40 @@ describe("RoutesPage server HTML", () => {
     render(await RoutesPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByText("ルートが見つかりません")).toBeInTheDocument();
     expect(screen.queryByTestId("actions")).toBeNull();
+  });
+  it("地点行の住所をサーバーHTMLに含め、役割の語は画面の文字にしない", async () => {
+    jest.mocked(searchRoutes).mockResolvedValue(successWithPlaces());
+
+    const html = renderToStaticMarkup(
+      await RoutesPage({ searchParams: Promise.resolve({}) }),
+    );
+
+    expect(html).toContain("千代田区麹町1丁目3番");
+    expect(html).toContain("千代田区九段南1丁目2番");
+    expect(html).toContain('class="sr-only"');
+    expect(html).toContain("出発地 ");
+  });
+  it("施設IDの目的地は経路の下に施設情報としてHTMLへ含める", async () => {
+    jest.mocked(searchRoutes).mockResolvedValue({
+      ...success(),
+      facility: {
+        id: "urn:uuid:00000000-0000-4000-8000-000000000001",
+        name: "千代田区役所",
+        lat: 35.694,
+        lng: 139.753,
+        relatedPages: [],
+        osmElement: { type: "node", id: 1 },
+        wheelchair: "yes",
+      },
+    });
+
+    const html = renderToStaticMarkup(
+      await RoutesPage({ searchParams: Promise.resolve({}) }),
+    );
+
+    expect(html).toContain("千代田区役所");
+    expect(html).toContain("車いす情報");
+    expect(html.indexOf("車いす情報")).toBeGreaterThan(html.indexOf("始発"));
   });
   it("制限時はredirectを検索エラーとして捕捉しない", async () => {
     jest.mocked(searchRoutes).mockResolvedValue({ status: "limited" });

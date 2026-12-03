@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Accessibility } from "lucide-react";
 import { OpenStreetMapAttribution } from "@/components/features/OpenStreetMapAttribution";
 import {
@@ -27,20 +28,44 @@ function WheelchairStatusBadge({ state }: { state: WheelchairState }) {
   );
 }
 
+type HeadingTag = "h2" | "h3";
+
+function SectionHeading({
+  id,
+  level,
+  children,
+}: {
+  id: string;
+  level: HeadingTag;
+  children: ReactNode;
+}) {
+  const Tag = level;
+  return (
+    <Tag
+      id={id}
+      className={`mb-4 ${level === "h2" ? "text-xl font-bold" : "text-lg font-medium"} ruby-text`}
+    >
+      {children}
+    </Tag>
+  );
+}
+
 export function WheelchairInfoBlock({
   wheelchair,
   osmElement,
+  headingLevel = "h2",
 }: {
   wheelchair: WheelchairTag | string | undefined;
   osmElement?: OsmElementRef;
+  headingLevel?: HeadingTag;
 }) {
   const status = getWheelchairStatus(wheelchair, osmElement);
 
   return (
     <section aria-labelledby="wheelchair-heading">
-      <h2 id="wheelchair-heading" className="mb-4 text-xl font-bold ruby-text">
+      <SectionHeading id="wheelchair-heading" level={headingLevel}>
         車いす情報
-      </h2>
+      </SectionHeading>
       <div className="flex flex-wrap items-center gap-2">
         <WheelchairStatusBadge state={status.state} />
         <p className="text-base ruby-text">{status.description}</p>
@@ -66,8 +91,10 @@ export function WheelchairInfoBlock({
 
 export function BarrierInfoBlock({
   relatedPages,
+  headingLevel = "h2",
 }: {
   relatedPages?: Array<{ name: string; url: string }>;
+  headingLevel?: HeadingTag;
 }) {
   if (relatedPages === undefined || relatedPages.length === 0) {
     return null;
@@ -75,9 +102,9 @@ export function BarrierInfoBlock({
 
   return (
     <section aria-labelledby="barrier-heading">
-      <h2 id="barrier-heading" className="mb-4 text-xl font-bold ruby-text">
+      <SectionHeading id="barrier-heading" level={headingLevel}>
         バリアフリー情報
-      </h2>
+      </SectionHeading>
       <ul className="space-y-2">
         {relatedPages.map((page) => (
           <li key={page.url}>
@@ -101,15 +128,24 @@ export function BarrierDetailBlock({
   wheelchair,
   osmElement,
   relatedPages,
+  headingLevel = "h2",
 }: {
   wheelchair: WheelchairTag | string | undefined;
   osmElement?: OsmElementRef;
   relatedPages?: Array<{ name: string; url: string }>;
+  headingLevel?: HeadingTag;
 }) {
   return (
     <>
-      <WheelchairInfoBlock wheelchair={wheelchair} osmElement={osmElement} />
-      <BarrierInfoBlock relatedPages={relatedPages} />
+      <WheelchairInfoBlock
+        wheelchair={wheelchair}
+        osmElement={osmElement}
+        headingLevel={headingLevel}
+      />
+      <BarrierInfoBlock
+        relatedPages={relatedPages}
+        headingLevel={headingLevel}
+      />
     </>
   );
 }

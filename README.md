@@ -56,6 +56,18 @@ git switch dev
 npm ci
 ```
 
+### OSM由来の生成物
+
+地点検索と徒歩距離は、OSMの抽出から作る生成物を使います。生成物はライセンスがコードと異なるため、リポジトリに入れていません。`npm run dev` と `npm start` が起動時に `data/state/` へ作ります。初回だけOSM抽出133MBを取得します。
+
+索引と徒歩ネットワークだけを先に用意するときは、次を実行します。
+
+```bash
+npm run prepare-data
+```
+
+詳細は[OSM由来の生成物の準備](docs/how-to/prepare-data.md)を参照してください。
+
 ### 設定ファイル
 
 記入例は `${filename}.example` のファイルをご覧ください。`app-config.json.example` は開発用の値を持つので、本番用の `app-config.json` はこれをコピーして配布先の値へ書き換えます。
@@ -72,7 +84,7 @@ npm ci
 | `app-config.json`     | 公開   | 本番のクライアント設定です。提供URL、Google Analytics、場所データのURI、会話設定、お知らせ、支援表示を設定します。 |
 | `app-config.local.json` | 公開 | 開発のクライアント設定です。`app-config.json.example` をそのままコピーして使います。 |
 | `transit-config.json` | 秘密   | GTFS取得URLを設定します。                                                                                    |
-| `.env.local`          | 秘密   | 開発サーバーの環境変数です。`PUPPETEER_EXECUTABLE_PATH`（任意、[ローカルのChromeを動かす](docs/how-to/local-chrome.md)を参照）を設定します。地点検索とPDFの地図は外部のAPIキーを使いません。     |
+| `.env.local`          | 秘密   | 開発サーバーの環境変数です。地点検索とPDFの地図は外部のAPIキーを使いません。PDFの和文フォントは`npm run prepare-data`が状態の置き場所へ取得します。     |
 | `.env`                | 秘密   | 本番サーバーの環境変数です。`CLOUDFLARE_TUNNEL_TOKEN`などの秘密値を設定します。開発が目的なら必要ありません。    |
 
 ## 開発
@@ -98,8 +110,6 @@ npm run test:watch
 | ----------- | -------------------------------------------------------------------------------------- |
 | how-to      | [Google Analytics設定](docs/how-to/analytics.md)                                       |
 | how-to      | [Docker開発・本番構成](docs/how-to/docker-setup.md)                                    |
-| how-to      | [ローカルのChromeを動かす](docs/how-to/local-chrome.md)                                |
-| how-to      | [SEOの現行実装](docs/how-to/seo-optimization.md)                                       |
 | how-to      | [ライセンス情報の更新](docs/how-to/license-page.md)                                    |
 | how-to      | [場所データの更新](docs/how-to/update-location-data.md)                                |
 | how-to      | [目的地目録の更新](docs/how-to/update-destinations.md)                                 |
@@ -108,7 +118,6 @@ npm run test:watch
 | reference   | [開発憲章](docs/reference/constitution.md)                                             |
 | reference   | [ディスカッションの実装事実](docs/reference/discussion.md)                             |
 | reference   | [文書執筆規範](docs/reference/writing-style.md)                                        |
-| reference   | [技術スタック](docs/reference/technology-stack.md)                                     |
 | reference   | [WCAG 2.2チェックリスト](docs/reference/accessibility/wcag-22-checklist.md)            |
 | reference   | [ウェブアクセシビリティ方針](docs/reference/accessibility/web-accessibility-policy.md) |
 | explanation | [UI設計の背景](docs/explanation/frontend-design.md)                                    |

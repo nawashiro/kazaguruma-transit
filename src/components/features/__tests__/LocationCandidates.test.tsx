@@ -51,4 +51,95 @@ describe("LocationCandidates", () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onSelect).toHaveBeenCalledWith(candidates[1]);
   });
+
+  it("遠い候補にだけ警告を付け、距離の数値は出さない", () => {
+    render(
+      <LocationCandidates
+        candidates={[
+          { ...candidates[0], walkMeters: 450 },
+          { ...candidates[1], walkMeters: 537 },
+        ]}
+        label="目的地"
+        onSelect={jest.fn()}
+      />,
+    );
+
+    const list = screen.getByRole("list", { name: "目的地の候補" });
+    expect(within(list).queryByText(/\d+m$/)).not.toBeInTheDocument();
+    expect(within(list).getByText("バス停から遠い")).toBeInTheDocument();
+    expect(within(list).queryAllByText("バス停から遠い")).toHaveLength(1);
+  });
+
+  it("750mを超える候補もボタンとして残し、押しても確定しない", () => {
+    const onSelect = jest.fn();
+    render(
+      <LocationCandidates
+        candidates={[
+          { ...candidates[0], walkMeters: 537 },
+          { ...candidates[1], walkMeters: 939 },
+        ]}
+        label="目的地"
+        onSelect={onSelect}
+      />,
+    );
+
+    const list = screen.getByRole("list", { name: "目的地の候補" });
+    const buttons = within(list).getAllByRole("button");
+    expect(buttons).toHaveLength(2);
+
+    const unavailable = buttons[1];
+    expect(unavailable).toHaveAccessibleName(/千代田区役所/);
+    expect(unavailable).toHaveAttribute("aria-disabled", "true");
+    expect(unavailable).toHaveClass("bg-base-300", "border-dashed");
+
+    fireEvent.click(unavailable);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("遠すぎる候補は名前を汚さず、理由を説明文として読ませる", () => {
+    render(
+      <LocationCandidates
+        candidates={[{ ...candidates[1], walkMeters: 939 }]}
+        label="目的地"
+        onSelect={jest.fn()}
+      />,
+    );
+
+    const button = screen.getByRole("button", { name: /千代田区役所/ });
+    expect(button).toHaveAccessibleName("千代田区役所 千代田区九段南一丁目2番");
+    expect(button).toHaveAccessibleDescription(
+      "バス停から遠すぎるため、この地点は選べません。",
+    );
+    expect(within(button).getByText("バス停から遠すぎ").closest("[aria-hidden]")).not.toBeNull();
+  });
+
+  it("徒歩距離の段階を丸・三角・バツの形で示し、色に頼らせない", () => {
+    const { container } = render(
+      <LocationCandidates
+        candidates={[
+          { ...candidates[0], walkMeters: 450 },
+          { ...candidates[0], name: "遠い施設", walkMeters: 537 },
+          { ...candidates[1], walkMeters: 939 },
+        ]}
+        label="目的地"
+        onSelect={jest.fn()}
+      />,
+    );
+
+    const icons = [...container.querySelectorAll("svg.lucide")];
+    expect(icons).toHaveLength(3);
+    expect(icons[0].getAttribute("class")).toContain("lucide-circle");
+    expect(icons[1].getAttribute("class")).toContain("lucide-triangle");
+    expect(icons[2].getAttribute("class")).toContain("lucide-x");
+    icons.forEach((icon) => expect(icon).toHaveAttribute("aria-hidden", "true"));
+  });
+
+  it("徒歩距離のない候補は警告を出さずに選べる", () => {
+    const onSelect = jest.fn();
+    render(<LocationCandidates candidates={candidates} label="目的地" onSelect={onSelect} />);
+
+    expect(screen.queryByText(/バス停から/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /神田駅/ }));
+    expect(onSelect).toHaveBeenCalledWith(candidates[0]);
+  });
 });

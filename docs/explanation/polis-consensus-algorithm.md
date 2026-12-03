@@ -4,7 +4,7 @@
 
 この文書は現行実装を説明します。現行仕様の正本ではありません。数値、型、境界条件は[`evaluation-service.ts`](../../src/lib/evaluation/evaluation-service.ts)と[`polis-consensus.ts`](../../src/lib/evaluation/polis-consensus.ts)を参照してください。
 
-理論的背景は[ホワイトペーパー](/docs/explanation/polis-consensus-whitepaper.md)を参照してください。
+理論的背景は[ホワイトペーパー](./polis-consensus-whitepaper.md)を参照してください。
 
 ## 位置づけ
 

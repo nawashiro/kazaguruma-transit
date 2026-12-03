@@ -46,10 +46,20 @@ jobs:
       - name: Run strict TypeScript check
         run: npx tsc --noEmit --incremental false
 
+      - name: Restore OSM extracts
+        uses: actions/cache@v4
+        with:
+          path: .jest/state/cache
+          key: osm-extract-${{ github.run_id }}
+          restore-keys: osm-extract-
+
       - name: Place synthetic transit configuration
         run: cp "ci/transit-config.json" "transit-config.json"
       - name: Build production app
         run: npm run build
+
+      - name: Prepare OSM artifacts
+        run: DATA_STATE_DIR=.jest/state npx tsx scripts/prepare-data.ts
 
       - name: Run Jest unit suites
         run: npm run test:unit:ci

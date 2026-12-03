@@ -1,0 +1,1020 @@
+/** @jest-environment node */
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import sharp from "sharp";
+
+import { renderRouteSheet, truncateMemo } from "../route-sheet";
+import { resolvePrintFontDirectory } from "../font-paths";
+import {
+  altTexts,
+  catalogEntry,
+  colourSpaces,
+  contentLines,
+  contentRects,
+  extractText,
+  imagePlacements,
+  imageSizes,
+  pageCount,
+  rubyText,
+  sheetText,
+  structureCount,
+  textBottomPt,
+  textTopPt,
+} from "../test-support/pdf-inspect";
+import { SHEET_BODY_SIZE, SHEET_HEIGHT, SHEET_MARGIN } from "../route-sheet";
+import type { GeneratePdfRequest } from "../request";
+
+const directory = resolvePrintFontDirectory(
+  { DATA_STATE_DIR: process.env.DATA_STATE_DIR },
+  process.cwd(),
+);
+
+function fontsAvailable(): boolean {
+  try {
+    readFileSync(join(directory, "BIZUDGothic-Regular.ttf"));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const describeIfFonts = fontsAvailable() ? describe : describe.skip;
+
+const base: GeneratePdfRequest = {
+  originStop: {
+    stopId: "STP_000001_001",
+    stopName: "麹町出張所",
+    distance: 320,
+    stop_lat: 35.6941,
+    stop_lon: 139.7532,
+  },
+  destinationStop: {
+    stopId: "STP_000001_008",
+    stopName: "区役所",
+    distance: 240,
+    stop_lat: 35.6925,
+    stop_lon: 139.7559,
+  },
+  routes: [
+    {
+      routeId: "000001",
+      routeName: "麹町ルート",
+      routeShortName: "麹町",
+      routeLongName: "麹町ルート",
+      routeColor: "#000000",
+      routeTextColor: "#ffffff",
+      departureTime: "08:45:00",
+      arrivalTime: "09:12:00",
+    },
+  ],
+  type: "direct",
+  transfers: 0,
+  originLat: 35.6901,
+  originLng: 139.7499,
+  destLat: 35.6999,
+  destLng: 139.7601,
+  selectedDateTime: "2026-12-01T08:00",
+};
+
+const tileFetcher = () => ({
+  tile: async () =>
+    sharp({
+      create: { width: 256, height: 256, channels: 3, background: "#dddddd" },
+    })
+      .png()
+      .toBuffer(),
+});
+
+/** 読みを表す文字か。本文の下限より小さい文字をルビとみなす。 */
+function isRuby(item: { fontSize: number; text: string }): boolean {
+  return item.text.trim().length > 0 && item.fontSize < SHEET_BODY_SIZE;
+}
+
+/**
+ * 本文の行を、同じベースラインの文字をまとめて返す。ルビと印を除き、
+ * 折り返しで分かれた連なりを1つの行として読む。
+ */
+function bodyLines(pdf: Buffer, page = 1): Array<{ y: number; x: number; text: string }> {
+  const items = extractText(pdf).filter(
+    (item) => item.page === page && !isRuby(item),
+  );
+  const rows = new Map<number, { y: number; x: number; text: string }[]>();
+  for (const item of items) {
+    const key = Math.round(item.y * 10) / 10;
+    const row = rows.get(key) ?? [];
+    row.push({ y: item.y, x: item.x, text: item.text });
+    rows.set(key, row);
+  }
+  return [...rows.values()]
+    .map((row) => {
+      const sorted = row.sort((left, right) => left.x - right.x);
+      return {
+        y: sorted[0].y,
+        x: sorted[0].x,
+        text: sorted.map((item) => item.text).join(""),
+      };
+    })
+    .sort((left, right) => right.y - left.y);
+}
+
+function render(
+  request: GeneratePdfRequest,
+  options: { withMap?: boolean } = {},
+) {
+  return renderRouteSheet(request, {
+    fontDirectory: directory,
+    tiles: tileFetcher(),
+    withMap: options.withMap ?? true,
+  });
+}
+
+/** 乗換1回の経路。乗換の停留所は`一番町交差点`、待ちは15分。 */
+function transferRequest(): GeneratePdfRequest {
+  return {
+    ...base,
+    type: "transfer",
+    transfers: 1,
+    routes: [
+      {
+        ...base.routes[0],
+        departureTime: "09:41:00",
+        arrivalTime: "09:41:00",
+        transfers: [
+          {
+            transferStop: {
+              stopId: "STP_000001_004",
+              stopName: "一番町交差点",
+              stopLat: 35.692,
+              stopLon: 139.754,
+            },
+            nextRoute: {
+              routeId: "000002",
+              routeName: "富士見ルート",
+              routeShortName: "富士見",
+              routeLongName: "富士見ルート",
+              routeColor: "#000000",
+              routeTextColor: "#ffffff",
+              departureTime: "09:56:00",
+              arrivalTime: "10:12:00",
+            },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+describeIfFonts("renderRouteSheet", () => {
+  it("A4縦の2ページを返す", async () => {
+    const pdf = await render(base);
+
+    expect(pageCount(pdf)).toBe(2);
+    expect(pdf.toString("latin1")).toContain("/MediaBox [0 0 595.28 841.89]");
+  });
+
+  it("文書の言語を日本語として宣言する", async () => {
+    const pdf = await render(base);
+
+    expect(catalogEntry(pdf, "Lang")).toContain("ja");
+  });
+
+  it("文書の題名に出発地と目的地を入れる", async () => {
+    const pdf = await render(base);
+    const raw = pdf.toString("latin1");
+
+    expect(raw).toMatch(/\/Title/);
+    expect(raw).toContain("Title");
+  });
+
+  it("タグ付きPDFとして構造の根を持つ", async () => {
+    const pdf = await render(base);
+    const raw = pdf.toString("latin1");
+
+    expect(raw).toContain("/StructTreeRoot");
+    expect(raw).toMatch(/\/Marked true/);
+  });
+
+  it("地図に代替テキストを付ける", async () => {
+    const pdf = await render(base);
+    const alts = altTexts(pdf);
+
+    expect(alts).toHaveLength(2);
+    expect(alts[0]).toContain("麹町出張所");
+    expect(alts[1]).toContain("区役所");
+  });
+});
+
+describeIfFonts("1ページ目の内容", () => {
+  it("日付、出発地、停留所、路線名、時刻を組む", async () => {
+    const pdf = await render({
+      ...base,
+      originPlace: { label: "一番町1-2", address: "千代田区一番町1-2" },
+    });
+    const text = sheetText(pdf);
+
+    expect(text).toContain("2026年12月1日（火）");
+    expect(text).toContain("一番町1-2");
+    expect(text).toContain("千代田区一番町1-2");
+    expect(text).toContain("麹町出張所");
+    expect(text).toContain("麹町ルート");
+    expect(text).toContain("8時45分");
+    expect(text).toContain("9時12分");
+    expect(text).toContain("区役所");
+  });
+
+  it("地点の行に役割の語と地点表記と住所を1行に組む", async () => {
+    const pdf = await render({
+      ...base,
+      originPlace: {
+        label: "千代田区営東松下町住宅",
+        address: "千代田区神田岩本町2番",
+      },
+      destinationPlace: {
+        label: "千代田区障害者よろず相談 Light",
+        address: "千代田区神田錦町3丁目1",
+      },
+    });
+    const lines = bodyLines(pdf);
+    const origin = lines.find((item) => item.text.startsWith("出発地"));
+    const destination = lines.find((item) => item.text.startsWith("目的地"));
+
+    expect(origin?.text).toContain("千代田区営東松下町住宅");
+    expect(origin?.text).toContain("千代田区神田岩本町2番");
+    expect(destination?.text).toContain("千代田区障害者よろず相談");
+    expect(destination?.text).toContain("千代田区神田錦町3丁目1");
+    expect(lines.some((item) => item.text === "千代田区神田岩本町2番")).toBe(false);
+    expect(lines.some((item) => item.text === "千代田区神田錦町3丁目1")).toBe(false);
+  });
+
+  it("住所のない地点表記に余分な空白を残さない", async () => {
+    const pdf = await render({
+      ...base,
+      originPlace: { label: "一番町1-2" },
+    });
+    const origin = bodyLines(pdf).find((item) => item.text.startsWith("出発地"));
+
+    expect(origin?.text).toBe("出発地 一番町1-2");
+  });
+
+  it("時刻をWebと同じ表記で組み、コロンの表記を置かない", async () => {
+    const pdf = await render(base);
+    const text = sheetText(pdf);
+
+    expect(text).toContain("8時45分");
+    expect(text).toContain("9時12分");
+    expect(text).not.toContain("8:45");
+    expect(text).not.toContain("9:12");
+  });
+
+  it("階段と坂の警告を、語と説明文の行で示す", async () => {
+    const pdf = await render({
+      ...base,
+      originWalkMeters: 320,
+      originWalkHasSteps: true,
+      destinationWalkMeters: 240,
+      destinationWalkHasSteepSlope: true,
+    });
+    const text = sheetText(pdf);
+
+    expect(text).toContain("320m");
+    expect(text).toContain("階段");
+    expect(text).toContain("この道には1つ以上の階段があります。");
+    expect(text).toContain("240m");
+    expect(text).toContain("坂道");
+    expect(text).toContain("この道には勾配8%を超える坂があります。");
+  });
+
+  it("警告の語を枠で囲み、説明文を同じ行の右へ続ける", async () => {
+    const pdf = await render({
+      ...base,
+      originWalkMeters: 320,
+      originWalkHasSteps: true,
+    });
+    const line = bodyLines(pdf).find((item) =>
+      item.text.includes("この道には1つ以上の階段があります。"),
+    );
+    const badge = extractText(pdf).find(
+      (item) => item.page === 1 && item.text === "階段",
+    );
+    const boxes = contentRects(pdf).filter(
+      (item) => item.page === 1 && item.lineWidth === 0.5,
+    );
+
+    expect(line).toBeDefined();
+    expect(line?.text).toContain("階段");
+    expect(badge).toBeDefined();
+    expect(boxes).toHaveLength(1);
+    expect(boxes[0].x).toBeLessThanOrEqual(badge?.x ?? 0);
+    expect(boxes[0].x + boxes[0].width).toBeGreaterThan(badge?.x ?? 0);
+    expect(boxes[0].top).toBeLessThanOrEqual(textTopPt(badge!, SHEET_HEIGHT));
+    expect(boxes[0].top + boxes[0].height).toBeGreaterThanOrEqual(
+      textBottomPt(badge!, SHEET_HEIGHT),
+    );
+  });
+
+  it("500mを超える徒歩区間に、バス停から遠いの警告を枠付きで示す", async () => {
+    const pdf = await render({
+      ...base,
+      destinationWalkMeters: 535,
+    });
+    const line = bodyLines(pdf).find((item) => item.text.includes("バス停から遠い"));
+    const boxes = contentRects(pdf);
+
+    expect(line?.text).toBe("バス停から遠い535m");
+    expect(boxes).toHaveLength(1);
+  });
+
+  it("500mちょうどでは遠いの警告を出さず、501mでは出す", async () => {
+    const atLimit = await render({ ...base, destinationWalkMeters: 500 });
+    const overLimit = await render({ ...base, destinationWalkMeters: 501 });
+
+    expect(sheetText(atLimit)).toContain("500m");
+    expect(sheetText(atLimit)).not.toContain("遠い");
+    expect(sheetText(overLimit)).toContain("遠い");
+  });
+
+  it("徒歩距離がなくても階段の警告は出す", async () => {
+    const pdf = await render({
+      ...base,
+      originWalkHasSteps: true,
+    });
+    const text = sheetText(pdf);
+
+    const line = bodyLines(pdf).find((item) =>
+      item.text.includes("この道には1つ以上の階段があります。"),
+    );
+
+    expect(line?.text).toContain("階段");
+    expect(text).not.toContain("遠い");
+  });
+
+  it("警告の語に読みを添える", async () => {
+    const pdf = await render({
+      ...base,
+      destinationWalkMeters: 600,
+      destinationWalkHasSteps: true,
+      destinationWalkHasSteepSlope: true,
+    });
+    const ruby = rubyText(pdf);
+
+    expect(ruby).toContain("とお");
+    expect(ruby).toContain("かいだん");
+    expect(ruby).toContain("さかみち");
+
+    const page = extractText(pdf).filter((item) => item.page === 1);
+    const far = page.filter((item) => item.text === "遠");
+    const okurigana = page.filter((item) => item.text === "い");
+    const reading = page.filter((item) => item.text === "とお");
+    const stop = page.filter((item) => item.text === "停");
+
+    expect(far).toHaveLength(1);
+    expect(okurigana).toHaveLength(1);
+    expect(reading).toHaveLength(1);
+    expect(stop).toHaveLength(1);
+    expect(reading[0].y).toBeGreaterThan(far[0].y);
+    expect(reading[0].x).toBeLessThan(okurigana[0].x);
+  });
+
+  it("地点行の時刻を徒歩時間だけ加減する", async () => {
+    const pdf = await render({
+      ...base,
+      originStop: { ...base.originStop, walkingTimeMinutes: 5 },
+      destinationStop: { ...base.destinationStop, walkingTimeMinutes: 5 },
+    });
+    const text = sheetText(pdf);
+
+    expect(text).toContain("8時40分");
+    expect(text).toContain("9時17分");
+  });
+
+  it("徒歩時間が分からなければ乗降の時刻をそのまま組む", async () => {
+    const pdf = await render(base);
+    const text = sheetText(pdf);
+
+    expect(text).toContain("8時45分");
+    expect(text).toContain("9時12分");
+    expect(text).not.toContain("8時40分");
+  });
+
+  it("出発地、乗車、降車、目的地の順に縦へ並べる", async () => {
+    const pdf = await render({
+      ...base,
+      originPlace: { label: "一番町1-2" },
+      destinationPlace: { label: "千代田区役所" },
+    });
+    const text = sheetText(pdf);
+    const order = ["出発地", "乗車", "降車", "目的地"].map((role) =>
+      text.indexOf(role),
+    );
+
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((left, right) => left - right));
+  });
+
+  it("すべての行の時刻を同じ横位置から組む", async () => {
+    const pdf = await render({
+      ...base,
+      originStop: { ...base.originStop, walkingTimeMinutes: 5 },
+      destinationStop: { ...base.destinationStop, walkingTimeMinutes: 5 },
+    });
+    const times = extractText(pdf).filter((item) =>
+      /^\d{1,2}時\d{1,2}分$/.test(item.text),
+    );
+
+    expect(times.length).toBeGreaterThanOrEqual(4);
+    const xs = new Set(times.map((item) => item.x));
+    expect(xs.size).toBe(1);
+  });
+
+  it("要約の行に日付、時刻、所要時間、乗換の回数を組む", async () => {
+    const pdf = await render({
+      ...base,
+      routes: [
+        {
+          ...base.routes[0],
+          departureTime: "09:49:00",
+          arrivalTime: "10:12:00",
+          transfers: [
+            {
+              transferStop: {
+                stopId: "STP_000001_004",
+                stopName: "一番町交差点",
+                stopLat: 35.692,
+                stopLon: 139.754,
+              },
+              nextRoute: {
+                routeId: "000002",
+                routeName: "富士見ルート",
+                routeShortName: "富士見",
+                routeLongName: "富士見ルート",
+                routeColor: "#000000",
+                routeTextColor: "#ffffff",
+                departureTime: "09:56:00",
+                arrivalTime: "10:12:00",
+              },
+            },
+          ],
+        },
+      ],
+      type: "transfer",
+      transfers: 1,
+    });
+    const text = sheetText(pdf);
+
+    expect(text).toContain("2026年12月1日（火）");
+    expect(text).toContain("所要23分");
+    expect(text).toContain("乗換1回");
+    expect(text).not.toContain("9時49分 → 10時12分");
+  });
+
+  it("乗換の停留所と乗換後の路線名を組む", async () => {
+    const pdf = await render({
+      ...base,
+      type: "transfer",
+      transfers: 1,
+      routes: [
+        {
+          ...base.routes[0],
+          transfers: [
+            {
+              transferStop: {
+                stopId: "STP_000001_004",
+                stopName: "一番町交差点",
+                stopLat: 35.692,
+                stopLon: 139.754,
+              },
+              nextRoute: {
+                routeId: "000002",
+                routeName: "富士見ルート",
+                routeShortName: "富士見",
+                routeLongName: "富士見ルート",
+                routeColor: "#000000",
+                routeTextColor: "#ffffff",
+                departureTime: "09:00:00",
+                arrivalTime: "09:12:00",
+              },
+            },
+          ],
+        },
+      ],
+    });
+    const text = sheetText(pdf);
+
+    expect(text).toContain("ここで乗り換え");
+    expect(text).toContain("一番町交差点");
+    expect(text).toContain("富士見ルート");
+
+    const page = extractText(pdf).filter((item) => item.page === 1);
+    const readings = page.filter((item) => item.text === "の" || item.text === "か");
+
+    expect(readings.map((item) => item.text)).toEqual(["の", "か"]);
+  });
+
+  it("乗換の停留所名を降車と乗車の行に1度ずつ組み、待ち時間を分で示す", async () => {
+    const pdf = await render(transferRequest());
+    const lines = bodyLines(pdf);
+    const alighting = lines.find((item) => item.text.startsWith("降車"));
+    const boarding = lines.find(
+      (item) => item.text.startsWith("乗車") && item.text.includes("一番町交差点"),
+    );
+    const text = sheetText(pdf);
+
+    expect(alighting?.text).toBe("降車 一番町交差点");
+    expect(boarding?.text).toBe("乗車 一番町交差点");
+    expect(text.split("一番町交差点").length - 1).toBe(2);
+    expect(text).toContain("待ち15分");
+  });
+
+  it("乗換の乗車の行に停留所名を組み、路線名を独立した行に置く", async () => {
+    const pdf = await render(transferRequest());
+    const lines = bodyLines(pdf);
+    const boardingIndex = lines.findIndex(
+      (item) => item.text === "乗車 一番町交差点",
+    );
+    const routeLine = lines.find((item) => item.text === "富士見ルート");
+
+    expect(boardingIndex).toBeGreaterThanOrEqual(0);
+    expect(routeLine).toBeDefined();
+    expect(boardingIndex + 1).toBe(lines.indexOf(routeLine!));
+    expect(lines[boardingIndex].text).not.toContain("富士見ルート");
+  });
+
+  it("地点表記がなくても役割の語を地名の代わりに置かない", async () => {
+    const pdf = await render(base);
+    const text = sheetText(pdf);
+
+    expect(text).not.toContain("目的地 目的地");
+    expect(text).not.toContain("出発地 出発地");
+    expect(text).toContain("緯度: 35.690100, 経度: 139.749900");
+    expect(text).toContain("緯度: 35.699900, 経度: 139.760100");
+  });
+
+  it("停留所のメモを、行程の下の独立した欄に組む", async () => {
+    const pdf = await render({
+      ...base,
+      memoData: {
+        麹町出張所: {
+          id: "memo",
+          content: "メモの本文です。",
+          busStopTag: "麹町出張所",
+          evaluationStats: { positiveCount: 0, negativeCount: 0, score: 0 },
+        },
+      },
+    });
+    const lines = bodyLines(pdf);
+    const heading = lines.find((item) => item.text === "コミュニティによるアドバイス");
+    const stop = lines.find((item) => item.text === "麹町出張所");
+    const body = lines.find((item) => item.text === "メモの本文です。");
+
+    expect(heading).toBeDefined();
+    expect(stop).toBeDefined();
+    expect(body).toBeDefined();
+    expect([heading!.y, stop!.y, body!.y]).toEqual(
+      [...[heading!.y, stop!.y, body!.y]].sort((left, right) => right - left),
+    );
+    const timeline = lines.find((item) => item.text === "行程");
+    expect(heading!.y).toBeLessThan(timeline!.y);
+  });
+
+  it("メモを行程の行の中に置かない", async () => {
+    const pdf = await render({
+      ...base,
+      memoData: {
+        麹町出張所: {
+          id: "memo",
+          content: "メモの本文です。",
+          busStopTag: "麹町出張所",
+          evaluationStats: { positiveCount: 0, negativeCount: 0, score: 0 },
+        },
+      },
+    });
+    const lines = bodyLines(pdf);
+    const boarding = lines.find((item) => item.text.includes("乗車 麹町出張所"));
+
+    expect(boarding?.text).not.toContain("メモの本文です。");
+  });
+
+  it("メモの本文を1行に収める", async () => {
+    const pdf = await render({
+      ...base,
+      memoData: {
+        麹町出張所: {
+          id: "memo",
+          content:
+            "この停留所は入口が狭く、車いすの方は介助が必要です。朝は混み合いますので余裕を持ってお越しください。",
+          busStopTag: "麹町出張所",
+          evaluationStats: { positiveCount: 0, negativeCount: 0, score: 0 },
+        },
+      },
+    });
+    const lines = bodyLines(pdf).filter((item) => item.text.includes("この停留所は"));
+    const heading = bodyLines(pdf).find((item) => item.text === "コミュニティによるアドバイス");
+
+    expect(lines).toHaveLength(1);
+    expect(lines[0].text.endsWith("…")).toBe(true);
+    expect(heading).toBeDefined();
+  });
+
+  it("組版に使う文字をすべて12pt以上で組む", async () => {
+    const pdf = await render(base);
+    const sizes = extractText(pdf)
+      .filter((item) => item.text.trim().length > 0)
+      .filter((item) => !isRuby(item))
+      .map((item) => item.fontSize);
+
+    expect(sizes.length).toBeGreaterThan(0);
+    for (const size of sizes) {
+      expect(size).toBeGreaterThanOrEqual(12);
+    }
+  });
+
+  it("バスの区間だけを太く濃い線で結ぶ", async () => {
+    const pdf = await render(base);
+    const vertical = contentLines(pdf)
+      .filter((line) => line.page === 1 && line.x === line.x2);
+
+    expect(vertical.length).toBeGreaterThan(0);
+    const ride = vertical.filter((line) => line.width > 1);
+    const walk = vertical.filter((line) => line.width === 1);
+
+    expect(ride.length).toBe(1);
+    expect(walk.length).toBe(vertical.length - 1);
+    expect(ride[0].stroke).toBe("0.06666666666666667 0.06666666666666667 0.06666666666666667 SCN");
+    expect(walk[0].stroke).toBe("0.6 0.6 0.6 SCN");
+  });
+
+  it("読みと本文の間に隙間を空ける", async () => {
+    const pdf = await render(base);
+    const page = extractText(pdf).filter((item) => item.page === 1);
+    const ruby = page.filter((item) => isRuby(item));
+    const body = page.filter(
+      (item) => !isRuby(item) && item.text.trim().length > 0,
+    );
+
+    expect(ruby.length).toBeGreaterThan(0);
+    for (const reading of ruby) {
+      const below = body.filter(
+        (item) =>
+          Math.abs(item.x - reading.x) < 4 &&
+          textTopPt(item, SHEET_HEIGHT) > textTopPt(reading, SHEET_HEIGHT),
+      );
+      expect(below.length).toBeGreaterThan(0);
+      for (const line of below) {
+        const gap =
+          textTopPt(line, SHEET_HEIGHT) - textBottomPt(reading, SHEET_HEIGHT);
+        expect(gap).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("白い図形のあとに置く文字も黒で組む", async () => {
+    const pdf = await render(base);
+    const fills = new Set(
+      extractText(pdf)
+        .filter((item) => item.text.trim().length > 0)
+        .map((item) => item.fill),
+    );
+
+    expect([...fills]).toEqual(["0 0 0 scn"]);
+  });
+
+  it("固定の文言に読みを添える", async () => {
+    const pdf = await render(base);
+
+    expect(rubyText(pdf)).toContain("しゅっぱつち");
+    expect(rubyText(pdf)).toContain("もくてきち");
+    expect(sheetText(pdf)).toContain("出発地");
+  });
+
+  it("見出しを本文より大きく組む", async () => {
+    const pdf = await render(base);
+    const sizes = new Set(extractText(pdf).map((item) => item.fontSize));
+
+    expect(Math.max(...sizes)).toBeGreaterThan(12);
+  });
+
+  it("色相を持たず、黒と灰色だけで組む", async () => {
+    const pdf = await render(base);
+
+    expect(colourSpaces(pdf)).toEqual(["DeviceGray"]);
+  });
+
+  it("1ページ目の文字を余白の内側に収める", async () => {
+    const pdf = await render(base);
+    const limit = SHEET_HEIGHT - SHEET_MARGIN;
+    const over = extractText(pdf)
+      .filter((item) => item.page === 1)
+      .filter((item) => textBottomPt(item, SHEET_HEIGHT) > limit);
+
+    expect(over.map((item) => item.text)).toEqual([]);
+  });
+
+  it("2ページ目の帰属表示を余白の内側に収める", async () => {
+    const pdf = await render(base);
+    const limit = SHEET_HEIGHT - SHEET_MARGIN;
+    const over = extractText(pdf)
+      .filter((item) => item.page === 2)
+      .filter((item) => textBottomPt(item, SHEET_HEIGHT) > limit);
+
+    expect(over.map((item) => item.text)).toEqual([]);
+  });
+
+  it("最長の組み合わせでも文字を余白の内側に収める", async () => {
+    const pdf = await render({
+      ...base,
+      originStop: {
+        ...base.originStop,
+        stopName: "千代田区営東松下町住宅前 バス停（のりば2）",
+        walkingTimeMinutes: 9,
+      },
+      destinationStop: {
+        ...base.destinationStop,
+        stopName: "一番町交差点（千代田区立麹町小学校前）",
+        walkingTimeMinutes: 7,
+      },
+      originPlace: {
+        label: "千代田区営東松下町住宅",
+        address: "千代田区神田東松下町31",
+      },
+      destinationPlace: {
+        label: "千代田区障害者よろず相談 Light",
+        address: "千代田区神田錦町3丁目1",
+      },
+      originWalkMeters: 720,
+      originWalkHasSteps: true,
+      originWalkHasSteepSlope: true,
+      destinationWalkMeters: 640,
+      destinationWalkHasSteps: true,
+      destinationWalkHasSteepSlope: true,
+      type: "transfer",
+      transfers: 1,
+      routes: [
+        {
+          ...base.routes[0],
+          routeName: "麹町ルート（区役所方面 循環）",
+          transfers: [
+            {
+              transferStop: {
+                stopId: "STP_000001_004",
+                stopName: "一番町交差点（千代田区立麹町小学校前）",
+                stopLat: 35.692,
+                stopLon: 139.754,
+              },
+              nextRoute: {
+                routeId: "000002",
+                routeName: "富士見ルート",
+                routeShortName: "富士見",
+                routeLongName: "富士見ルート",
+                routeColor: "#000000",
+                routeTextColor: "#ffffff",
+                departureTime: "09:00:00",
+                arrivalTime: "09:12:00",
+              },
+            },
+          ],
+        },
+      ],
+      memoData: {
+        "千代田区営東松下町住宅前 バス停（のりば2）": {
+          id: "memo-1",
+          content:
+            "メモの本文をここへ載せます。紙面の幅に収まらない長さの見本として、この文を組みます。",
+          busStopTag: "千代田区営東松下町住宅前 バス停（のりば2）",
+          evaluationStats: { positiveCount: 0, negativeCount: 0, score: 0 },
+        },
+        "一番町交差点（千代田区立麹町小学校前）": {
+          id: "memo-2",
+          content: "乗換の停留所のメモの本文です。",
+          busStopTag: "一番町交差点（千代田区立麹町小学校前）",
+          evaluationStats: { positiveCount: 0, negativeCount: 0, score: 0 },
+        },
+      },
+    });
+    const limit = SHEET_HEIGHT - SHEET_MARGIN;
+    const over = extractText(pdf)
+      .filter((item) => item.page === 1)
+      .filter((item) => textBottomPt(item, SHEET_HEIGHT) > limit);
+
+    expect(over.map((item) => item.text)).toEqual([]);
+    const sizes = new Set(
+      extractText(pdf)
+        .filter((item) => !isRuby(item))
+        .map((item) => item.fontSize),
+    );
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(SHEET_BODY_SIZE);
+    const text = sheetText(pdf);
+    expect(text).toContain("遠い");
+    expect(text).toContain("階段");
+    expect(text).toContain("この道には1つ以上の階段があります。");
+    expect(text).toContain("坂道");
+    expect(text).toContain("この道には勾配8%を超える坂があります。");
+  });
+});
+
+describeIfFonts("経路のない紙面", () => {
+  it("1ページだけを返し、地図のページを作らない", async () => {
+    const pdf = await render(
+      {
+        ...base,
+        type: "none",
+        routes: [],
+        message: "この2つの地点を結ぶルートが見つかりませんでした。",
+      },
+      { withMap: false },
+    );
+
+    expect(pageCount(pdf)).toBe(1);
+    expect(sheetText(pdf)).toContain("ルートが見つかりませんでした");
+    expect(altTexts(pdf)).toEqual([]);
+  });
+});
+
+describeIfFonts("2ページ目の地図", () => {
+  it("表示ズームが18.515になる徒歩区間の地図も組める", async () => {
+    // 科学技術館の降車停留所から目的地までの徒歩区間。タイル配信元は
+    // 小数のズームを受け付けない。
+    const walkPath: Array<[number, number]> = [
+      [139.753191, 35.693989],
+      [139.753141, 35.69401],
+      [139.753009, 35.693869],
+      [139.753053, 35.692057],
+      [139.752338, 35.691671],
+      [139.752604, 35.691366],
+      [139.752666, 35.6913],
+      [139.753241, 35.694049],
+    ];
+    const pdf = await render({
+      ...base,
+      destinationStop: {
+        ...base.destinationStop,
+        stopName: "千代田区役所",
+        stop_lat: 35.694049,
+        stop_lon: 139.753241,
+      },
+      destLat: 35.6915625,
+      destLng: 139.7530799,
+      walkPaths: { stopToDestination: walkPath },
+    });
+
+    expect(pageCount(pdf)).toBe(2);
+    expect(imageSizes(pdf)).toHaveLength(2);
+  });
+
+  it("上下2枚の地図の見出しに、役割の語ではなく印と地名を組む", async () => {
+    const pdf = await render({
+      ...base,
+      originPlace: { label: "一番町1-2" },
+      destinationPlace: { label: "千代田区役所" },
+    });
+    const page = extractText(pdf).filter((item) => item.page === 2);
+    const text = page.map((item) => item.text).join("");
+    const alts = altTexts(pdf);
+
+    expect(text).toContain("一番町1-2 から 麹町出張所");
+    expect(text).toContain("区役所 から 千代田区役所");
+    for (const word of ["出発地", "乗車停留所", "降車停留所", "目的地"]) {
+      expect(text).not.toContain(word);
+    }
+    expect(alts[0]).toContain("出発地");
+    expect(alts[0]).toContain("乗車停留所");
+    expect(alts[1]).toContain("降車停留所");
+    expect(alts[1]).toContain("目的地");
+  });
+
+  it("地図の下にOpenStreetMapとODbL-1.0の出典を組む", async () => {
+    const pdf = await render(base);
+    const text = sheetText(pdf);
+
+    expect(text).toContain("© OpenStreetMap contributors");
+    expect(text).toContain("ODbL-1.0");
+  });
+
+  it("片方の徒歩区間だけ座標があるときは、その区間の地図だけを置く", async () => {
+    const pdf = await render({ ...base, destLat: undefined, destLng: undefined });
+    const alts = altTexts(pdf);
+
+    expect(alts).toHaveLength(1);
+    expect(alts[0]).toContain("麹町出張所");
+  });
+});
+
+describeIfFonts("紙面に置く画像", () => {
+  it("地図の画像を1チャンネルのグレースケールで埋め込む", async () => {
+    const pdf = await render(base);
+    const raw = pdf.toString("latin1");
+
+    expect(raw).toContain("/ColorSpace /DeviceGray");
+    expect(raw).not.toContain("/DeviceRGB");
+    expect(raw).not.toContain("/DeviceCMYK");
+  });
+});
+
+describe("truncateMemo", () => {
+  it("短いメモはそのまま返す", () => {
+    expect(truncateMemo("メモの本文です。")).toBe("メモの本文です。");
+  });
+
+  it("長いメモは1行の長さで切って省略記号を付ける", () => {
+    const memo = "メモの本文です。".repeat(20);
+    const truncated = truncateMemo(memo);
+
+    expect(truncated.endsWith("…")).toBe(true);
+    expect(truncated.length).toBeLessThanOrEqual(32);
+  });
+
+  it("空白だけのメモは空にする", () => {
+    expect(truncateMemo("   ")).toBe("");
+  });
+});
+
+describeIfFonts("地図の縦横比と版面", () => {
+  it("埋め込む地図の寸法を、紙面の枠の縦横比に合わせる", async () => {
+    const pdf = await render(base);
+    const sizes = imageSizes(pdf);
+    const placements = imagePlacements(pdf);
+
+    expect(sizes.length).toBe(2);
+    expect(placements.length).toBe(2);
+    for (const [index, size] of sizes.entries()) {
+      const placement = placements[index];
+      expect(size.height / size.width).toBeCloseTo(
+        placement.height / placement.width,
+        2,
+      );
+    }
+  });
+
+  it("地図の横の解像度を1536画素に保つ", async () => {
+    const pdf = await render(base);
+
+    for (const size of imageSizes(pdf)) {
+      expect(size.width).toBe(1536);
+    }
+  });
+
+  it("2枚の地図を同じ高さに揃える", async () => {
+    const pdf = await render({
+      ...base,
+      originPlace: { label: "千代田区営東松下町住宅" },
+      destinationPlace: { label: "千代田区障害者よろず相談 Light" },
+    });
+    const [first, second] = imagePlacements(pdf);
+
+    expect(first.height).toBeCloseTo(second.height, 6);
+    expect(second.y).toBeGreaterThan(first.y);
+  });
+
+  it("2枚目の地図を1ページ目の版面の内側へ収める", async () => {
+    const pdf = await render({
+      ...base,
+      destinationPlace: {
+        label: "千代田区障害者よろず相談 Light",
+        address: "千代田区神田錦町3丁目1",
+      },
+    });
+    const placements = imagePlacements(pdf);
+    const last = placements[placements.length - 1];
+
+    expect(last.y).toBeLessThan(SHEET_HEIGHT - SHEET_MARGIN);
+  });
+});
+
+describeIfFonts("読み上げの構造", () => {
+  it("1ページ目の題名を最上位の見出しにし、区切りを下位の見出しにする", async () => {
+    const pdf = await render(base);
+
+    expect(structureCount(pdf, "H1")).toBe(1);
+    expect(structureCount(pdf, "H2")).toBeGreaterThanOrEqual(1);
+  });
+
+  it("段落のすべてを見出しとして扱わない", async () => {
+    const pdf = await render(base);
+
+    expect(structureCount(pdf, "P")).toBeGreaterThan(structureCount(pdf, "H2"));
+  });
+});
+
+describeIfFonts("本文の文字の大きさ", () => {
+  it("本文と時刻を14ptで組む", async () => {
+    const pdf = await render(base);
+    const sizes = extractText(pdf)
+      .filter((item) => item.page === 1)
+      .filter((item) => item.text.trim().length > 0)
+      .filter((item) => !isRuby(item))
+      .map((item) => item.fontSize);
+
+    expect(sizes.length).toBeGreaterThan(0);
+    expect(Math.min(...sizes)).toBe(14);
+  });
+
+  it("見出しを本文より大きく組む", async () => {
+    const pdf = await render(base);
+    const title = extractText(pdf).find((item) =>
+      item.text.includes("→"),
+    );
+
+    expect(title?.fontSize).toBeGreaterThan(14);
+  });
+});

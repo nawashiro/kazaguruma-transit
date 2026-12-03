@@ -26,7 +26,12 @@ export const OSM_SOURCE: GeocodeIndexSource["osm"] = {
 };
 
 export interface BuildIndexInput {
-  generatedAt: string;
+  envelope: {
+    version: number;
+    generatedAt: string;
+    osmExtractAt: string;
+    inputsDigest: string;
+  };
   isjVersion: string | null;
   blocks: GeocodeIndex["blocks"];
   boundary: TownBoundary[];
@@ -35,6 +40,7 @@ export interface BuildIndexInput {
     lat: number;
     lng: number;
     categoryIds: string[];
+    osmElement?: { type: "node" | "way" | "relation"; id: number };
   }>;
   stops: Array<{ name: string; lat: number; lng: number }>;
   osm: OSMNamedFeature[];
@@ -84,7 +90,9 @@ export function buildGeocodeIndex(input: BuildIndexInput): BuildIndexResult {
   return {
     index: {
       version: GEOCODE_INDEX_VERSION,
-      generatedAt: input.generatedAt,
+      generatedAt: input.envelope.generatedAt,
+      osmExtractAt: input.envelope.osmExtractAt,
+      inputsDigest: input.envelope.inputsDigest,
       source: {
         isj: {
           ...ISJ_SOURCE,
@@ -124,6 +132,25 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
+function readOsmElement(
+  value: unknown,
+): BuildIndexInput["artifactNames"][number]["osmElement"] {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const type = value.type;
+  const id = value.id;
+  if (
+    (type !== "node" && type !== "way" && type !== "relation") ||
+    typeof id !== "number" ||
+    !Number.isInteger(id) ||
+    id <= 0
+  ) {
+    return undefined;
+  }
+  return { type, id };
+}
+
 /**
  * 場所artifactのカテゴリ一覧から、索引に載せる名前を取り出す。
  * 同じ場所が複数カテゴリに出るため、名前と座標でまとめてカテゴリを
@@ -156,8 +183,24 @@ export function readArtifactNames(payload: unknown): BuildIndexInput["artifactNa
       const key = `${name}|${lat}|${lng}`;
       const existing = byPlace.get(key);
       if (existing === undefined) {
-        byPlace.set(key, { name, lat, lng, categoryIds: [categoryId] });
+        const entry: BuildIndexInput["artifactNames"][number] = {
+          name,
+          lat,
+          lng,
+          categoryIds: [categoryId],
+        };
+        const osmElement = readOsmElement(location.osmElement);
+        if (osmElement !== undefined) {
+          entry.osmElement = osmElement;
+        }
+        byPlace.set(key, entry);
         continue;
+      }
+      if (existing.osmElement === undefined) {
+        const osmElement = readOsmElement(location.osmElement);
+        if (osmElement !== undefined) {
+          existing.osmElement = osmElement;
+        }
       }
       if (categoryId.length > 0 && !existing.categoryIds.includes(categoryId)) {
         existing.categoryIds.push(categoryId);

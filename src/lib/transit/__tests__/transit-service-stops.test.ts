@@ -11,12 +11,23 @@ jest.mock("../route-algorithm", () => ({
   },
 }));
 
+const mockWalkNetworkOptions: {
+  stepsNorthFromColumn?: number;
+  steepNorthFromColumn?: number;
+} = {};
+
 jest.mock("../walk-network", () => {
   const actual = jest.requireActual("../walk-network");
   const fixture = jest.requireActual("../test-support/walk-network-fixture");
   return {
     ...actual,
-    getWalkNetwork: () => fixture.createGridWalkGraph(),
+    getWalkNetwork: () =>
+      fixture.createGridWalkGraph(
+        { lat: 35.69, lng: 139.75 },
+        1.5,
+        0.01,
+        mockWalkNetworkOptions,
+      ),
   };
 });
 
@@ -75,6 +86,7 @@ describe("従来型経路検索の徒歩距離", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockWalkNetworkOptions.stepsNorthFromColumn = undefined;
     mockFindOptimalRoute.mockResolvedValue([route]);
   });
 
@@ -166,6 +178,150 @@ describe("従来型経路検索の徒歩距離", () => {
     expect(walking.journeys[0].arrival).toBe("11:00:00");
     expect(speedy.journeys[0].transfers).toBe(1);
     expect(speedy.journeys[0].arrival).toBe("10:55:00");
+  });
+
+  it("500mを超え750m以内の停留所も従来経路の対象にする", async () => {
+    const service = TransitService.getInstance() as unknown as {
+      findConventionalRoute: (...args: unknown[]) => Promise<{
+        journeys: unknown[];
+      }>;
+    };
+
+    // 格子は10m間隔なので、徒歩距離は10m単位に丸まる。
+    const inside = { ...from, ...gridPoint(origin, 0.6) };
+    const outside = { ...from, ...gridPoint(origin, 0.76) };
+    const destStop = { ...to, ...gridPoint(destination, 0.1) };
+
+    const accepted = await service.findConventionalRoute(
+      inside,
+      destStop,
+      origin,
+      destination,
+      "2026-10-27T10:00",
+      true
+    );
+    expect(accepted.journeys).not.toEqual([]);
+
+    const rejected = await service.findConventionalRoute(
+      outside,
+      destStop,
+      origin,
+      destination,
+      "2026-10-27T10:00",
+      true
+    );
+    expect(rejected.journeys).toEqual([]);
+  });
+
+  it("区間ごとの徒歩距離をメートルで返す", async () => {
+    const service = TransitService.getInstance() as unknown as {
+      findConventionalRoute: (...args: unknown[]) => Promise<{
+        originWalkMeters?: number;
+        destinationWalkMeters?: number;
+      }>;
+    };
+
+    const result = await service.findConventionalRoute(
+      from,
+      to,
+      origin,
+      destination,
+      "2026-10-27T10:00",
+      true
+    );
+
+    // 格子の刻みに丸まるため、公称100m・200mに対して数mの差が出る。
+    expect(result.originWalkMeters).toBeCloseTo(109, 0);
+    expect(result.destinationWalkMeters).toBeCloseTo(205, 0);
+  });
+
+  it("階段を通る徒歩区間を結果に含める", async () => {
+    mockWalkNetworkOptions.stepsNorthFromColumn = -100;
+    const service = TransitService.getInstance() as unknown as {
+      findConventionalRoute: (...args: unknown[]) => Promise<{
+        originWalkHasSteps?: boolean;
+        destinationWalkHasSteps?: boolean;
+      }>;
+    };
+
+    const result = await service.findConventionalRoute(
+      from,
+      to,
+      origin,
+      destination,
+      "2026-10-27T10:00",
+      true
+    );
+
+    // 出発地も目的地も北へ歩くため、どちらの区間も階段を通る。
+    expect(result.originWalkHasSteps).toBe(true);
+    expect(result.destinationWalkHasSteps).toBe(true);
+  });
+
+  it("坂を通る徒歩区間を結果に含める", async () => {
+    mockWalkNetworkOptions.steepNorthFromColumn = -100;
+    const service = TransitService.getInstance() as unknown as {
+      findConventionalRoute: (...args: unknown[]) => Promise<{
+        originWalkHasSteepSlope?: boolean;
+        destinationWalkHasSteepSlope?: boolean;
+      }>;
+    };
+
+    const result = await service.findConventionalRoute(
+      from,
+      to,
+      origin,
+      destination,
+      "2026-10-27T10:00",
+      true
+    );
+
+    // 出発地も目的地も北へ歩くため、どちらの区間も坂を通る。
+    expect(result.originWalkHasSteepSlope).toBe(true);
+    expect(result.destinationWalkHasSteepSlope).toBe(true);
+    delete mockWalkNetworkOptions.steepNorthFromColumn;
+  });
+
+  it("坂を通らない徒歩区間は坂なしにする", async () => {
+    const service = TransitService.getInstance() as unknown as {
+      findConventionalRoute: (...args: unknown[]) => Promise<{
+        originWalkHasSteepSlope?: boolean;
+        destinationWalkHasSteepSlope?: boolean;
+      }>;
+    };
+
+    const result = await service.findConventionalRoute(
+      from,
+      to,
+      origin,
+      destination,
+      "2026-10-27T10:00",
+      true
+    );
+
+    expect(result.originWalkHasSteepSlope).toBe(false);
+    expect(result.destinationWalkHasSteepSlope).toBe(false);
+  });
+
+  it("階段を通らない徒歩区間は階段なしにする", async () => {
+    const service = TransitService.getInstance() as unknown as {
+      findConventionalRoute: (...args: unknown[]) => Promise<{
+        originWalkHasSteps?: boolean;
+        destinationWalkHasSteps?: boolean;
+      }>;
+    };
+
+    const result = await service.findConventionalRoute(
+      from,
+      to,
+      origin,
+      destination,
+      "2026-10-27T10:00",
+      true
+    );
+
+    expect(result.originWalkHasSteps).toBe(false);
+    expect(result.destinationWalkHasSteps).toBe(false);
   });
 
   it("徒歩時間は格子状の徒歩距離から求める", async () => {

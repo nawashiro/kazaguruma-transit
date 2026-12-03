@@ -1,3 +1,8 @@
+/** @jest-environment node */
+
+import { mkdtemp, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
 
 import {
@@ -12,6 +17,13 @@ import {
   readIsjBlocksFromZip,
 } from "../lib/isj-blocks";
 import type { GeocodeBlock } from "../../src/lib/location/geocode-index";
+import { ensureOsmPbf, ensureIsjZip } from "../update-geocode-index";
+
+function streamedResponse(bytes: Uint8Array): Response {
+  const { Readable } = require("node:stream") as typeof import("node:stream");
+  const body = Readable.toWeb(Readable.from([Buffer.from(bytes)]));
+  return { ok: true, status: 200, body } as unknown as Response;
+}
 
 const HEADER = [
   "都道府県名",
@@ -246,5 +258,104 @@ describe("readIsjBlocksFromZip", () => {
 describe("decodeShiftJis", () => {
   it("Shift_JIS のバイト列を日本語として読む", () => {
     expect(decodeShiftJis(Buffer.from([0x93, 0x8c, 0x8b, 0x9e]))).toBe("東京");
+  });
+});
+
+describe("ensureOsmPbfの再利用期間", () => {
+  async function ageFile(path: string, days: number): Promise<void> {
+    const seconds = (Date.now() - days * 24 * 60 * 60 * 1000) / 1000;
+    await utimes(path, seconds, seconds);
+  }
+
+  it("30日以内の取得物を再利用する", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "osm-pbf-"));
+    try {
+      const target = join(directory, "JP-13-latest.osm.pbf");
+      await writeFile(target, "fixture");
+      await ageFile(target, 29);
+      const reports: string[] = [];
+
+      const result = await ensureOsmPbf(target, {
+        now: () => new Date(),
+        fetch: async () => {
+          throw new Error("取得してはならない");
+        },
+        report: (message) => reports.push(message),
+      });
+
+      expect(result.downloaded).toBe(false);
+      expect(result.path).toBe(target);
+      expect(result.osmExtractAt).toBeInstanceOf(Date);
+      expect(reports.join("\n")).toMatch(/取得済みのOSM抽出を使います/);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("30日を超えた取得物は取得し直す", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "osm-pbf-"));
+    try {
+      const target = join(directory, "JP-13-latest.osm.pbf");
+      await writeFile(target, "old");
+      await ageFile(target, 31);
+
+      const result = await ensureOsmPbf(target, {
+        now: () => new Date(),
+        fetch: async () => streamedResponse(new TextEncoder().encode("new")),
+        report: () => undefined,
+      });
+
+      expect(result.downloaded).toBe(true);
+      const written = await stat(target);
+      expect(written.size).toBe(3);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("ensureIsjZipの再利用期間", () => {
+  it("30日以内の取得物を再利用する", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "isj-"));
+    try {
+      const target = join(directory, "13101-24.0a.zip");
+      await writeFile(target, "zip");
+      const reports: string[] = [];
+
+      const bytes = await ensureIsjZip(target, {
+        now: () => new Date(),
+        fetch: async () => {
+          throw new Error("取得してはならない");
+        },
+        report: (message) => reports.push(message),
+      });
+
+      expect(bytes.toString()).toBe("zip");
+      expect(reports.join("\n")).toMatch(/取得済みの位置参照情報を使います/);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("取得物が古ければ取得し直して保存する", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "isj-"));
+    try {
+      const target = join(directory, "13101-24.0a.zip");
+      await writeFile(target, "old");
+      const old = (Date.now() - 31 * 24 * 60 * 60 * 1000) / 1000;
+      await utimes(target, old, old);
+
+      const bytes = await ensureIsjZip(target, {
+        now: () => new Date(),
+        fetch: async () =>
+          new Response(new TextEncoder().encode("fresh"), { status: 200 }),
+        report: () => undefined,
+      });
+
+      expect(bytes.toString()).toBe("fresh");
+      expect((await stat(target)).size).toBe(5);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 });

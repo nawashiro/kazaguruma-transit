@@ -3,7 +3,13 @@ import type {
   GeocodeBlock,
   GeocodeKind,
   GeocodeName,
+  GeocodeWheelchair,
 } from "../../src/lib/location/geocode-index";
+import {
+  osmElementKey,
+  toGeocodeWheelchair,
+} from "../../src/lib/location/geocode-index";
+import type { OsmElementRef } from "../../src/lib/location/wheelchair-status";
 import type { OSMNamedFeature } from "./osm-extract";
 
 export interface ArtifactNameInput {
@@ -11,6 +17,9 @@ export interface ArtifactNameInput {
   lat: number;
   lng: number;
   categoryIds: string[];
+  /** 施設データが指すOSM要素。索引の要素を一つに決める主張になる。 */
+  osmElement?: OsmElementRef;
+  wheelchair?: GeocodeWheelchair;
 }
 
 export interface StopNameInput {
@@ -88,6 +97,14 @@ function nearestBlock(
   return best;
 }
 
+export interface EntryIdentity {
+  /** OSM抽出の名前付き要素。候補がその要素を指す根拠になる。 */
+  element?: OsmElementRef;
+  wheelchair?: GeocodeWheelchair | null;
+  /** 施設データが主張する要素。同じ組では一つの主張だけを認める。 */
+  claim?: OsmElementRef;
+}
+
 interface AccumulatedName {
   name: string;
   aliases: Set<string>;
@@ -96,6 +113,11 @@ interface AccumulatedName {
   count: number;
   kind: GeocodeKind;
   blockKey: string;
+  /** 組に含まれる要素。候補が一つに決まるときだけ使う。 */
+  elementRefs: Map<string, OsmElementRef>;
+  wheelchairs: Map<string, GeocodeWheelchair | null>;
+  /** 施設データが主張する要素。同じ組に2つ来たら生成を失敗させる。 */
+  claims: Map<string, OsmElementRef>;
 }
 
 const KIND_RANK: Record<GeocodeKind, number> = {
@@ -121,7 +143,13 @@ const KIND_RANK: Record<GeocodeKind, number> = {
 export class NameAccumulator {
   private readonly entries = new Map<string, AccumulatedName>();
 
-  constructor(private readonly blocks: GeocodeBlock[]) {}
+  constructor(
+    private readonly blocks: GeocodeBlock[],
+    private readonly elementWheelchairs: ReadonlyMap<
+      string,
+      GeocodeWheelchair | null
+    > = new Map(),
+  ) {}
 
   add(
     name: string,
@@ -129,6 +157,7 @@ export class NameAccumulator {
     lng: number,
     kind: GeocodeKind,
     aliases: string[] = [],
+    identity: EntryIdentity = {},
   ): void {
     const trimmed = name.trim();
     if (trimmed.length === 0) {
@@ -138,9 +167,9 @@ export class NameAccumulator {
     const blockKey =
       block === null ? "?" : `${block.town}|${block.chome}|${block.block}`;
     const key = `${trimmed}|${blockKey}`;
-    const existing = this.entries.get(key);
+    let existing = this.entries.get(key);
     if (existing === undefined) {
-      this.entries.set(key, {
+      existing = {
         name: trimmed,
         aliases: new Set(aliases),
         latSum: lat,
@@ -148,25 +177,46 @@ export class NameAccumulator {
         count: 1,
         kind,
         blockKey,
-      });
-      return;
+        elementRefs: new Map(),
+        wheelchairs: new Map(),
+        claims: new Map(),
+      };
+      this.entries.set(key, existing);
+    } else {
+      existing.latSum += lat;
+      existing.lngSum += lng;
+      existing.count += 1;
+      for (const alias of aliases) {
+        existing.aliases.add(alias);
+      }
+      if (KIND_RANK[kind] < KIND_RANK[existing.kind]) {
+        existing.kind = kind;
+      }
     }
-    existing.latSum += lat;
-    existing.lngSum += lng;
-    existing.count += 1;
-    for (const alias of aliases) {
-      existing.aliases.add(alias);
+    if (identity.element !== undefined) {
+      this.addElement(existing, identity.element, identity.wheelchair ?? null);
     }
-    if (KIND_RANK[kind] < KIND_RANK[existing.kind]) {
-      existing.kind = kind;
+    if (identity.claim !== undefined) {
+      const key = osmElementKey(identity.claim);
+      existing.claims.set(key, identity.claim);
     }
+  }
+
+  private addElement(
+    entry: AccumulatedName,
+    element: OsmElementRef,
+    wheelchair: GeocodeWheelchair | null,
+  ): void {
+    const key = osmElementKey(element);
+    entry.elementRefs.set(key, element);
+    entry.wheelchairs.set(key, wheelchair);
   }
 
   toNames(): GeocodeName[] {
     const names: GeocodeName[] = [];
     for (const entry of this.entries.values()) {
       entry.aliases.delete(entry.name);
-      names.push({
+      const name: GeocodeName = {
         name: entry.name,
         aliases: [...entry.aliases].sort((first, second) =>
           first.localeCompare(second, "ja"),
@@ -174,7 +224,18 @@ export class NameAccumulator {
         lat: Number((entry.latSum / entry.count).toFixed(7)),
         lng: Number((entry.lngSum / entry.count).toFixed(7)),
         kind: entry.kind,
-      });
+      };
+      const element = this.resolveElement(entry);
+      if (element !== undefined) {
+        name.osmElement = element;
+        const wheelchair =
+          entry.wheelchairs.get(osmElementKey(element)) ??
+          this.elementWheelchairs.get(osmElementKey(element));
+        if (wheelchair !== undefined && wheelchair !== null) {
+          name.wheelchair = wheelchair;
+        }
+      }
+      names.push(name);
     }
     return names.sort(
       (first, second) =>
@@ -185,6 +246,26 @@ export class NameAccumulator {
         first.lat - second.lat ||
         first.lng - second.lng,
     );
+  }
+
+  /**
+   * 候補が指す要素を一つに決める。施設データの主張を最優先し、主張が無ければ
+   * OSM抽出の要素が一つのときだけ決める。同じ組で主張が二つ来たときは、
+   * どちらも正しくなり得ないため生成を止める。
+   */
+  private resolveElement(entry: AccumulatedName): OsmElementRef | undefined {
+    if (entry.claims.size > 1) {
+      const elements = [...entry.claims.keys()].sort().join(", ");
+      throw new Error(
+        `施設データが同じ要素を二つ以上の施設から主張しています: ${entry.name}（${elements}）`,
+      );
+    }
+    const claimed = [...entry.claims.values()][0];
+    if (claimed !== undefined) {
+      return claimed;
+    }
+    const elements = [...entry.elementRefs.values()];
+    return elements.length === 1 ? elements[0] : undefined;
   }
 }
 
@@ -206,13 +287,22 @@ export interface MergeResult {
 }
 
 export function mergeNames(input: MergeInput): MergeResult {
-  const accumulator = new NameAccumulator(input.blocks);
+  const elementWheelchairs = new Map<string, GeocodeWheelchair | null>();
+  for (const feature of input.osm) {
+    elementWheelchairs.set(
+      osmElementKey(feature.element),
+      toGeocodeWheelchair(feature.wheelchair),
+    );
+  }
+  const accumulator = new NameAccumulator(input.blocks, elementWheelchairs);
   for (const entry of input.artifactNames) {
     accumulator.add(
       entry.name,
       entry.lat,
       entry.lng,
       kindFromCategoryIds(entry.categoryIds),
+      [],
+      entry.osmElement === undefined ? {} : { claim: entry.osmElement },
     );
   }
   for (const stop of input.stops) {
@@ -225,6 +315,10 @@ export function mergeNames(input: MergeInput): MergeResult {
       feature.lng,
       feature.kind,
       feature.aliases,
+      {
+        element: feature.element,
+        wheelchair: toGeocodeWheelchair(feature.wheelchair),
+      },
     );
   }
   const names = accumulator.toNames();

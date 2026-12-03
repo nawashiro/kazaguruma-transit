@@ -15,7 +15,9 @@ type ModuleState = {
   error: unknown | null;
 };
 
-type HomePage = () => ReactNode | Promise<ReactNode>;
+type HomePage = (props: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) => ReactNode | Promise<ReactNode>;
 
 type CategoryPageProps = {
   params: Promise<{ "category-id": string }>;
@@ -138,6 +140,7 @@ const validArtifact: LocationArtifact = {
         categoryId: "1302",
         locations: [
           {
+            id: "urn:uuid:00000000-0000-4000-8000-7f1f49978bed",
             name: "千代田区役所",
             lat: 35.694,
             lng: 139.753,
@@ -340,7 +343,7 @@ describe("home runtime artifact-only boundary", () => {
         "default",
       );
 
-      const element = await page();
+      const element = await page({ searchParams: Promise.resolve({}) });
       expect(React.isValidElement(element)).toBe(true);
       if (!React.isValidElement(element)) {
         return;
@@ -354,6 +357,7 @@ describe("home runtime artifact-only boundary", () => {
       expect(mockHomeRouteFormProps).toHaveBeenCalledTimes(1);
       expect(mockHomeRouteFormProps).toHaveBeenCalledWith({
         routeDestinations: validArtifact.sources.routeDestinations,
+        initialDestination: null,
       });
       expectArtifactOnlyRuntimeSources();
     });
@@ -448,13 +452,7 @@ describe("detail runtime artifact-only boundary", () => {
       expect(screen.getByText("日比谷公園周辺")).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "ここへ行く" })).toHaveAttribute(
         "href",
-        `/?destination=${encodeURIComponent(
-          JSON.stringify({
-            lat: location.lat,
-            lng: location.lng,
-            address: locationName,
-          }),
-        )}`,
+        `/?destination_0f05_id=${encodeURIComponent(location.id)}`,
       );
       expectArtifactOnlyRuntimeSources();
     });

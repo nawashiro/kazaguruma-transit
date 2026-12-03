@@ -84,7 +84,7 @@ export default function Sidebar({
               <li>
                 <Link href="/usage" onClick={toggleSidebar}>
                   <BookOpen className="h-6 w-6" aria-hidden="true" />
-                  <span className="ruby-text">使い方</span>
+                  <span className="ruby-text">サイトの使い方</span>
                 </Link>
               </li>
               <li>

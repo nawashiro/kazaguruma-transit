@@ -1,86 +1,45 @@
 # 地点索引の更新
 
-住所・名前の検索とGPSの逆引きは、`data/geocode-index.json` に置いた索引だけを使います。実行時に外部のジオコーディングサービスへ問い合わせません。
+住所・名前の検索とGPSの逆引きは、`data/state/geocode-index.json`の索引だけを使います。実行時に外部のジオコーディングサービスへ問い合わせません。索引は起動時に作られるため、普段は手で更新する必要がありません。
 
-索引はリポジトリで管理しています。クローン直後から検索が動くようにするためで、ビルドや起動のたびに外部から取り直しません。
-
-## 出典
-
-| データ | 提供元 | ライセンス | 用途 |
-| --- | --- | --- | --- |
-| 位置参照情報（街区レベル、千代田区） | 国土交通省 | 公共データ利用規約（第1.0版） | 番地の解決と住所の逆引き |
-| OpenStreetMap 東京都抽出 | OpenStreetMap contributors | ODbL-1.0 | 名前索引（施設・駅・公園など） |
-| 場所artifact | 公開データセット | CC0 1.0 | 名前索引（区の施設） |
-| GTFS 停留所 | 日立自動車交通 | CC BY 4.0 | 名前索引（バス停） |
-
-- 位置参照情報: `https://nlftp.mlit.go.jp/isj/`
-- OSM抽出: `https://osm.download.movisda.io/admin/JP-13-latest.osm.pbf`
-- ライセンス表示は `/license` に掲載しています。
+出典とライセンスは`/license`に掲載しています。加工元は位置参照情報（国土交通省）、OpenStreetMapの東京都抽出、場所データ、GTFSの停留所です。
 
 ## 更新手順
 
-1. 場所artifactが最新であることを確認します。索引はartifactを読むため、施設を追加したら先に場所データを更新します。
+1. 場所データを先に最新にします。索引は場所の一覧を読むためです。
 
    ```bash
    npm run build
    ```
 
-2. 索引を生成します。
+2. 索引を作ります。
 
    ```bash
    npm run update-geocode-index
    ```
 
+   前回と同じ内容なら、コマンドは`索引に変更はありません`と報告し、ファイルを書き換えません。
+
 3. 生成結果を確認します。
 
    ```bash
-   node -e "const i=require('./data/geocode-index.json');console.log('街区',i.blocks.length,'名前',i.names.length)"
+   node -e "const i=require('./data/state/geocode-index.json');console.log('街区',i.blocks.length,'名前',i.names.length,'生成',i.generatedAt,'抽出',i.osmExtractAt)"
    ```
 
-   索引の内容が前回と同じ場合、コマンドは `索引に変更はありません` と報告し、ファイルを書き換えません。`generatedAt` だけが変わることを理由に差分は出ません。
+4. 検索を確認します。開発サーバーを起動し、`えみふる`、`神田駅`、`霞が関1-1`を入力して候補が出ることを確かめます。
 
-4. 検索を確認します。開発サーバーを起動し、`えみふる`、`神田駅`、`霞が関1-1` を入力して候補が出ることを確かめます。
+## 索引を作り直す契機
 
-## OSM抽出のキャッシュ
+起動の準備は版・日数・入力を確かめ、食い違えば自動で作り直します。明示的に作り直すのは次の場合です。
 
-OSM抽出は133MBあるため、`data/.cache/JP-13-latest.osm.pbf` に取得物を置き、24時間以内なら再利用します。`data/.cache/` はGit管理外です。同じ抽出は[徒歩ネットワークの更新](update-walk-network.md)でも使います。
-
-取得をやり直すときは、キャッシュを消してから実行します。
-
-```bash
-rm -rf data/.cache
-npm run update-geocode-index
-```
-
-手元のPBFを使うときは `GEOCODE_OSM_PBF` にパスを指定します。
+- 公開データセットに施設が追加された。
+- OSMで施設名や住所が修正された。
+- 位置参照情報の新しい版が出た。このときは`scripts/update-geocode-index.ts`の`ISJ_URI`も更新します。
 
 ```bash
-GEOCODE_OSM_PBF=/path/to/JP-13-latest.osm.pbf npm run update-geocode-index
+npm run prepare-data
 ```
-
-## 索引の中身
-
-- `blocks`: 位置参照情報の街区代表点。町名・丁目・街区符号・座標を持ちます。
-- `names`: 名前索引。`name` と別名（`official_name`、`alt_name`、`short_name`、`name:ja`）、座標、種別を持ちます。
-- `boundary`: 町字ポリゴン。千代田区の内外を判定し、逆引きの対象を区外へ広げません。
-- `source` / `generatedAt`: 出典と生成日時。
-
-配列の要素は1行ずつ書き出します。1行のJSONでは差分が全体の置換になり、どの地点が変わったかをレビューできないためです。git のリポジトリサイズへの影響はありません（圧縮チャンク単位で差分を取るため）。
-
-道路・鉄道線・水路・行政境界などの線形要素は、駅を除いて名前索引に含めません。
 
 ## 出典の表記
 
-索引を加工して作ったことを、ライセンスページの説明文に記載しています。索引の内容を変えた場合は、`src/lib/license/openDataLicenses.json` の説明も合わせて確認してください。
-
-## 索引が古い場合
-
-索引は生成時点のスナップショットです。次のような場合は再生成してください。
-
-- 公開データセットに施設が追加された
-- OSMで施設名や住所が修正された
-- 位置参照情報の新しい版が出た（`scripts/update-geocode-index.ts` の `ISJ_URI` を更新）
-
-索引が壊れている、または存在しない場合、`/api/geocode` は500を返します。外部サービスへは問い合わせません。
-
-`data/.cache/`（OSM抽出の取得物）はGit管理外です。索引だけを追跡し、133MBの生データは追跡しません。
+索引の加工元を変えたときは、`src/lib/license/openDataLicenses.json`の説明も合わせて確認してください。

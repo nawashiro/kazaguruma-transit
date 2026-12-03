@@ -47,9 +47,24 @@ export interface WalkExtractStats {
   largestComponentNodes: number;
 }
 
+/**
+ * 坂の判定に渡す道。対象範囲のノードが連続する区間ごとに切り、道のりを累計で持つ。
+ * 坂の判定は窓の長さで平均するため、区間ごとの累計が要る。
+ */
+export interface SlopeCandidateWay {
+  refs: number[];
+  tags: Record<string, string>;
+  /** `refs[0]`からの道のりの累計（メートル）。`refs`と同じ長さ。 */
+  cumulativeMeters: number[];
+}
+
 export interface WalkExtractResult {
   nodes: WalkNode[];
   edges: WalkEdge[];
+  /** `edges`のうち階段であるもの。動く歩道（`conveying=yes`）は含めない。 */
+  steps: WalkEdge[];
+  /** 最大の連結成分に残った坂の判定の対象。 */
+  slopeWays: SlopeCandidateWay[];
   stats: WalkExtractStats;
 }
 
@@ -276,7 +291,11 @@ export async function extractWalkNetwork(
 ): Promise<WalkExtractResult> {
   const bounds = boundsOf(boundary, stops);
   const coordinates = new Map<number, Position>();
-  const ways: number[][] = [];
+  const ways: {
+    refs: number[];
+    isSteps: boolean;
+    tags: Record<string, string>;
+  }[] = [];
   let scannedNodes = 0;
 
   for await (const chunk of stream) {
@@ -304,14 +323,19 @@ export async function extractWalkNetwork(
       if (item.type !== "way" || typeof item.id !== "number") {
         continue;
       }
-      if (!isWalkableHighway(toTags(item.tags))) {
+      const tags = toTags(item.tags);
+      if (!isWalkableHighway(tags)) {
         continue;
       }
       const refs = toRefs(item.refs);
       if (refs === null) {
         continue;
       }
-      ways.push(refs);
+      ways.push({
+        refs,
+        isSteps: tags.highway === "steps" && tags.conveying !== "yes",
+        tags,
+      });
     }
   }
 
@@ -325,11 +349,12 @@ export async function extractWalkNetwork(
   }
 
   const edgeKeys = new Set<string>();
+  const stepsKeys = new Set<string>();
   const edges: WalkEdge[] = [];
   const used = new Set<number>();
-  for (const refs of ways) {
+  for (const way of ways) {
     let previous: number | null = null;
-    for (const ref of refs) {
+    for (const ref of way.refs) {
       if (!inExtent.has(ref)) {
         previous = null;
         continue;
@@ -343,6 +368,9 @@ export async function extractWalkNetwork(
           edges.push({ a, b });
           used.add(a);
           used.add(b);
+        }
+        if (way.isSteps) {
+          stepsKeys.add(key);
         }
       }
       previous = ref;
@@ -394,6 +422,9 @@ export async function extractWalkNetwork(
   const keptEdges = edges
     .filter((edge) => isMain(edge.a) && isMain(edge.b))
     .sort((first, second) => first.a - second.a || first.b - second.b);
+  const keptSteps = keptEdges
+    .filter((edge) => stepsKeys.has(`${edge.a}:${edge.b}`))
+    .sort((first, second) => first.a - second.a || first.b - second.b);
   const keptNodes: WalkNode[] = [];
   for (const id of [...used].sort((first, second) => first - second)) {
     if (!isMain(id)) {
@@ -403,9 +434,53 @@ export async function extractWalkNetwork(
     keptNodes.push({ id, lat: position.lat, lng: position.lng });
   }
 
+  const keptEdgeKeys = new Set(keptEdges.map((edge) => `${edge.a}:${edge.b}`));
+  const slopeWays: SlopeCandidateWay[] = [];
+  for (const way of ways) {
+    let run: number[] = [];
+    let touchesKeptEdge = false;
+    const flush = () => {
+      if (run.length >= 2 && touchesKeptEdge) {
+        const cumulativeMeters: number[] = [0];
+        for (let index = 1; index < run.length; index += 1) {
+          const previous = coordinates.get(run[index - 1]) as Position;
+          const next = coordinates.get(run[index]) as Position;
+          cumulativeMeters.push(
+            cumulativeMeters[index - 1] + distanceKm(previous, next) * 1000,
+          );
+        }
+        slopeWays.push({ refs: [...run], tags: way.tags, cumulativeMeters });
+      }
+      run = [];
+      touchesKeptEdge = false;
+    };
+    for (const ref of way.refs) {
+      if (!inExtent.has(ref)) {
+        flush();
+        continue;
+      }
+      if (run.length > 0 && run[run.length - 1] === ref) {
+        continue;
+      }
+      if (run.length > 0) {
+        const key = `${Math.min(run[run.length - 1], ref)}:${Math.max(
+          run[run.length - 1],
+          ref,
+        )}`;
+        if (keptEdgeKeys.has(key)) {
+          touchesKeptEdge = true;
+        }
+      }
+      run.push(ref);
+    }
+    flush();
+  }
+
   return {
     nodes: keptNodes,
     edges: keptEdges,
+    steps: keptSteps,
+    slopeWays,
     stats: {
       scannedNodes,
       nodesInExtent: inExtent.size,

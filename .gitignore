@@ -69,6 +69,9 @@ Thumbs.db
 # geocode index build cache
 /data/.cache/
 
+# OSM由来の生成物と取得物（起動時に生成する）
+/data/state/
+
 # config
 app-config.json
 app-config.local.json

@@ -1,10 +1,14 @@
-export default function StructuredData() {
-  const structuredData = {
+import {
+  SITE_AUDIENCE_TYPE,
+  SITE_DESCRIPTION,
+} from "@/lib/site/site-description";
+
+export function buildStructuredData() {
+  return {
     "@context": "https://schema.org",
     "@type": "WebApplication",
     name: "風ぐるま乗換案内【非公式】",
-    description:
-      "千代田区の地域福祉交通「風ぐるま」の乗換案内サービス。出発地と目的地を入力するだけで最適な経路を案内します。",
+    description: SITE_DESCRIPTION,
     applicationCategory: "TravelApplication",
     operatingSystem: "All",
     offers: {
@@ -14,7 +18,7 @@ export default function StructuredData() {
     },
     audience: {
       "@type": "PeopleAudience",
-      audienceType: "千代田区民および千代田区を訪れる方",
+      audienceType: SITE_AUDIENCE_TYPE,
     },
     author: {
       "@type": "Person",
@@ -38,11 +42,13 @@ export default function StructuredData() {
       },
     },
   };
+}
 
+export default function StructuredData() {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(buildStructuredData()) }}
     />
   );
 }

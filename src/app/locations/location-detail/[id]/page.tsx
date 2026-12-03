@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import PageHeader from "@/components/layouts/PageHeader";
 import type { BreadcrumbItem } from "@/components/layouts/Breadcrumbs";
 import type { LocationDetailResult } from "@/types/access-route-pages";
+import type { LocationAccess } from "@/lib/location/location-access";
 import {
   resolveLocationDetail,
 } from "@/lib/location/location-detail-resolver";
@@ -15,12 +16,11 @@ import {
 } from "@/lib/location/location-page-data";
 import { BarrierDetailBlock } from "@/components/features/BarrierAccessibility";
 import { OpenStreetMapAttribution } from "@/components/features/OpenStreetMapAttribution";
-import { imageLicenseLabel } from "@/lib/location/image-license";
-import {
-  isAbsoluteHttpUrl,
-  resolveLocationImage,
-  toLocationImageSrcSet,
-} from "@/lib/location/location-image";
+import { buildFacilityDestinationHref } from "@/lib/location/facility-id";
+import { LocationImageFigure } from "@/components/features/LocationImageFigure";
+import { LocationAccessSection } from "@/components/features/LocationAccessSection";
+import { loadLocationAccess } from "@/lib/location/location-access";
+import { isAbsoluteHttpUrl } from "@/lib/location/location-image";
 import {
   evaluateOpeningHours,
   type OpeningDay,
@@ -39,8 +39,6 @@ const DUPLICATE_ID_ERROR_MESSAGE =
 const CHIYODA_AREA_PREFIX = "東京都千代田区";
 const HOURS_NOTICE = "目安なので、正確な時間は施設に問い合わせてください。";
 const HOLIDAY_WARNING = "祝日は通常と異なる場合があります。";
-const LOCATION_DETAIL_IMAGE_SIZES =
-  "(min-width: 896px) 864px, calc(100vw - 32px)";
 
 export const dynamicParams = false;
 export const dynamic = "force-dynamic";
@@ -180,15 +178,9 @@ function LocationCategoryLinks({
 }
 
 function DestinationLink({ location }: { location: LocationWithArea }) {
-  const destination = {
-    lat: location.lat,
-    lng: location.lng,
-    address: location.name,
-  };
-
   return (
     <a
-      href={`/?destination=${encodeURIComponent(JSON.stringify(destination))}`}
+      href={buildFacilityDestinationHref(location.id)}
       className="btn btn-primary inline-flex h-fit min-h-[44px] gap-0 rounded-full text-base dark:rounded-sm dark:text-white"
     >
       ここへ行く
@@ -465,11 +457,12 @@ function WeekSchedule({ week }: { week?: OpeningDay[] }) {
 function LocationDetailContent({
   location,
   areaName,
+  access,
 }: {
   location: LocationWithArea;
   areaName: string | null;
+  access: LocationAccess | null;
 }) {
-  const image = resolveLocationImage(location);
   const relatedPages = (location.relatedPages ?? []).filter(
     (page) => hasNonEmptyText(page.name) && isAbsoluteHttpUrl(page.url),
   );
@@ -483,38 +476,7 @@ function LocationDetailContent({
         </dl>
       )}
 
-      {image !== null && (
-        <figure className="relative w-full overflow-hidden">
-          <img
-            src={image.variants[image.variants.length - 1].path}
-            srcSet={toLocationImageSrcSet(image)}
-            sizes={LOCATION_DETAIL_IMAGE_SIZES}
-            width={image.width}
-            height={image.height}
-            loading="eager"
-            fetchPriority="high"
-            decoding="async"
-            alt=""
-            className="h-full w-full rounded-xl object-cover aspect-[4/3]"
-          />
-          <figcaption className="mt-2 text-base">
-            {image.creator !== undefined ? `${image.creator}・` : "作者不明・"}
-            {isAbsoluteHttpUrl(image.license) ? (
-              <a
-                href={image.license}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="link"
-              >
-                {imageLicenseLabel(image.license)}
-                <span className="sr-only">（新しいタブで開きます）</span>
-              </a>
-            ) : (
-              imageLicenseLabel(image.license)
-            )}
-          </figcaption>
-        </figure>
-      )}
+      <LocationImageFigure location={location} />
 
       <BarrierDetailBlock
         wheelchair={location.wheelchair}
@@ -523,6 +485,10 @@ function LocationDetailContent({
       />
 
       <BasicInfoSection location={location} />
+
+      {access !== null && (
+        <LocationAccessSection access={access} facilityName={location.name} />
+      )}
 
       <div className="mt-4">
         <DestinationLink location={location} />
@@ -611,7 +577,11 @@ export default async function LocationDetailPage({
         breadcrumbs={locationBreadcrumbs(categories, result.location.name)}
       />
       <LocationCategoryLinks categories={categories} />
-      <LocationDetailContent location={result.location} areaName={areaName} />
+      <LocationDetailContent
+        location={result.location}
+        areaName={areaName}
+        access={await loadLocationAccess(result.location)}
+      />
     </div>
   );
 }

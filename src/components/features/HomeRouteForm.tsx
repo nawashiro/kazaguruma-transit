@@ -8,18 +8,66 @@ import DestinationSelector from "@/components/features/DestinationSelector";
 import Button from "@/components/ui/Button";
 import PageHeader from "@/components/layouts/PageHeader";
 import Announcement from "@/components/features/Announcement";
+import { DESTINATION_FACILITY_ID_PARAM } from "@/lib/location/facility-id";
+import {
+  DESTINATION_OSM_ID_PARAM,
+  DESTINATION_OSM_TYPE_PARAM,
+  ORIGIN_OSM_ID_PARAM,
+  ORIGIN_OSM_TYPE_PARAM,
+} from "@/lib/transit/route-place-request";
 import type { Location } from "@/types/core";
+import { SITE_DESCRIPTION } from "@/lib/site/site-description";
 import type { RouteDestinationCategory } from "@/types/route-destinations";
 import { logger } from "@/utils/logger";
 import { markSearchStart, track } from "@/lib/analytics/tracking";
 
-interface HomeRouteFormProps {
-  routeDestinations: RouteDestinationCategory[];
+/**
+ * 施設詳細は徒歩距離を目的地のJSONへ載せて渡す。載っていないときは距離を
+ * 示さず、地点そのものを確定済みとして扱う。
+ */
+function readWalkMeters(candidate: Location): number | undefined {
+  const walkMeters = (candidate as { walkMeters?: unknown }).walkMeters;
+  return typeof walkMeters === "number" &&
+    Number.isInteger(walkMeters) &&
+    walkMeters >= 0
+    ? walkMeters
+    : undefined;
 }
 
-export default function HomeRouteForm({ routeDestinations }: HomeRouteFormProps) {
+function withWalkMeters(candidate: Location): Location {
+  const walkMeters = readWalkMeters(candidate);
+  return walkMeters === undefined ? candidate : { ...candidate, walkMeters };
+}
+
+/** 座標付きリンクで渡された目的地を読む。 */
+function readLinkedDestination(value: string): Location | null {
+  try {
+    const destination = JSON.parse(decodeURIComponent(value)) as Location;
+    return Number.isFinite(destination.lat) &&
+      Number.isFinite(destination.lng) &&
+      typeof destination.address === "string"
+      ? destination
+      : null;
+  } catch (error) {
+    logger.error("目的地情報の解析に失敗しました:", error);
+    return null;
+  }
+}
+
+interface HomeRouteFormProps {
+  routeDestinations: RouteDestinationCategory[];
+  /** 施設IDから解決済みの目的地。 */
+  initialDestination?: Location | null;
+}
+
+export default function HomeRouteForm({
+  routeDestinations,
+  initialDestination = null,
+}: HomeRouteFormProps) {
   const [selectedOrigin, setSelectedOrigin] = useState<Location | null>(null);
-  const [selectedDestination, setSelectedDestination] = useState<Location | null>(null);
+  const [selectedDestination, setSelectedDestination] = useState<Location | null>(
+    initialDestination === null ? null : withWalkMeters(initialDestination),
+  );
   const [prioritizeSpeed, setPrioritizeSpeed] = useState(false);
   const [validateLocations, setValidateLocations] = useState(false);
   const locationInputs = useRef<HTMLDivElement>(null);
@@ -33,16 +81,12 @@ export default function HomeRouteForm({ routeDestinations }: HomeRouteFormProps)
     const params = new URLSearchParams(window.location.search);
     const destinationParam = params.get("destination");
     if (!destinationParam) return;
-    try {
-      const destination = JSON.parse(decodeURIComponent(destinationParam)) as Location;
-      if (Number.isFinite(destination.lat) && Number.isFinite(destination.lng) && typeof destination.address === "string") {
-        setSelectedDestination(destination);
-        track("place_select", { field: "destination", source: "detail" });
-        window.history.replaceState({}, document.title, window.location.pathname);
-      }
-    } catch (error) {
-      logger.error("目的地情報の解析に失敗しました:", error);
+    const destination = readLinkedDestination(destinationParam);
+    if (destination !== null) {
+      setSelectedDestination(withWalkMeters(destination));
+      track("place_select", { field: "destination", source: "detail" });
     }
+    window.history.replaceState({}, document.title, window.location.pathname);
   }, []);
 
   const selectPriority = (value: boolean) => {
@@ -71,7 +115,7 @@ export default function HomeRouteForm({ routeDestinations }: HomeRouteFormProps)
 
   return (
     <div className="min-w-0">
-      <PageHeader title={<><ruby>風<rt>かざ</rt></ruby>ぐるま乗換案内</>} description="千代田区地域福祉交通「風ぐるま」の自動案内サイト" />
+      <PageHeader title={<><ruby>風<rt>かざ</rt></ruby>ぐるま乗換案内</>} description={SITE_DESCRIPTION} />
       <div className="mb-6"><Announcement /></div>
       <div ref={locationInputs} className="space-y-4 min-w-0">
         <DestinationSelector categories={routeDestinations} selectedLocation={selectedDestination}
@@ -80,8 +124,20 @@ export default function HomeRouteForm({ routeDestinations }: HomeRouteFormProps)
         <OriginSelector selectedLocation={selectedOrigin} onOriginSelected={setSelectedOrigin} onEdit={() => setSelectedOrigin(null)}
           validationError={validateLocations && !selectedOrigin ? "出発地を確定してください" : undefined} />
         <form action="/routes" method="get" onSubmit={validateSearch} className="space-y-4 min-w-0">
-          {selectedOrigin && <input type="hidden" name="origin" value={`${selectedOrigin.lat},${selectedOrigin.lng}`} />}
-          {selectedDestination && <input type="hidden" name="destination" value={`${selectedDestination.lat},${selectedDestination.lng}`} />}
+          {selectedOrigin?.osmElement !== undefined
+            ? <>
+                <input type="hidden" name={ORIGIN_OSM_TYPE_PARAM} value={selectedOrigin.osmElement.type} />
+                <input type="hidden" name={ORIGIN_OSM_ID_PARAM} value={String(selectedOrigin.osmElement.id)} />
+              </>
+            : selectedOrigin && <input type="hidden" name="origin" value={`${selectedOrigin.lat},${selectedOrigin.lng}`} />}
+          {selectedDestination?.facilityId !== undefined
+            ? <input type="hidden" name={DESTINATION_FACILITY_ID_PARAM} value={selectedDestination.facilityId} />
+            : selectedDestination?.osmElement !== undefined
+              ? <>
+                  <input type="hidden" name={DESTINATION_OSM_TYPE_PARAM} value={selectedDestination.osmElement.type} />
+                  <input type="hidden" name={DESTINATION_OSM_ID_PARAM} value={String(selectedDestination.osmElement.id)} />
+                </>
+              : selectedDestination && <input type="hidden" name="destination" value={`${selectedDestination.lat},${selectedDestination.lng}`} />}
           <DateTimeSelector />
           <fieldset className="fieldset min-w-0 w-full border border-base-300 rounded-box bg-base-200 p-4 text-base">
             <legend className="fieldset-legend text-xl">優先条件</legend>

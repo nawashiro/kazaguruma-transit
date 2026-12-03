@@ -20,6 +20,8 @@ services:
         read_only: true
         bind:
           selinux: Z
+      # OSM由来の生成物と取得物。再作成しても作り直さない。
+      - data-state:/app/data/state
     networks:
       - app-network
 
@@ -38,6 +40,8 @@ networks:
 
 volumes:
   temp-data:
+    driver: local
+  data-state:
     driver: local
 
 secrets:

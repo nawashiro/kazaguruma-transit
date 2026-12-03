@@ -1,7 +1,20 @@
 import type { GeocodeIndex } from "../../src/lib/location/geocode-index";
-import { serializeGeocodeIndex, parseGeocodeIndex } from "../../src/lib/location/geocode-index";
+import {
+  GEOCODE_INDEX_VERSION,
+  parseGeocodeIndex,
+  serializeGeocodeIndex,
+} from "../../src/lib/location/geocode-index";
 import type { OSMNamedFeature } from "../lib/osm-extract";
-import { ensureOsmPbf, updateGeocodeIndex, type StopName } from "../update-geocode-index";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import {
+  ensureOsmPbf,
+  runGeocodeIndexUpdate,
+  updateGeocodeIndex,
+  type StopName,
+} from "../update-geocode-index";
 
 const TOWN = {
   type: "FeatureCollection",
@@ -43,6 +56,7 @@ describe("updateGeocodeIndex", () => {
 
   function options(overrides: Partial<Parameters<typeof updateGeocodeIndex>[0]> = {}) {
     return {
+      osmExtractAt: new Date("2026-11-20T00:00:00.000Z"),
       readIsj: async () => ({ blocks: [], version: "24.0a" }),
       openOsm: async () =>
         (async function* () {
@@ -50,7 +64,9 @@ describe("updateGeocodeIndex", () => {
         })(),
       readTownGeoJson: async () => TOWN,
       readLocationArtifact: async () => ARTIFACT,
-      loadStops: async () => [{ name: "神田駅前", lat: 35.6918, lng: 139.7712 }],
+      loadStops: async () => [
+        { id: "kanda", name: "神田駅前", lat: 35.6918, lng: 139.7712 },
+      ],
       readExistingIndex: async () => null,
       writeIndex: async (index: GeocodeIndex) => {
         written.push(index);
@@ -76,6 +92,7 @@ describe("updateGeocodeIndex", () => {
         lat: 35.6751,
         lng: 139.7526,
         kind: "public",
+        element: { type: "node", id: 1 },
       },
     ];
     const result = await updateGeocodeIndex({
@@ -171,8 +188,8 @@ describe("updateGeocodeIndex", () => {
       ...options(),
       readExistingIndex: async () => first.index,
       loadStops: async () => [
-        { name: "神田駅前", lat: 35.6918, lng: 139.7712 },
-        { name: "九段下", lat: 35.6958, lng: 139.7517 },
+        { id: "kanda", name: "神田駅前", lat: 35.6918, lng: 139.7712 },
+        { id: "kudanshita", name: "九段下", lat: 35.6958, lng: 139.7517 },
       ],
       openOsm: async () =>
         (async function* () {
@@ -273,5 +290,83 @@ describe("ensureOsmPbf", () => {
         report: () => undefined,
       }),
     ).rejects.toThrow(/OSM抽出の取得に失敗/);
+  });
+});
+
+describe("runGeocodeIndexUpdate", () => {
+  function prepareProjectRoot(): string {
+    const root = mkdtempSync(join(tmpdir(), "geocode-state-"));
+    writeFileSync(
+      join(root, "app-config.local.json"),
+      JSON.stringify({ townGeoJsonUri: "https://example.test/town.json" }),
+    );
+    return root;
+  }
+
+  it("生成物をdata/stateへ書き出す", async () => {
+    const root = prepareProjectRoot();
+    const previousStateDir = process.env.DATA_STATE_DIR;
+    delete process.env.DATA_STATE_DIR;
+    try {
+      const result = await runGeocodeIndexUpdate({
+        projectRoot: root,
+        now: () => new Date("2026-11-29T00:00:00.000Z"),
+        report: () => undefined,
+        osmPbf: {
+          path: "/dev/null",
+          osmExtractAt: new Date("2026-11-29T00:00:00.000Z"),
+        },
+        townGeoJson: async () => TOWN,
+        readLocationArtifact: async () => ARTIFACT,
+        readIsj: async () => ({ blocks: [], version: "24.0a" }),
+        openOsm: async () =>
+          (async function* () {
+            yield [];
+          })(),
+        loadStops: async () => [],
+      });
+
+      const target = join(root, "data", "state", "geocode-index.json");
+      expect(existsSync(target)).toBe(true);
+      expect(result.written).toBe(true);
+      const parsed = parseGeocodeIndex(
+        JSON.parse(readFileSync(target, "utf8")) as unknown,
+      );
+      expect(parsed.version).toBe(GEOCODE_INDEX_VERSION);
+      expect(parsed.osmExtractAt).toBe("2026-11-29T00:00:00.000Z");
+    } finally {
+      if (previousStateDir === undefined) delete process.env.DATA_STATE_DIR;
+      else process.env.DATA_STATE_DIR = previousStateDir;
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("索引の作成に失敗したら例外を返し、ファイルを残さない", async () => {
+    const root = prepareProjectRoot();
+    try {
+      await expect(
+        runGeocodeIndexUpdate({
+          projectRoot: root,
+          now: () => new Date("2026-11-29T00:00:00.000Z"),
+          report: () => undefined,
+          osmPbf: {
+            path: "/dev/null",
+            osmExtractAt: new Date("2026-11-29T00:00:00.000Z"),
+          },
+          townGeoJson: async () => TOWN,
+          readLocationArtifact: async () => ARTIFACT,
+          readIsj: async () => ({ blocks: [], version: "24.0a" }),
+          openOsm: async () => {
+            throw new Error("OSM抽出の取得に失敗しました (503)");
+          },
+          loadStops: async () => [],
+        }),
+      ).rejects.toThrow(/OSM抽出/);
+      expect(existsSync(join(root, "data", "state", "geocode-index.json"))).toBe(
+        false,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

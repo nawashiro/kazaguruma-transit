@@ -8,6 +8,7 @@ import type {
 import LocationSuggestions from "../LocationSuggestions";
 
 const facility: RouteDestinationLocation = {
+  id: "urn:uuid:00000000-0000-4000-8000-000000000401",
   name: "千代田区役所のとても長い施設名と地域福祉交通の総合相談窓口ABCDEFGHIJKLMNOPQRSTUVWXYZ",
   lat: 35.694,
   lng: 139.753,
@@ -80,7 +81,12 @@ describe("LocationSuggestions", () => {
     button.focus();
     expect(button).toHaveFocus();
     await user.keyboard("{Enter}");
-    expect(onLocationSelected).toHaveBeenCalledWith({ lat: facility.lat, lng: facility.lng, address: facility.name });
+    expect(onLocationSelected).toHaveBeenCalledWith({
+      lat: facility.lat,
+      lng: facility.lng,
+      address: facility.name,
+      facilityId: facility.id,
+    });
   });
 
   it("長い施設名を全文表示し、ピン・省略・高さ制限・内部スクロールを持たない", () => {
@@ -100,5 +106,77 @@ describe("LocationSuggestions", () => {
     const { container } = render(<LocationSuggestions onLocationSelected={jest.fn()} />);
     expect(screen.getByText("よく利用される施設から選択")).toBeInTheDocument();
     expect(container.querySelector("details")).toBeNull();
+  });
+
+  it("500mを超える施設にだけ警告を付け、距離の数値は出さない", () => {
+    const walkCategories: RouteDestinationCategory[] = [
+      {
+        category: "文化施設",
+        categoryId: "0801",
+        locations: [
+          {
+            id: "urn:uuid:00000000-0000-4000-8000-000000000402",
+            name: "科学技術館",
+            lat: 35.6915,
+            lng: 139.7531,
+            walkMeters: 535,
+          },
+          {
+            id: "urn:uuid:00000000-0000-4000-8000-000000000403",
+            name: "近い施設",
+            lat: 35.694,
+            lng: 139.753,
+            walkMeters: 450,
+          },
+        ],
+      },
+    ];
+    render(
+      <LocationSuggestions categories={walkCategories} onLocationSelected={jest.fn()} />,
+    );
+    fireEvent.click(screen.getByText("文化施設"));
+
+    expect(screen.getByRole("button", { name: /科学技術館/ })).toHaveTextContent(
+      "バス停から遠い",
+    );
+    expect(screen.getByRole("button", { name: /近い施設/ })).not.toHaveTextContent(
+      "バス停から",
+    );
+    expect(screen.queryByText(/\d+m$/)).not.toBeInTheDocument();
+    expect(screen.queryAllByText("バス停から遠い")).toHaveLength(1);
+  });
+
+  it("徒歩距離があっても750m以内なら選べる", () => {
+    const onLocationSelected = jest.fn();
+    const walkCategories: RouteDestinationCategory[] = [
+      {
+        category: "文化施設",
+        categoryId: "0801",
+        locations: [
+          {
+            id: "urn:uuid:00000000-0000-4000-8000-000000000402",
+            name: "科学技術館",
+            lat: 35.6915,
+            lng: 139.7531,
+            walkMeters: 535,
+          },
+        ],
+      },
+    ];
+    render(
+      <LocationSuggestions
+        categories={walkCategories}
+        onLocationSelected={onLocationSelected}
+      />,
+    );
+    fireEvent.click(screen.getByText("文化施設"));
+    fireEvent.click(screen.getByRole("button", { name: /科学技術館/ }));
+
+    expect(onLocationSelected).toHaveBeenCalledWith({
+      lat: 35.6915,
+      lng: 139.7531,
+      address: "科学技術館",
+      facilityId: "urn:uuid:00000000-0000-4000-8000-000000000402",
+    });
   });
 });

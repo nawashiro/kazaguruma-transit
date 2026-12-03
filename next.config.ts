@@ -8,7 +8,14 @@ const nextConfig: NextConfig = {
   env: {
     APP_CONFIG_ENV: appConfigEnvironment,
   },
-  serverExternalPackages: ["@prisma/adapter-better-sqlite3", "opening_hours"],
+  // pdfkitはビルド時に同梱するとICCプロファイルの解決に失敗する。実行時に
+  // node_modulesから読む。
+  serverExternalPackages: [
+    "@prisma/adapter-better-sqlite3",
+    "opening_hours",
+    "pdfkit",
+    "fontkit",
+  ],
   async headers() {
     return [
       {

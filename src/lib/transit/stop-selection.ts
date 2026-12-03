@@ -54,17 +54,22 @@ export function calculateHaversineDistanceKm(
  * 指定座標から、徒歩ネットワーク上の徒歩距離が半径以内の停留所を、
  * 徒歩距離の近い順に返す。上限ちょうどの距離は含める。起点から最寄りノード
  * までの接続区間と、停留所から最寄りノードまでの接続区間を含める。
+ * 距離が同じときは、階段を通らない停留所を先にする。
  */
 export function selectNearbyStops(
   stops: readonly StopPosition[],
   lat: number,
   lng: number,
-  radiusKm: number = TRANSIT_PARAMS.DEFAULT_SEARCH_RADIUS / 1000,
+  radiusKm: number = TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS / 1000,
   graph: WalkGraph = getWalkNetwork(),
 ): NearbyStop[] {
   const origin = { lat, lng };
   const prepared = prepareWalkSearch(graph, origin);
-  const scored: Array<{ stop: NearbyStop; walkingKm: number }> = [];
+  const scored: Array<{
+    stop: NearbyStop;
+    walkingKm: number;
+    containsSteps: boolean;
+  }> = [];
   for (const stop of stops) {
     const position = { lat: stop.lat, lng: stop.lon };
     const leg = walkLeg(graph, prepared, position, { path: false });
@@ -80,9 +85,14 @@ export function selectNearbyStops(
         distance: haversineKm(origin, position),
       },
       walkingKm: leg.distanceKm,
+      containsSteps: leg.containsSteps,
     });
   }
   return scored
-    .sort((firstStop, secondStop) => firstStop.walkingKm - secondStop.walkingKm)
+    .sort(
+      (firstStop, secondStop) =>
+        firstStop.walkingKm - secondStop.walkingKm ||
+        Number(firstStop.containsSteps) - Number(secondStop.containsSteps),
+    )
     .map((entry) => entry.stop);
 }

@@ -17,22 +17,22 @@
     "description": "施設名と座標、バリアフリー情報のwheelchairタグ、電話・ウェブサイト・営業時間の抽出元。地点検索の名前索引と、経路検索の徒歩ネットワーク（歩行可能な道とその接続）の抽出元でもあります。徒歩ネットワークは徒歩距離と地図の徒歩経路に使います。印刷用PDFの地図タイルの原データでもあります。WheelMapまたはOpenStreetMapで確認・更新できます。"
   },
   {
-    "id": "openfreemap",
-    "name": "OpenFreeMap",
-    "provider": "Zsolt Ero",
-    "licenseName": "MIT",
-    "licenseUrl": "https://github.com/hyperknot/openfreemap/blob/main/LICENSE.md",
-    "sourceUrl": "https://openfreemap.org/",
-    "description": "印刷用PDFの地図タイルとスタイルの配信元。タイルのスキーマはOpenMapTiles、データはOpenStreetMapに由来します。"
+    "id": "biz-ud-gothic",
+    "name": "BIZ UDGothic",
+    "provider": "モリサワ",
+    "licenseName": "OFL 1.1",
+    "licenseUrl": "https://scripts.sil.org/OFL",
+    "sourceUrl": "https://github.com/googlefonts/morisawa-biz-ud-gothic",
+    "description": "印刷用PDFの本文と見出しに使うユニバーサルデザインの和文書体。ビルド時に取得し、紙面へ埋め込みます。"
   },
   {
-    "id": "openmaptiles",
-    "name": "OpenMapTiles",
-    "provider": "MapTiler",
-    "licenseName": "BSD-3-Clause",
-    "licenseUrl": "https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md",
-    "sourceUrl": "https://www.openmaptiles.org/",
-    "description": "印刷用PDFの地図タイルが使うベクタタイルのスキーマ。OpenFreeMapのPositronスタイルもこのスキーマに基づきます。"
+    "id": "noto-sans-cjk-jp",
+    "name": "Noto Sans CJK JP",
+    "provider": "Google",
+    "licenseName": "OFL 1.1",
+    "licenseUrl": "https://scripts.sil.org/OFL",
+    "sourceUrl": "https://github.com/notofonts/noto-cjk",
+    "description": "印刷用PDFで、BIZ UDGothicが字形を持たない文字を補う書体。ビルド時に取得し、紙面へ埋め込みます。"
   },
   {
     "id": "chiyoda-town-geojson",
@@ -56,5 +56,14 @@
     "licenseUrl": "https://www.digital.go.jp/resources/open_data/public_data_license_v1.0",
     "sourceUrl": "https://nlftp.mlit.go.jp/isj/",
     "description": "地点検索の番地解決と、GPS座標からの住所逆引きに使う街区代表点の出典。千代田区の街区レベル位置参照情報を加工して索引を作成しています。"
+  },
+  {
+    "id": "gsi-dem-tile",
+    "name": "標高タイル（基盤地図情報 数値標高モデル）",
+    "provider": "国土地理院",
+    "licenseName": "公共データ利用規約（第1.0版）",
+    "licenseUrl": "https://www.digital.go.jp/resources/open_data/public_data_license_v1.0",
+    "sourceUrl": "https://maps.gsi.go.jp/development/ichiran.html",
+    "description": "経路検索の徒歩ネットワークへ勾配8%超の坂を記録するための標高の出典。地理院タイルの標高タイル（5mメッシュ、値がない画素は10mメッシュ）を読み、道に沿った20m区間の高低差から勾配を求めます。国土地理院の標高タイルを加工して作成しています。標高タイルは地理院タイル一覧の「基本測量成果以外で出典の記載のみで利用可能なもの」に分類され、測量法の承認申請は要りません。"
   }
 ]

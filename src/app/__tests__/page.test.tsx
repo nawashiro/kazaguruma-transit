@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom";
 import Home from "../page";
+import { SITE_DESCRIPTION } from "@/lib/site/site-description";
 import type {
   LocationArtifact,
   LocationArtifactReadResult,
@@ -15,7 +16,10 @@ const ANNOUNCEMENT_INFORMATION =
   "運行情報の更新";
 const ANNOUNCEMENT_URL = "/service-update";
 
+const POPULAR_FACILITY_ID = "urn:uuid:00000000-0000-4000-8000-000000000101";
+
 const popularFacility = {
+  id: POPULAR_FACILITY_ID,
   name: "千代田区役所",
   lat: 35.694,
   lng: 139.753,
@@ -111,11 +115,15 @@ jest.mock("@/lib/location/location-artifact", () => ({
   readLocationArtifact: (...args: unknown[]) => mockReadLocationArtifact(...args),
 }));
 
-type PublicHomePage = () => React.ReactNode | Promise<React.ReactNode>;
+type PublicHomePage = (props?: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) => React.ReactNode | Promise<React.ReactNode>;
 
-async function renderPublicHome() {
+async function renderPublicHome(
+  searchParams?: Record<string, string | string[] | undefined>,
+) {
   const page = Home as unknown as PublicHomePage;
-  const element = await page();
+  const element = await page({ searchParams: Promise.resolve(searchParams ?? {}) });
 
   if (!React.isValidElement(element)) {
     throw new Error("Home public page did not return a React element");
@@ -152,12 +160,22 @@ describe("Home", () => {
     browserFetchSpy.mockRestore();
   });
 
-  it("PageHeaderに風ぐるまの自動案内サイトの説明を表示する", async () => {
+  it("PageHeaderに移動計画の支援を説明する文を表示する", async () => {
     await renderPublicHome();
 
-    expect(screen.getByRole("banner")).toHaveTextContent(
-      "千代田区地域福祉交通「風ぐるま」の自動案内サイト",
-    );
+    expect(screen.getByRole("banner")).toHaveTextContent(SITE_DESCRIPTION);
+  });
+
+  it("施設データの読み込み失敗画面にも同じ説明文とエラーを表示する", async () => {
+    mockReadLocationArtifact.mockReturnValueOnce({
+      status: "error",
+      error: new Error("HTTP 503"),
+    } satisfies LocationArtifactReadResult);
+
+    await renderPublicHome();
+
+    expect(screen.getByRole("banner")).toHaveTextContent(SITE_DESCRIPTION);
+    expectJapaneseHomeDataError();
   });
 
   it("運営からのお知らせをh2見出しとして表示する", async () => {
@@ -356,6 +374,31 @@ describe("Home", () => {
     expect(browserFetchSpy).not.toHaveBeenCalled();
   });
 
+  it("施設IDのリンクは一覧に未掲載の施設でも目的地として確定する", async () => {
+    await renderPublicHome({
+      destination_0f05_id: "urn:uuid:00000000-0000-4000-8000-2db34a2b56d3",
+    });
+
+    const confirmed = screen.getByTestId("selected-destination");
+    expect(confirmed).toHaveTextContent("神田図書館");
+    expect(new FormData(routeForm()).get("destination_0f05_id")).toBe(
+      "urn:uuid:00000000-0000-4000-8000-2db34a2b56d3",
+    );
+    expect(new FormData(routeForm()).get("destination")).toBeNull();
+    expect(browserFetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("施設IDを解決できないときは目的地を確定せず、選び直せる", async () => {
+    await renderPublicHome({
+      destination_0f05_id: "urn:uuid:00000000-0000-4000-8000-0000000000ff",
+    });
+
+    expect(screen.queryByTestId("selected-destination")).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "目的地" })).toBeInTheDocument();
+    expect(new FormData(routeForm()).get("destination_0f05_id")).toBeNull();
+    expect(browserFetchSpy).not.toHaveBeenCalled();
+  });
+
   it("既存の目的地ディープリンクも全グループを表示する", async () => {
     window.history.replaceState({}, "", `/?destination=${encodeURIComponent(JSON.stringify({ lat: 35.7, lng: 139.78, address: "リンク目的地" }))}`);
     await renderPublicHome();
@@ -436,7 +479,12 @@ describe("Home", () => {
     ].map(({ category, categoryId, names }) => ({
       category,
       categoryId,
-      locations: names.map((name) => ({ name, lat: 35.694, lng: 139.753 })),
+      locations: names.map((name, index) => ({
+        id: `urn:uuid:00000000-0000-4000-8000-0000000002${String(index).padStart(2, "0")}`,
+        name,
+        lat: 35.694,
+        lng: 139.753,
+      })),
     }));
 
     mockReadLocationArtifact.mockReturnValueOnce({

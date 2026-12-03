@@ -76,11 +76,13 @@ describe("parseDependencyLicenses default ingestion", () => {
 });
 
 describe("external server dependencies", () => {
-  it("includes maplibre-gl, which is injected into the page rather than bundled", async () => {
+  it("includes opening_hours, which is loaded on the server rather than bundled", async () => {
     const entries = await loadDependencyLicenses("/nonexistent/path.json");
-    const maplibre = entries.find((entry) => entry.packageName === "maplibre-gl");
+    const openingHours = entries.find(
+      (entry) => entry.packageName === "opening_hours",
+    );
 
-    expect(maplibre).toBeDefined();
-    expect(maplibre?.license).toBe("BSD-3-Clause");
+    expect(openingHours).toBeDefined();
+    expect(openingHours?.license).toBe("LGPL-3.0-only");
   });
 });

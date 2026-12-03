@@ -4,6 +4,44 @@ const createJestConfig = nextJest({
   dir: "./",
 });
 
+// fontkitとpdfkitの依存はESMでだけ配布されているため、変換の対象に含める。
+// unifiedとremark-parseの依存もESMでだけ配布されている。
+const ESM_DEPENDENCIES = [
+  "unified",
+  "remark-parse",
+  "mdast-util-.*",
+  "micromark.*",
+  "vfile.*",
+  "unist-util-.*",
+  "bail",
+  "devlop",
+  "dequal",
+  "extend",
+  "is-plain-obj",
+  "trough",
+  "character-entities",
+  "decode-named-character-reference",
+  "uncrypto",
+  "iron-session",
+  "next-auth",
+  "nostr-tools",
+  "@noble\\/hashes",
+  "@noble\\/curves",
+  "@noble\\/ciphers",
+  "@scure\\/base",
+  "@scure\\/bip39",
+  "fontkit",
+  "brotli",
+  "dfa",
+  "restructure",
+  "unicode-properties",
+  "unicode-trie",
+  "linebreak",
+  "png-js",
+];
+
+const transformIgnorePatterns = `/node_modules/(?!(${ESM_DEPENDENCIES.join("|")})/)`;
+
 const customJestConfig = {
   setupFilesAfterEnv: ["<rootDir>/jest.setup.js"],
   testEnvironment: "jest-environment-jsdom",
@@ -14,9 +52,7 @@ const customJestConfig = {
       "<rootDir>/__mocks__/lib/api/rate-limit-middleware.ts",
   },
   testPathIgnorePatterns: ["/node_modules/", "/.next/"],
-  transformIgnorePatterns: [
-    "/node_modules/(?!(uncrypto|iron-session|next-auth|nostr-tools|@noble\\/hashes|@noble\\/curves|@noble\\/ciphers|@scure\\/base|@scure\\/bip39)/)",
-  ],
+  transformIgnorePatterns: [transformIgnorePatterns],
 };
 
 const serverTestFiles = [
@@ -33,7 +69,7 @@ export default async () => {
     ...resolvedConfig,
     // Override next/jest's default ignore list so actual NDK codecs can load.
     transformIgnorePatterns: [
-      "/node_modules/(?!(uncrypto|iron-session|next-auth|nostr-tools|@noble\\/hashes|@noble\\/curves|@noble\\/ciphers|@scure\\/base|@scure\\/bip39)/)",
+      transformIgnorePatterns,
       "^.+\\\\.module\\\\.(css|sass|scss)$",
     ],
   };

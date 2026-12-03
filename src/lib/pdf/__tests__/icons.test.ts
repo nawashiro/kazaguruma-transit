@@ -1,0 +1,159 @@
+/** @jest-environment node */
+
+import zlib from "node:zlib";
+
+import PDFDocument from "pdfkit";
+
+import {
+  GLYPH_PLACEHOLDER,
+  HEADING_MARKER_SIZE,
+  MARKER_DIAMETER,
+  MARKER_ICON_SIZE,
+  drawIcon,
+  drawMarkerGlyph,
+  iconFor,
+  iconSvg,
+  markerGlyphSvg,
+} from "../icons";
+
+describe("iconSvg", () => {
+  it("図形を24単位から与えた一辺へ拡大する", () => {
+    const svg = iconSvg(iconFor("stop"), {
+      size: 40,
+      color: "#ffffff",
+      strokeWidth: 2.4,
+    });
+
+    expect(svg).toContain("scale(1.6666666666666667)");
+    expect(svg).toContain("translate(-20 -20)");
+  });
+
+  it("拡大しても線の太さを保つ", () => {
+    const svg = iconSvg(iconFor("place"), {
+      size: 48,
+      color: "#111111",
+      strokeWidth: 2.4,
+    });
+
+    expect(svg).toContain('stroke-width="1.2"');
+  });
+
+  it("`viewBox`を付けない。`g`は`viewBox`を受け付けない", () => {
+    const svg = iconSvg(iconFor("stop"), {
+      size: 34,
+      color: "#ffffff",
+      strokeWidth: 2.4,
+    });
+
+    expect(svg).not.toContain("viewBox");
+  });
+});
+
+describe("markerGlyphSvg", () => {
+  it("アイコンの中心を円の中心に置く", () => {
+    const svg = markerGlyphSvg([100, 200], "stop", MARKER_DIAMETER, MARKER_ICON_SIZE);
+
+    expect(svg).toContain('transform="translate(100.00 200.00)"');
+    expect(svg).toContain(`translate(${-MARKER_ICON_SIZE / 2} ${-MARKER_ICON_SIZE / 2})`);
+  });
+
+  it("アイコンを円の内側に収める", () => {
+    expect(MARKER_ICON_SIZE).toBeLessThan(MARKER_DIAMETER);
+    expect(MARKER_ICON_SIZE).toBeGreaterThan(MARKER_DIAMETER * 0.6);
+  });
+
+  it("停留所は黒地に白、地点は白地に黒で描く", () => {
+    const stop = markerGlyphSvg([0, 0], "stop", MARKER_DIAMETER, MARKER_ICON_SIZE);
+    const place = markerGlyphSvg([0, 0], "place", MARKER_DIAMETER, MARKER_ICON_SIZE);
+
+    expect(stop).toContain('fill="#111111"');
+    expect(stop).toContain('stroke="#ffffff"');
+    expect(place).toContain('fill="#ffffff"');
+    expect(place).toContain('stroke="#111111"');
+  });
+});
+
+/** 文書に図形を描き、内容ストリームを返す。 */
+async function drawOnDocument(
+  draw: (doc: PDFKit.PDFDocument) => void,
+): Promise<string> {
+  const doc = new PDFDocument({ size: "A4", margin: 0 });
+  const chunks: Buffer[] = [];
+  doc.on("data", (chunk: Buffer) => chunks.push(chunk));
+  const finished = new Promise<void>((resolve) =>
+    doc.on("end", () => resolve()),
+  );
+  draw(doc);
+  doc.end();
+  await finished;
+
+  const raw = Buffer.concat(chunks).toString("latin1");
+  const stream = /stream\r?\n([\s\S]*?)endstream/.exec(raw);
+  if (stream === null) {
+    return "";
+  }
+  try {
+    return zlib.inflateSync(Buffer.from(stream[1], "latin1")).toString("latin1");
+  } catch {
+    return stream[1];
+  }
+}
+
+describe("drawIcon", () => {
+  it("図形の座標を一辺の倍率で拡大する", async () => {
+    const content = await drawOnDocument((doc) => {
+      drawIcon(doc, iconFor("stop"), {
+        x: 100,
+        y: 100,
+        size: 40,
+        color: "#000000",
+        strokeWidth: 2.4,
+      });
+    });
+
+    expect(content).toContain("1.666667 0 0 1.666667 0 0 cm");
+    expect(content).toContain("1 0 0 1 80 80 cm");
+  });
+
+  it("円の図形をストロークで描く", async () => {
+    const content = await drawOnDocument((doc) => {
+      drawIcon(doc, iconFor("place"), {
+        x: 100,
+        y: 100,
+        size: 40,
+        color: "#000000",
+        strokeWidth: 2.4,
+      });
+    });
+
+    expect(content).toContain(" c");
+    expect(content).toContain("S");
+  });
+});
+
+describe("drawMarkerGlyph", () => {
+  it("見出しの印は、地図のマーカーと同じ大きさの円で囲む", async () => {
+    const content = await drawOnDocument((doc) => {
+      drawMarkerGlyph(doc, "stop", { x: 30, y: 30, size: HEADING_MARKER_SIZE });
+    });
+
+    expect(content).toContain("4 w");
+  });
+
+  it("地点の印は白地に黒の縁で囲む", async () => {
+    const content = await drawOnDocument((doc) => {
+      drawMarkerGlyph(doc, "place", { x: 30, y: 30, size: HEADING_MARKER_SIZE });
+    });
+
+    expect(content).toContain("1 1 1 scn");
+    expect(content).toContain("0.06666666666666667 0.06666666666666667 0.06666666666666667 SCN");
+    expect(content).toContain("B");
+  });
+});
+
+describe("GLYPH_PLACEHOLDER", () => {
+  it("書体に無い文字を使う。本文の字と取り違えない", () => {
+    expect(GLYPH_PLACEHOLDER).toBe("\uFFFC");
+    expect(GLYPH_PLACEHOLDER.length).toBe(1);
+  });
+});

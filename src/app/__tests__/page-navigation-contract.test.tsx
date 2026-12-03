@@ -25,6 +25,7 @@ const mockArtifactResult: LocationArtifactReadResult = {
           categoryId: "1302",
           locations: [
             {
+              id: "urn:uuid:00000000-0000-4000-8000-000000000201",
               name: "テスト施設",
               lat: 35.69,
               lng: 139.75,
@@ -57,7 +58,7 @@ jest.mock("@/components/ui/Button", () => function MockButton({ children }: { ch
 });
 
 async function renderPublicHome() {
-  const homeElement = await Home();
+  const homeElement = await Home({ searchParams: Promise.resolve({}) });
   return render(<main id="main-content">{homeElement}</main>);
 }
 

@@ -1,5 +1,17 @@
 import { Fragment } from "react";
 import type { RouteDetailInfo, RouteDisplayStop } from "@/lib/transit/route-result-model";
+import {
+  ROUTE_PLACE_ROLE_LABEL,
+  formatRoutePlaceCoordinates,
+  type RoutePlaceDisplay,
+} from "@/lib/transit/route-place-display";
+import { hasWalkWarning } from "@/lib/transit/walk-access-level";
+import {
+  SlopeWarning,
+  StepsWarning,
+  WalkDistance,
+  WalkWarning,
+} from "./WalkDistance";
 import { generateGoogleMapDirectionLink, generateGoogleMapPointLink } from "@/utils/maps";
 import StopTimeDisplay from "./StopTimeDisplay";
 import { calculateArrivalTime } from "@/lib/transit/route-display-model";
@@ -13,6 +25,24 @@ interface IntegratedRouteDisplayProps {
   originLng?: number;
   destLat?: number;
   destLng?: number;
+  /** 出発地から乗車停留所までの徒歩距離（メートル）。 */
+  originWalkMeters?: number;
+  /** 降車停留所から目的地までの徒歩距離（メートル）。 */
+  destinationWalkMeters?: number;
+  /** 出発地から乗車停留所までの徒歩経路が階段を通るか。 */
+  originWalkHasSteps?: boolean;
+  /** 降車停留所から目的地までの徒歩経路が階段を通るか。 */
+  destinationWalkHasSteps?: boolean;
+  /** 出発地から乗車停留所までの徒歩経路が勾配8%超の坂を通るか。 */
+  originWalkHasSteepSlope?: boolean;
+  /** 降車停留所から目的地までの徒歩経路が勾配8%超の坂を通るか。 */
+  destinationWalkHasSteepSlope?: boolean;
+  /** 停留所まで遠すぎて経路を検索できなかった地点。 */
+  blockedBy?: { field: "origin" | "destination"; meters: number };
+  /** 出発地の地点行の表記。 */
+  originPlace?: RoutePlaceDisplay;
+  /** 目的地の地点行の表記。 */
+  destinationPlace?: RoutePlaceDisplay;
 }
 
 function toMinutes(time: string): number | undefined {
@@ -40,6 +70,23 @@ function formatTime(time: string): string {
  */
 function walkMinutes(stop: RouteDisplayStop): number {
   return stop.walkingTimeMinutes ?? 0;
+}
+
+/**
+ * 地点行の表記。地点表記を受け取れない呼び出しでは、座標を主表示にして
+ * 「出発地」「目的地」の語を画面へ出さない。
+ */
+function placeOf(
+  place: RoutePlaceDisplay | undefined,
+  role: RoutePlaceDisplay["role"],
+  lat: number | undefined,
+  lng: number | undefined,
+): RoutePlaceDisplay {
+  if (place !== undefined) return place;
+  return {
+    role,
+    label: formatRoutePlaceCoordinates(lat ?? 0, lng ?? 0),
+  };
 }
 
 function AccentEdge() {
@@ -70,13 +117,62 @@ function TransferLabel() {
   return <p className="py-1">ここで乗り換え</p>;
 }
 
-function WalkLink({ href }: { href: string }) {
-  return <a href={href} target="_blank" rel="noopener noreferrer" className="link">徒歩で移動(Googleマップ)</a>;
+function WalkLink({
+  href,
+  walkMeters,
+  containsSteps,
+  containsSteepSlope,
+}: {
+  href: string;
+  walkMeters?: number;
+  containsSteps?: boolean;
+  containsSteepSlope?: boolean;
+}) {
+  if (walkMeters === undefined && !containsSteps && !containsSteepSlope) {
+    return <a href={href} target="_blank" rel="noopener noreferrer" className="link">徒歩で移動(Googleマップ)</a>;
+  }
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <a href={href} target="_blank" rel="noopener noreferrer" className="link">徒歩で移動(Googleマップ)</a>
+      {walkMeters !== undefined && (
+        <p className="flex flex-wrap items-center gap-2 text-base">
+          {hasWalkWarning(walkMeters) && <WalkWarning walkMeters={walkMeters} />}
+          <WalkDistance walkMeters={walkMeters} />
+        </p>
+      )}
+      {containsSteps && (
+        <p className="flex items-center gap-2 text-base">
+          <StepsWarning containsSteps={containsSteps} />
+        </p>
+      )}
+      {containsSteepSlope && (
+        <p className="flex items-center gap-2 text-base">
+          <SlopeWarning containsSteepSlope={containsSteepSlope} />
+        </p>
+      )}
+    </div>
+  );
 }
 
 export default function IntegratedRouteDisplay({
   originStop, destinationStop, routes, type, originLat, originLng, destLat, destLng,
+  originWalkMeters, destinationWalkMeters,
+  originWalkHasSteps, destinationWalkHasSteps,
+  originWalkHasSteepSlope, destinationWalkHasSteepSlope, blockedBy,
+  originPlace, destinationPlace,
 }: IntegratedRouteDisplayProps) {
+  if (type === "none" && blockedBy !== undefined) {
+    const place = ROUTE_PLACE_ROLE_LABEL[blockedBy.field];
+    const distance = `${Math.round(blockedBy.meters)}m`;
+    return <section className="text-base">
+      <h2 className="mb-2 text-xl font-bold">バス停が遠すぎます</h2>
+      <p>{`${place}は最寄りのバス停から徒歩${distance}離れています。`}</p>
+      <p className="mt-2">
+        バス停から徒歩15分（750m）以内の地点を選んでください。
+      </p>
+    </section>;
+  }
+
   if (type === "none") return <section className="text-base">
     <h2 className="mb-2 text-xl font-bold">ルートが見つかりません</h2>
     <p>この2つの地点を結ぶルートが見つかりませんでした</p>
@@ -102,13 +198,22 @@ export default function IntegratedRouteDisplay({
     ? shiftTime(firstRoute.departureTime, -walkMinutes(originStop)) : undefined;
   const destinationArrival = lastArrivalTime && destinationMap
     ? shiftTime(lastArrivalTime, walkMinutes(destinationStop)) : undefined;
+  const originPlaceRow = placeOf(originPlace, "origin", originLat, originLng);
+  const destinationPlaceRow = placeOf(destinationPlace, "destination", destLat, destLng);
 
   return <section className="min-w-0 space-y-4 break-words text-base">
     <ol className="timeline timeline-vertical timeline-compact">
       {originPoint && originDeparture && <li>
         <WalkNode />
         <div className="timeline-end min-w-0 w-full">
-          <StopTimeDisplay stopName="出発地" href={originPoint} time={formatTime(originDeparture)} dateTime={originDeparture} />
+          <StopTimeDisplay
+            stopName={originPlaceRow.label}
+            address={originPlaceRow.address}
+            roleLabel={ROUTE_PLACE_ROLE_LABEL[originPlaceRow.role]}
+            href={originPoint}
+            time={formatTime(originDeparture)}
+            dateTime={originDeparture}
+          />
         </div>
         <AccentEdge />
       </li>}
@@ -116,7 +221,12 @@ export default function IntegratedRouteDisplay({
         <AccentEdge />
         <div className="timeline-middle w-4"></div>
         <div className="timeline-end min-w-0 w-full">
-          <WalkLink href={originMap} />
+          <WalkLink
+            href={originMap}
+            walkMeters={originWalkMeters}
+            containsSteps={originWalkHasSteps}
+            containsSteepSlope={originWalkHasSteepSlope}
+          />
         </div>
         <AccentEdge />
       </li>}
@@ -192,7 +302,12 @@ export default function IntegratedRouteDisplay({
         <AccentEdge />
         <div className="timeline-middle w-4"></div>
         <div className="timeline-end min-w-0 w-full">
-          <WalkLink href={destinationMap} />
+          <WalkLink
+              href={destinationMap}
+              walkMeters={destinationWalkMeters}
+              containsSteps={destinationWalkHasSteps}
+              containsSteepSlope={destinationWalkHasSteepSlope}
+            />
         </div>
         <AccentEdge />
       </li>}
@@ -200,7 +315,14 @@ export default function IntegratedRouteDisplay({
         <AccentEdge />
         <WalkNode />
         <div className="timeline-end min-w-0 w-full">
-          <StopTimeDisplay stopName="目的地" href={destinationPoint} time={formatTime(destinationArrival)} dateTime={destinationArrival} />
+          <StopTimeDisplay
+            stopName={destinationPlaceRow.label}
+            address={destinationPlaceRow.address}
+            roleLabel={ROUTE_PLACE_ROLE_LABEL[destinationPlaceRow.role]}
+            href={destinationPoint}
+            time={formatTime(destinationArrival)}
+            dateTime={destinationArrival}
+          />
         </div>
       </li>}
     </ol>

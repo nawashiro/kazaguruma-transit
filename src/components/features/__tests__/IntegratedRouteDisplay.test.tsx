@@ -1,6 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import IntegratedRouteDisplay from "../IntegratedRouteDisplay";
+import { LocationImageFigure } from "../LocationImageFigure";
+
+const STEPS_BADGE = "階段";
+const STEPS_DESCRIPTION = "この道には1つ以上の階段があります。";
+const SLOPE_BADGE = "坂道";
+const SLOPE_DESCRIPTION = "この道には勾配8%を超える坂があります。";
 
 describe("IntegratedRouteDisplay", () => {
   const mockOriginStop = {
@@ -148,6 +154,79 @@ describe("IntegratedRouteDisplay", () => {
     expect(edgeClasses(rows[10])).toEqual([walkEdge]);
   });
 
+  it("地点行を住所の表記で示し、役割の語を画面に出さない", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originPlace={{ role: "origin", label: "千代田区麹町1丁目3番" }}
+        destinationPlace={{ role: "destination", label: "千代田区役所", address: "千代田区九段南1丁目2番" }}
+      />
+    );
+
+    const rows = timelineRows();
+    expect(rows[0]).toContain("千代田区麹町1丁目3番");
+    expect(rows[0]).toContain("9時24分");
+    expect(rows[6]).toContain("千代田区役所");
+    expect(rows[6]).toContain("千代田区九段南1丁目2番");
+    for (const role of ["出発地", "目的地"]) {
+      const roleWords = screen.getAllByText(role, { exact: false });
+      expect(roleWords.every((node) => node.classList.contains("sr-only"))).toBe(true);
+    }
+    expect(screen.getByRole("link", { name: /^出発地 千代田区麹町1丁目3番$/u })).toHaveAttribute(
+      "href",
+      "https://www.google.com/maps?q=35,139",
+    );
+    expect(
+      screen.getByRole("link", {
+        name: /^目的地 千代田区役所 千代田区九段南1丁目2番$/u,
+      }),
+    ).toHaveAttribute("href", "https://www.google.com/maps?q=36,140");
+  });
+
+  it("地点表記がないときは座標の表記に退避する", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+      />
+    );
+
+    const rows = timelineRows();
+    expect(rows[0]).toContain("緯度: 35.000000, 経度: 139.000000");
+    expect(rows[6]).toContain("緯度: 36.000000, 経度: 140.000000");
+    for (const role of ["出発地", "目的地"]) {
+      const roleWords = screen.getAllByText(role, { exact: false });
+      expect(roleWords.every((node) => node.classList.contains("sr-only"))).toBe(true);
+    }
+  });
+
+  it("地点の行はリンクと言葉を役割の語から読み上げる", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originPlace={{ role: "origin", label: "千代田区麹町1丁目3番" }}
+        destinationPlace={{ role: "destination", label: "千代田区麹町1丁目3番" }}
+      />
+    );
+
+    for (const role of ["出発地", "目的地"]) {
+      const hidden = screen.getAllByText(role);
+      expect(hidden).toHaveLength(1);
+      expect(hidden[0]).toHaveClass("sr-only");
+    }
+  });
+
   it("出発地と目的地をGoogleマップの地点リンクで示す", () => {
     render(
       <IntegratedRouteDisplay
@@ -158,11 +237,11 @@ describe("IntegratedRouteDisplay", () => {
         {...coordinateProps}
       />
     );
-    const originLink = screen.getByRole("link", { name: "出発地" });
+    const originLink = screen.getByRole("link", { name: /^出発地/u });
     expect(originLink).toHaveAttribute("href", "https://www.google.com/maps?q=35,139");
     expect(originLink).toHaveAttribute("target", "_blank");
     expect(originLink).toHaveAttribute("rel", "noopener noreferrer");
-    const destinationLink = screen.getByRole("link", { name: "目的地" });
+    const destinationLink = screen.getByRole("link", { name: /^目的地/u });
     expect(destinationLink).toHaveAttribute("href", "https://www.google.com/maps?q=36,140");
     expect(screen.getAllByRole("link", { name: /Googleマップ/ })).toHaveLength(2);
   });
@@ -221,6 +300,60 @@ describe("IntegratedRouteDisplay", () => {
     }
   });
 
+  it("経路のすべての行で時刻を右端に置く", () => {
+    const { container } = render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+      />
+    );
+    const rows = [...container.querySelectorAll("time")].map(
+      (time) => time.parentElement,
+    );
+
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row).toHaveClass("w-full", "justify-between");
+      expect(row?.lastElementChild?.tagName).toBe("TIME");
+    }
+  });
+
+  it("狭い画面の写真と同じ全幅の指定を持ち、割合で縮めない", () => {
+    render(
+      <LocationImageFigure
+        location={{
+          image: {
+            width: 1280,
+            height: 853,
+            variants: [
+              {
+                width: 480,
+                path: "/generated/location-images/0123456789abcdef-480.webp",
+              },
+              {
+                width: 1280,
+                path: "/generated/location-images/fedcba9876543210-1280.webp",
+              },
+            ],
+          },
+          imageLicense: "https://creativecommons.org/licenses/by-sa/4.0",
+        }}
+        compact
+      />,
+    );
+    const figure = document.querySelector("figure");
+    const image = figure?.querySelector("img");
+
+    expect(figure).toHaveClass("w-full", "max-w-xs");
+    expect(figure).not.toHaveClass("w-2/3");
+    expect(image?.getAttribute("srcset")).toContain(
+      "/generated/location-images/0123456789abcdef-480.webp",
+    );
+  });
+
   it("タイムラインの全行でノード列の幅をそろえる", () => {
     render(
       <IntegratedRouteDisplay
@@ -254,5 +387,331 @@ describe("IntegratedRouteDisplay", () => {
     expect(
       screen.getByText("別の交通手段をご検討ください")
     ).toBeInTheDocument();
+  });
+
+  it("徒歩区間の距離を表示し、500mを超える区間に警告を付ける", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkMeters={537}
+        destinationWalkMeters={120}
+      />,
+    );
+
+    expect(screen.getAllByText(/徒歩で移動\(Googleマップ\)/)).toHaveLength(2);
+    const warning = screen.getByText("バス停から遠い");
+    expect(warning.closest("p")).toHaveTextContent("537m");
+    expect(screen.getByText("120m")).toBeInTheDocument();
+    expect(screen.getAllByText("バス停から遠い")).toHaveLength(1);
+  });
+
+  it("階段を通る徒歩区間にだけ階段の警告を付ける", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkMeters={537}
+        destinationWalkMeters={120}
+        originWalkHasSteps
+        destinationWalkHasSteps={false}
+      />,
+    );
+
+    expect(screen.getAllByText(STEPS_BADGE)).toHaveLength(1);
+    const walkBlock = screen.getByText(STEPS_BADGE).closest("div") as HTMLElement;
+    expect(walkBlock).toHaveTextContent("徒歩で移動(Googleマップ)");
+    expect(walkBlock).toHaveTextContent("537m");
+    expect(walkBlock).toHaveTextContent("バス停から遠い");
+  });
+
+  it("階段の警告はバッジと説明文を同じ行に並べる", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkMeters={537}
+        destinationWalkMeters={120}
+        originWalkHasSteps
+      />,
+    );
+
+    const badge = screen.getByText(STEPS_BADGE);
+    const description = screen.getByText(STEPS_DESCRIPTION);
+    const row = badge.closest("p") as HTMLElement;
+
+    expect(description.closest("p")).toBe(row);
+    expect(badge).toHaveClass(
+      "badge",
+      "badge-lg",
+      "badge-warning",
+      "shrink-0",
+      "whitespace-nowrap",
+    );
+    expect(row).toHaveClass("flex", "items-center", "gap-2");
+    expect(row).not.toHaveClass("flex-wrap");
+  });
+
+  it("坂の警告はバッジと説明文を同じ行に並べる", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkHasSteepSlope
+      />,
+    );
+
+    const badge = screen.getByText(SLOPE_BADGE);
+    const description = screen.getByText(SLOPE_DESCRIPTION);
+    const row = badge.closest("p") as HTMLElement;
+
+    expect(description.closest("p")).toBe(row);
+    expect(badge).toHaveClass(
+      "badge",
+      "badge-lg",
+      "badge-warning",
+      "shrink-0",
+      "whitespace-nowrap",
+    );
+    expect(row).toHaveClass("flex", "items-center", "gap-2");
+    expect(row).not.toHaveClass("flex-wrap");
+  });
+
+  it("階段の警告は「バス停から遠い 537m」の下の行に置く", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkMeters={537}
+        destinationWalkMeters={120}
+        originWalkHasSteps
+      />,
+    );
+
+    const distanceLine = screen.getByText("537m").closest("p") as HTMLElement;
+    const steps = screen.getByText(STEPS_BADGE);
+
+    // 距離と遠さの行に入れず、その下の行に置く。
+    expect(distanceLine).not.toContainElement(steps);
+    expect(steps.compareDocumentPosition(distanceLine)).toBe(
+      Node.DOCUMENT_POSITION_PRECEDING,
+    );
+  });
+
+  it("徒歩区間の行と行の間に余白を空ける", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkMeters={537}
+        destinationWalkMeters={120}
+        originWalkHasSteps
+      />,
+    );
+
+    const distanceLine = screen.getByText("537m").closest("p") as HTMLElement;
+    const stepsLine = screen.getByText(STEPS_DESCRIPTION).closest("p") as HTMLElement;
+    const block = distanceLine.parentElement as HTMLElement;
+
+    // リンク、距離の行、階段の行を縦に積み、行の間をgapで空ける。
+    expect(stepsLine.parentElement).toBe(block);
+    expect(stepsLine).not.toBe(distanceLine);
+    expect(block).toHaveClass("flex-col", "gap-2");
+  });
+
+  it("距離も遠さもない区間では階段の警告だけを1行で出す", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkHasSteps
+      />,
+    );
+
+    const steps = screen.getByText(STEPS_BADGE);
+    const row = steps.parentElement as HTMLElement;
+
+    expect(row.textContent).toBe(`${STEPS_BADGE}${STEPS_DESCRIPTION}`);
+  });
+
+  it("坂を通る徒歩区間にだけ坂の警告を付ける", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkMeters={537}
+        destinationWalkMeters={120}
+        originWalkHasSteepSlope
+        destinationWalkHasSteepSlope={false}
+      />,
+    );
+
+    expect(screen.getAllByText(SLOPE_BADGE)).toHaveLength(1);
+  });
+
+  it("坂の警告を階段の次の行に置く", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkMeters={537}
+        destinationWalkMeters={120}
+        originWalkHasSteps
+        originWalkHasSteepSlope
+      />,
+    );
+
+    const steps = screen.getByText(STEPS_BADGE);
+    const slope = screen.getByText(SLOPE_BADGE);
+    const distanceLine = screen.getByText("537m").closest("p") as HTMLElement;
+
+    expect(steps.compareDocumentPosition(slope)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(distanceLine).not.toContainElement(slope);
+    expect(slope.closest("p")).not.toBe(steps.closest("p"));
+  });
+
+  it("坂の情報がなければ坂の警告を出さない", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkMeters={120}
+        destinationWalkMeters={120}
+      />,
+    );
+
+    expect(screen.queryByText(SLOPE_BADGE)).not.toBeInTheDocument();
+  });
+
+  it("遠さと階段と坂が同時に出る", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkMeters={537}
+        destinationWalkMeters={120}
+        originWalkHasSteps
+        originWalkHasSteepSlope
+      />,
+    );
+
+    const block = screen.getByText(STEPS_BADGE).closest("div") as HTMLElement;
+    expect(block).toHaveTextContent("バス停から遠い");
+    expect(block).toHaveTextContent("537m");
+    expect(block).toHaveTextContent(STEPS_DESCRIPTION);
+    expect(block).toHaveTextContent(SLOPE_DESCRIPTION);
+  });
+
+  it("階段の情報がなければ階段の警告を出さない", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkMeters={120}
+        destinationWalkMeters={120}
+      />,
+    );
+
+    expect(screen.queryByText(STEPS_BADGE)).not.toBeInTheDocument();
+  });
+
+  it("徒歩距離がなくても階段の警告は出す", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkHasSteps
+      />,
+    );
+
+    expect(screen.getAllByText(STEPS_BADGE)).toHaveLength(1);
+  });
+
+  it("徒歩距離がなければ距離も警告も表示しない", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+      />,
+    );
+
+    expect(screen.queryByText(/^\d+m$/)).not.toBeInTheDocument();
+    expect(screen.queryByText("バス停から遠い")).not.toBeInTheDocument();
+  });
+
+  it("停留所が遠すぎるときは経路なしの代わりに地点と距離を示す", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={[]}
+        type="none"
+        {...coordinateProps}
+        blockedBy={{ field: "destination", meters: 939 }}
+      />,
+    );
+
+    expect(screen.getByRole("heading", { name: "バス停が遠すぎます" })).toBeInTheDocument();
+    expect(screen.getByText(/目的地は最寄りのバス停から徒歩939m/)).toBeInTheDocument();
+    expect(screen.queryByText("ルートが見つかりません")).not.toBeInTheDocument();
+  });
+
+  it("blockedByがなければ従来どおり経路なしを示す", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={[]}
+        type="none"
+        {...coordinateProps}
+      />,
+    );
+
+    expect(screen.getByRole("heading", { name: "ルートが見つかりません" })).toBeInTheDocument();
+    expect(screen.queryByText("バス停が遠すぎます")).not.toBeInTheDocument();
   });
 });

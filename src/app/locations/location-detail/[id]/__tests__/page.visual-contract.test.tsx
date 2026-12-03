@@ -35,6 +35,10 @@ jest.mock("@/lib/location/location-detail-resolver", () => ({
   resolveLocationDetail: mockResolveLocationDetail,
 }));
 
+jest.mock("@/lib/location/location-access", () => ({
+  loadLocationAccess: jest.fn().mockResolvedValue(null),
+}));
+
 type LocationDetailPage = (props: {
   params: Promise<{ id: string }>;
 }) => ReactNode | Promise<ReactNode>;
@@ -235,13 +239,7 @@ describe("location detail region display visual contract", () => {
     ).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "ここへ行く" })).toHaveAttribute(
       "href",
-      `/?destination=${encodeURIComponent(
-        JSON.stringify({
-          lat: derivedAreaLocation.lat,
-          lng: derivedAreaLocation.lng,
-          address: FULL_LOCATION_ADDRESS,
-        }),
-      )}`,
+      `/?destination_0f05_id=${encodeURIComponent(derivedAreaLocation.id)}`,
     );
   });
 

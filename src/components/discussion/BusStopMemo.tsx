@@ -93,24 +93,22 @@ export function BusStopMemo({ busStops }: BusStopMemoProps) {
   if (topPostsByStop.size === 0) return null;
 
   return (
-    <div className="space-y-3">
-      {Array.from(topPostsByStop.entries()).map(([busStopName, topPost]) => (
-        <div
-          key={busStopName}
-          className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-lg p-4"
-        >
-          <div className="flex items-center gap-2 mb-2 justify-between">
-            <span className="text-base truncate">{busStopName}</span>
-            <span className="text-base font-medium text-blue-800 dark:text-blue-200 break-keep">
-              コミュニティによるメモ
-            </span>
+    <section aria-labelledby="community-memo-heading" className="text-base">
+      <h2
+        id="community-memo-heading"
+        className="text-xl font-bold ruby-text break-words"
+      >
+        コミュニティによるアドバイス
+      </h2>
+      <div className="mt-4 space-y-6">
+        {Array.from(topPostsByStop.entries()).map(([busStopName, topPost]) => (
+          <div key={busStopName}>
+            <h3 className="text-lg font-medium break-words">{busStopName}</h3>
+            <p className="mt-2 text-base ruby-text">{topPost.content}</p>
           </div>
-          <p className="text-base text-blue-900 dark:text-blue-100 ruby-text">
-            {topPost.content}
-          </p>
-        </div>
-      ))}
-    </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

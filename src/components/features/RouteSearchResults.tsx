@@ -1,5 +1,7 @@
 import IntegratedRouteDisplay from "./IntegratedRouteDisplay";
-import RouteResultActions from "./RouteResultActions";
+import RouteResultCommunity from "./RouteResultCommunity";
+import DestinationFacilitySection from "./DestinationFacilitySection";
+import OsmDestinationSection from "./OsmDestinationSection";
 import type { RouteSearchResult } from "@/lib/transit/search-routes";
 
 interface RouteSearchResultsProps {
@@ -23,8 +25,31 @@ export default function RouteSearchResults({ result }: RouteSearchResultsProps) 
           originLng={result.query.origin.lng}
           destLat={result.query.destination.lat}
           destLng={result.query.destination.lng}
+          originWalkMeters={result.routeInfo.originWalkMeters}
+          destinationWalkMeters={result.routeInfo.destinationWalkMeters}
+          originWalkHasSteps={result.routeInfo.originWalkHasSteps}
+          destinationWalkHasSteps={result.routeInfo.destinationWalkHasSteps}
+          originWalkHasSteepSlope={result.routeInfo.originWalkHasSteepSlope}
+          destinationWalkHasSteepSlope={
+            result.routeInfo.destinationWalkHasSteepSlope
+          }
+          blockedBy={result.routeInfo.blockedBy}
+          originPlace={result.routeInfo.originPlace}
+          destinationPlace={result.routeInfo.destinationPlace}
         />
-        {result.routeInfo.type !== "none" && <RouteResultActions routeInfo={result.routeInfo} query={result.query} />}
+        <RouteResultCommunity routeInfo={result.routeInfo} query={result.query}>
+          {result.facility !== undefined && (
+            <DestinationFacilitySection facility={result.facility} />
+          )}
+          {result.osmDestination !== undefined &&
+            result.osmElement !== undefined && (
+              <OsmDestinationSection
+                name={result.osmDestination.name}
+                wheelchair={result.osmDestination.wheelchair}
+                osmElement={result.osmElement}
+              />
+            )}
+        </RouteResultCommunity>
       </>}
     </div>
   );

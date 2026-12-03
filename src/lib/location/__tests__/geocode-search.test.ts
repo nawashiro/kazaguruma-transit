@@ -18,6 +18,8 @@ function buildIndex(overrides: Partial<GeocodeIndex> = {}): GeocodeIndex {
   return {
     version: GEOCODE_INDEX_VERSION,
     generatedAt: "2026-11-24T00:00:00.000Z",
+    osmExtractAt: "2026-11-20T00:00:00.000Z",
+    inputsDigest: "0123456789abcdef",
     source: {
       isj: {
         name: "位置参照情報",
@@ -72,6 +74,8 @@ function buildIndex(overrides: Partial<GeocodeIndex> = {}): GeocodeIndex {
         lat: 35.6941,
         lng: 139.7535,
         kind: "public",
+        osmElement: { type: "node", id: 1 },
+        wheelchair: "yes",
       },
       {
         name: "ファミリーマート",
@@ -209,6 +213,87 @@ describe("parseGeocodeIndex", () => {
     expect(() =>
       parseGeocodeIndex({ ...index, version: GEOCODE_INDEX_VERSION + 1 }),
     ).toThrow(/version/);
+  });
+
+  it("版1の索引を拒否する", () => {
+    const index = buildIndex();
+    expect(() => parseGeocodeIndex({ ...index, version: 1 })).toThrow(/version/);
+  });
+
+  it("封筒の4項目を持たない索引を拒否する", () => {
+    const index = buildIndex();
+    const withoutDigest = { ...index } as Record<string, unknown>;
+    delete withoutDigest.inputsDigest;
+    expect(() => parseGeocodeIndex(withoutDigest)).toThrow(/inputsDigest/);
+  });
+
+  it("OSM抽出の取得日時を持たない索引を拒否する", () => {
+    const index = buildIndex();
+    const withoutExtract = { ...index } as Record<string, unknown>;
+    delete withoutExtract.osmExtractAt;
+    expect(() => parseGeocodeIndex(withoutExtract)).toThrow(/osmExtractAt/);
+  });
+
+  it("封筒を索引の先頭に書き出す", () => {
+    const lines = serializeGeocodeIndex(buildIndex()).split("\n");
+
+    expect(lines[1]).toBe(`  "version": ${GEOCODE_INDEX_VERSION},`);
+    expect(lines[2]).toContain('"generatedAt"');
+    expect(lines[3]).toContain('"osmExtractAt"');
+    expect(lines[4]).toContain('"inputsDigest"');
+  });
+
+  it("生成日時が違っても、配列の行は変わらない", () => {
+    const index = buildIndex();
+    const regenerated = {
+      ...index,
+      generatedAt: "2026-11-30T00:00:00.000Z",
+    };
+    const before = serializeGeocodeIndex(index).split("\n").filter((line) => /^    \{"/u.test(line));
+    const after = serializeGeocodeIndex(regenerated)
+      .split("\n")
+      .filter((line) => /^    \{"/u.test(line));
+
+    expect(after).toEqual(before);
+  });
+
+  it("要素と車いすタグを書き出して読み戻せる", () => {
+    const index = buildIndex();
+    const parsed = parseGeocodeIndex(JSON.parse(serializeGeocodeIndex(index)));
+    const entry = parsed.names.find((name) => name.name === "千代田区役所");
+    expect(entry?.osmElement).toEqual({ type: "node", id: 1 });
+    expect(entry?.wheelchair).toBe("yes");
+  });
+
+  it("要素の形式が不正な名前を拒否する", () => {
+    const index = buildIndex();
+    for (const osmElement of [
+      { type: "area", id: 1 },
+      { type: "node", id: 1.5 },
+      { type: "node", id: 0 },
+      { type: "node" },
+    ]) {
+      expect(() =>
+        parseGeocodeIndex({
+          ...index,
+          names: [
+            { name: "x", aliases: [], lat: 0, lng: 0, kind: "other", osmElement },
+          ],
+        }),
+      ).toThrow(/osmElement/);
+    }
+  });
+
+  it("未知の車いすタグを拒否する", () => {
+    const index = buildIndex();
+    expect(() =>
+      parseGeocodeIndex({
+        ...index,
+        names: [
+          { name: "x", aliases: [], lat: 0, lng: 0, kind: "other", wheelchair: "-1" },
+        ],
+      }),
+    ).toThrow(/wheelchair/);
   });
 
   it("種別が未知の名前を拒否する", () => {
@@ -465,6 +550,23 @@ describe("GeocodeSearcher", () => {
 
   it("空の検索語には候補を返さない", () => {
     expect(searcher.search("   ")).toEqual([]);
+  });
+
+  it("要素が決まる候補は要素と車いすタグを持つ", () => {
+    const result = searcher.search("千代田区役所");
+    expect(result[0]).toMatchObject({
+      name: "千代田区役所",
+      osmElement: { type: "node", id: 1 },
+      wheelchair: "yes",
+    });
+  });
+
+  it("要素から候補を引ける", () => {
+    expect(searcher.findByElement({ type: "node", id: 1 })).toMatchObject({
+      name: "千代田区役所",
+      wheelchair: "yes",
+    });
+    expect(searcher.findByElement({ type: "node", id: 999999 })).toBeNull();
   });
 
   it("候補には解決できる住所を添える", () => {

@@ -6,6 +6,7 @@ import {
   parseWalkNetwork,
   resetWalkNetworkCache,
   searchFrom,
+  searchFromMany,
   serializeWalkNetwork,
   snapToNetwork,
   walkDistanceKm,
@@ -13,6 +14,7 @@ import {
   WALK_NETWORK_VERSION,
   type WalkNetworkArtifact,
 } from "../walk-network";
+import { testWalkEnvelope } from "../test-support/walk-network-envelope";
 
 const KM_PER_LAT_DEGREE = 111.195;
 const KM_PER_LNG_DEGREE = 111.195 * Math.cos((35.695 * Math.PI) / 180);
@@ -52,9 +54,98 @@ function lineArtifact(): WalkNetworkArtifact {
     [6, 7],
   ];
   return {
-    version: WALK_NETWORK_VERSION,
+    ...testWalkEnvelope(),
     nodes: points.map((point) => [point.id, ...micro(point)]),
     edges,
+    steps: [],
+    steep: [],
+  };
+}
+
+/** `lineArtifact`のノード4から6への枝だけを階段にする。 */
+function stepsArtifact(): WalkNetworkArtifact {
+  return { ...lineArtifact(), steps: [[4, 6]] };
+}
+
+/** `lineArtifact`のノード1から2へのエッジだけを坂にする。 */
+function steepArtifact(): WalkNetworkArtifact {
+  return { ...lineArtifact(), steep: [[1, 2]] };
+}
+
+/** `lineArtifact`の東への枝（4から6）だけを坂にする。北への道は坂を含まない。 */
+function steepBranchArtifact(): WalkNetworkArtifact {
+  return { ...lineArtifact(), steep: [[4, 6]] };
+}
+
+/**
+ * ノード1から3へ、東回り（2経由）と西回り（4経由）の2つの道がある。2つの道は
+ * 経線について鏡写しで、長さは同じになる。東回りだけが階段である。
+ */
+function equalLengthArtifact(): WalkNetworkArtifact {
+  const points = [
+    { id: 1, ...at(0) },
+    { id: 2, ...at(0.01, 0.005) },
+    { id: 3, ...at(0.02) },
+    { id: 4, ...at(0.01, -0.005) },
+  ];
+  return {
+    ...testWalkEnvelope(),
+    nodes: points.map((point) => [point.id, ...micro(point)]),
+    edges: [
+      [1, 2],
+      [1, 4],
+      [2, 3],
+      [3, 4],
+    ],
+    steps: [
+      [1, 2],
+      [2, 3],
+    ],
+    steep: [],
+  };
+}
+
+/** すべてのエッジが階段である一直線の道。階段の本数だけ費用が増える。 */
+function stepsChainArtifact(): WalkNetworkArtifact {
+  const points = [
+    { id: 1, ...at(0) },
+    { id: 2, ...at(0.01) },
+    { id: 3, ...at(0.02) },
+    { id: 4, ...at(0.03) },
+  ];
+  return {
+    ...testWalkEnvelope(),
+    nodes: points.map((point) => [point.id, ...micro(point)]),
+    edges: [
+      [1, 2],
+      [2, 3],
+      [3, 4],
+    ],
+    steps: [
+      [1, 2],
+      [2, 3],
+      [3, 4],
+    ],
+    steep: [],
+  };
+}
+
+/** ノード1から3へ行く道は1本だけで、途中の2から3が階段である。 */
+function stepsOnlyArtifact(): WalkNetworkArtifact {
+  const points = [
+    { id: 1, ...at(0) },
+    { id: 2, ...at(0.01) },
+    { id: 3, ...at(0.02) },
+  ];
+  return {
+    ...testWalkEnvelope(),
+    nodes: points.map((point) => [point.id, ...micro(point)]),
+    edges: [
+      [1, 2],
+      [2, 3],
+    ],
+    steps: [[2, 3]],
+    steep: [],
   };
 }
 
@@ -64,26 +155,53 @@ describe("parseWalkNetwork", () => {
 
     expect(parsed.nodes).toHaveLength(7);
     expect(parsed.edges).toHaveLength(6);
+    expect(parsed.steps).toEqual([]);
+  });
+
+  it("階段エッジを読み取る", () => {
+    const parsed = parseWalkNetwork(JSON.parse(serializeWalkNetwork(stepsArtifact())));
+
+    expect(parsed.steps).toEqual([[4, 6]]);
   });
 
   it("versionが違えば拒否する", () => {
-    expect(() => parseWalkNetwork({ version: 2, nodes: [], edges: [] })).toThrow(
-      "version",
-    );
+    expect(() =>
+      parseWalkNetwork({
+        ...testWalkEnvelope({ version: WALK_NETWORK_VERSION + 1 }),
+        nodes: [],
+        edges: [],
+        steps: [],
+      }),
+    ).toThrow("version");
+
+    expect(() =>
+      parseWalkNetwork({
+        ...testWalkEnvelope({ version: 2 }),
+        nodes: [],
+        edges: [],
+        steps: [],
+      }),
+    ).toThrow("version");
   });
 
   it("nodesの要素が3つでなければ拒否する", () => {
     expect(() =>
-      parseWalkNetwork({ version: 1, nodes: [[1, 2]], edges: [] }),
+      parseWalkNetwork({
+        ...testWalkEnvelope(),
+        nodes: [[1, 2]],
+        edges: [],
+        steps: [],
+      }),
     ).toThrow("nodes[0]");
   });
 
   it("edgesの端点がnodesに無ければ拒否する", () => {
     expect(() =>
       parseWalkNetwork({
-        version: 1,
+        ...testWalkEnvelope(),
         nodes: [[1, 35695000, 139755000]],
         edges: [[1, 2]],
+        steps: [],
       }),
     ).toThrow("edges[0]");
   });
@@ -91,32 +209,192 @@ describe("parseWalkNetwork", () => {
   it("同じノードIDの重複を拒否する", () => {
     expect(() =>
       parseWalkNetwork({
-        version: 1,
+        ...testWalkEnvelope(),
         nodes: [
           [1, 35695000, 139755000],
           [1, 35695100, 139755000],
         ],
         edges: [],
+        steps: [],
       }),
     ).toThrow("nodes に同じIDが2回現れます");
+  });
+
+  it("stepsがなければ拒否する", () => {
+    expect(() =>
+      parseWalkNetwork({
+        ...testWalkEnvelope(),
+        nodes: [[1, 35695000, 139755000]],
+        edges: [],
+      }),
+    ).toThrow("steps");
+  });
+
+  it("stepsの端点がnodesに無ければ拒否する", () => {
+    expect(() =>
+      parseWalkNetwork({
+        ...testWalkEnvelope(),
+        nodes: [[1, 35695000, 139755000]],
+        edges: [],
+        steps: [[1, 2]],
+      }),
+    ).toThrow("steps[0]");
+  });
+
+  it("stepsの組がedgesになければ拒否する", () => {
+    expect(() =>
+      parseWalkNetwork({
+        ...testWalkEnvelope(),
+        nodes: [
+          [1, 35695000, 139755000],
+          [2, 35695100, 139755000],
+        ],
+        edges: [],
+        steps: [[1, 2]],
+      }),
+    ).toThrow("steps[0]");
+  });
+
+  it("坂エッジを読み取る", () => {
+    const parsed = parseWalkNetwork(
+      JSON.parse(serializeWalkNetwork(steepArtifact())),
+    );
+
+    expect(parsed.steep).toEqual([[1, 2]]);
+  });
+
+  it("steepがなければ拒否する", () => {
+    expect(() =>
+      parseWalkNetwork({
+        ...testWalkEnvelope(),
+        nodes: [[1, 35695000, 139755000]],
+        edges: [],
+        steps: [],
+      }),
+    ).toThrow("steep");
+  });
+
+  it("steepの組がedgesになければ拒否する", () => {
+    expect(() =>
+      parseWalkNetwork({
+        ...testWalkEnvelope(),
+        nodes: [
+          [1, 35695000, 139755000],
+          [2, 35695100, 139755000],
+        ],
+        edges: [],
+        steps: [],
+        steep: [[1, 2]],
+      }),
+    ).toThrow("steep[0]");
+  });
+
+  it("steepの端点がnodesに無ければ拒否する", () => {
+    expect(() =>
+      parseWalkNetwork({
+        ...testWalkEnvelope(),
+        nodes: [[1, 35695000, 139755000]],
+        edges: [],
+        steps: [],
+        steep: [[1, 2]],
+      }),
+    ).toThrow("steep[0]");
+  });
+
+  it("version 3のartifactを拒否する", () => {
+    expect(() =>
+      parseWalkNetwork({
+        ...testWalkEnvelope({ version: 3 }),
+        nodes: [[1, 35695000, 139755000]],
+        edges: [],
+        steps: [],
+        steep: [],
+      }),
+    ).toThrow("version");
   });
 });
 
 describe("serializeWalkNetwork", () => {
+  it("封筒を先頭に書き出す", () => {
+    const text = serializeWalkNetwork(lineArtifact());
+    const lines = text.split("\n");
+
+    expect(lines[1]).toBe('  "version": 4,');
+    expect(lines[2]).toBe('  "generatedAt": "2026-11-20T00:00:00.000Z",');
+    expect(lines[3]).toBe('  "osmExtractAt": "2026-11-20T00:00:00.000Z",');
+    expect(lines[4]).toBe('  "inputsDigest": "0123456789abcdef",');
+  });
+
   it("1要素を1行に書き、IDの昇順に並べる", () => {
     const text = serializeWalkNetwork({
-      version: 1,
+      ...testWalkEnvelope(),
       nodes: [
         [9, 35696000, 139755000],
         [1, 35695000, 139755000],
       ],
       edges: [[9, 1]],
+      steps: [],
+      steep: [],
     });
     const lines = text.split("\n");
 
     expect(lines).toContain("    [1,35695000,139755000],");
     expect(lines).toContain("    [9,35696000,139755000]");
     expect(lines).toContain("    [1,9]");
+  });
+
+  it("stepsを1要素1行で書き、IDの昇順に並べる", () => {
+    const text = serializeWalkNetwork({
+      ...testWalkEnvelope(),
+      nodes: [
+        [1, 35695000, 139755000],
+        [2, 35695100, 139755000],
+        [3, 35695200, 139755000],
+      ],
+      edges: [
+        [1, 2],
+        [2, 3],
+      ],
+      steps: [
+        [2, 3],
+        [1, 2],
+      ],
+      steep: [],
+    });
+    const stepSection = text.split('"steps": [')[1];
+    const stepLines = stepSection
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith("["));
+
+    expect(stepLines).toEqual(["[1,2],", "[2,3]"]);
+  });
+
+  it("steepを1要素1行で書き、IDの昇順に並べる", () => {
+    const text = serializeWalkNetwork({
+      ...testWalkEnvelope(),
+      nodes: [
+        [1, 35695000, 139755000],
+        [2, 35695100, 139755000],
+        [3, 35695200, 139755000],
+      ],
+      edges: [
+        [1, 2],
+        [2, 3],
+      ],
+      steps: [],
+      steep: [
+        [2, 3],
+        [1, 2],
+      ],
+    });
+    const steepSection = text.split('"steep": [')[1];
+    const steepLines = steepSection
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith("["));
+
+    expect(steepLines).toEqual(["[1,2],", "[2,3]"]);
   });
 
   it("読み戻すと同じ内容になる", () => {
@@ -131,6 +409,8 @@ describe("serializeWalkNetwork", () => {
     expect(roundTripped.edges).toEqual(
       [...artifact.edges].sort((first, second) => first[0] - second[0] || first[1] - second[1]),
     );
+    expect(roundTripped.steps).toEqual(artifact.steps);
+    expect(roundTripped.steep).toEqual(artifact.steep);
   });
 });
 
@@ -192,6 +472,49 @@ describe("searchFrom", () => {
     const { distances } = searchFrom(graph, source, { limitKm: 0.045 });
 
     expect(distances[east]).toBe(Number.POSITIVE_INFINITY);
+  });
+});
+
+describe("searchFromMany", () => {
+  it("複数の種から各ノードへ最も近い種までの距離を返す", () => {
+    const graph = buildWalkGraph(lineArtifact());
+    const west = graph.indexOfId.get(1) as number;
+    const eastEnd = graph.indexOfId.get(7) as number;
+    const north = graph.indexOfId.get(5) as number;
+
+    const { distances, owners } = searchFromMany(graph, [
+      { node: west, km: 0 },
+      { node: eastEnd, km: 0 },
+    ]);
+
+    expect(distances[west]).toBeCloseTo(0, 9);
+    expect(distances[eastEnd]).toBeCloseTo(0, 9);
+    expect(distances[north]).toBeCloseTo(0.03, 4);
+    expect(owners[north]).toBe(1);
+  });
+
+  it("種の接続区間を距離に含める", () => {
+    const graph = buildWalkGraph(lineArtifact());
+    const west = graph.indexOfId.get(1) as number;
+
+    const { distances } = searchFromMany(graph, [{ node: west, km: 0.01 }]);
+
+    expect(distances[west]).toBeCloseTo(0.01, 9);
+  });
+
+  it("上限を超える距離を打ち切る", () => {
+    const graph = buildWalkGraph(lineArtifact());
+    const west = graph.indexOfId.get(1) as number;
+    const eastEnd = graph.indexOfId.get(7) as number;
+
+    const { distances, owners } = searchFromMany(
+      graph,
+      [{ node: west, km: 0 }],
+      { limitKm: 0.045 },
+    );
+
+    expect(distances[eastEnd]).toBe(Number.POSITIVE_INFINITY);
+    expect(owners[eastEnd]).toBe(-1);
   });
 });
 
@@ -285,6 +608,197 @@ describe("walkRoute", () => {
   });
 });
 
+describe("buildWalkGraphの階段", () => {
+  it("階段エッジの両方向を階段にし、ほかのエッジを階段にしない", () => {
+    const graph = buildWalkGraph(stepsArtifact());
+    const from = graph.indexOfId.get(4) as number;
+    const to = graph.indexOfId.get(6) as number;
+    const north = graph.indexOfId.get(5) as number;
+    const edgeTo = (node: number, target: number) =>
+      Array.from(
+        { length: graph.offsets[node + 1] - graph.offsets[node] },
+        (_, index) => graph.offsets[node] + index,
+      ).find((edge) => graph.targets[edge] === target) as number;
+
+    expect(graph.steps[edgeTo(from, to)]).toBe(1);
+    expect(graph.steps[edgeTo(to, from)]).toBe(1);
+    expect(graph.steps[edgeTo(from, north)]).toBe(0);
+  });
+});
+
+describe("探索の階段判定", () => {
+  it("同じ長さなら階段を通らない経路を選ぶ", () => {
+    const graph = buildWalkGraph(equalLengthArtifact());
+    const source = graph.indexOfId.get(1) as number;
+    const target = graph.indexOfId.get(3) as number;
+    const { stepsOnPath } = searchFrom(graph, source);
+
+    expect(stepsOnPath[target]).toBe(0);
+  });
+
+  it("階段を通る経路しかなければ階段を通ると判定する", () => {
+    const graph = buildWalkGraph(stepsOnlyArtifact());
+    const source = graph.indexOfId.get(1) as number;
+    const target = graph.indexOfId.get(3) as number;
+    const { stepsOnPath } = searchFrom(graph, source);
+
+    expect(stepsOnPath[target]).toBe(1);
+  });
+
+  it("表示する距離に階段のペナルティを含めない", () => {
+    const graph = buildWalkGraph(stepsChainArtifact());
+    const source = graph.indexOfId.get(1) as number;
+    const end = graph.indexOfId.get(4) as number;
+    const { distances } = searchFrom(graph, source);
+
+    // 1メートルずつ3本の階段を歩く。費用は3mm増えるが、距離は3メートルのまま。
+    expect(distances[end]).toBeCloseTo(0.03, 4);
+  });
+
+  it("上限は階段のペナルティを含まない距離で判定する", () => {
+    const graph = buildWalkGraph(stepsChainArtifact());
+    const source = graph.indexOfId.get(1) as number;
+    const end = graph.indexOfId.get(4) as number;
+    const actual = searchFrom(graph, source).distances[end];
+    // 階段3本ぶんの3mmより小さい余裕を上限に足す。費用で判定すると外れる。
+    const { distances } = searchFrom(graph, source, {
+      limitKm: actual + 0.000002,
+    });
+
+    expect(distances[end]).toBeCloseTo(actual, 9);
+  });
+});
+
+describe("buildWalkGraphの坂", () => {
+  it("坂エッジの両方向を坂にし、ほかのエッジを坂にしない", () => {
+    const graph = buildWalkGraph(steepArtifact());
+    const from = graph.indexOfId.get(1) as number;
+    const to = graph.indexOfId.get(2) as number;
+    const north = graph.indexOfId.get(3) as number;
+    const edgeTo = (node: number, target: number) =>
+      Array.from(
+        { length: graph.offsets[node + 1] - graph.offsets[node] },
+        (_, index) => graph.offsets[node] + index,
+      ).find((edge) => graph.targets[edge] === target) as number;
+
+    expect(graph.steep[edgeTo(from, to)]).toBe(1);
+    expect(graph.steep[edgeTo(to, from)]).toBe(1);
+    expect(graph.steep[edgeTo(to, north)]).toBe(0);
+  });
+});
+
+describe("探索の坂判定", () => {
+  it("坂を通る経路でsteepOnPathが1になる", () => {
+    const graph = buildWalkGraph(steepArtifact());
+    const source = graph.indexOfId.get(1) as number;
+    const target = graph.indexOfId.get(2) as number;
+    const { steepOnPath } = searchFrom(graph, source);
+
+    expect(steepOnPath[target]).toBe(1);
+  });
+
+  it("坂を通らない経路でsteepOnPathが0になる", () => {
+    const graph = buildWalkGraph(steepBranchArtifact());
+    const source = graph.indexOfId.get(1) as number;
+    const target = graph.indexOfId.get(5) as number;
+    const { steepOnPath } = searchFrom(graph, source);
+
+    expect(steepOnPath[target]).toBe(0);
+  });
+
+  it("坂の有無だけが違う同じ長さの経路でも、距離と経路を変えない", () => {
+    const flat = buildWalkGraph(lineArtifact());
+    const withSlope = buildWalkGraph(steepArtifact());
+    const source = flat.indexOfId.get(1) as number;
+    const target = flat.indexOfId.get(5) as number;
+
+    const flatResult = searchFrom(flat, source, { trackPrevious: true });
+    const slopeResult = searchFrom(withSlope, source, { trackPrevious: true });
+
+    expect(slopeResult.distances[target]).toBeCloseTo(
+      flatResult.distances[target],
+      9,
+    );
+    expect(Array.from(slopeResult.previous as Int32Array)).toEqual(
+      Array.from(flatResult.previous as Int32Array),
+    );
+    expect(slopeResult.steepOnPath[target]).toBe(1);
+  });
+});
+
+describe("walkRouteの坂", () => {
+  it("坂を通る経路はcontainsSteepSlopeが真になる", () => {
+    const graph = buildWalkGraph(steepArtifact());
+    const route = walkRoute(graph, at(0), at(0.01));
+
+    expect((route as NonNullable<typeof route>).containsSteepSlope).toBe(true);
+  });
+
+  it("坂を通らない経路はcontainsSteepSlopeが偽になる", () => {
+    const graph = buildWalkGraph(lineArtifact());
+    const route = walkRoute(graph, at(0), at(0.03, 0.02));
+
+    expect((route as NonNullable<typeof route>).containsSteepSlope).toBe(false);
+  });
+
+  it("接続区間だけが坂に近いときは偽になる", () => {
+    const graph = buildWalkGraph(steepArtifact());
+    // ノード3の東西3メートル。どちらも最寄りはノード3で、道の上を通らない。
+    const from = {
+      lat: at(0.02).lat,
+      lng: at(0.02).lng - 0.003 / KM_PER_LNG_DEGREE,
+    };
+    const to = {
+      lat: at(0.02).lat,
+      lng: at(0.02).lng + 0.003 / KM_PER_LNG_DEGREE,
+    };
+    const route = walkRoute(graph, from, to);
+
+    expect((route as NonNullable<typeof route>).containsSteepSlope).toBe(false);
+  });
+
+  it("両端が同じノードに接続するときは偽になる", () => {
+    const graph = buildWalkGraph(steepArtifact());
+    const route = walkRoute(graph, at(0), at(0.0005));
+
+    expect((route as NonNullable<typeof route>).containsSteepSlope).toBe(false);
+  });
+});
+
+describe("walkRouteの階段", () => {
+  it("階段を通る経路はcontainsStepsが真になる", () => {
+    const graph = buildWalkGraph(stepsOnlyArtifact());
+    const route = walkRoute(graph, at(0), at(0.02));
+
+    expect((route as NonNullable<typeof route>).containsSteps).toBe(true);
+  });
+
+  it("階段を通らない経路はcontainsStepsが偽になる", () => {
+    const graph = buildWalkGraph(lineArtifact());
+    const route = walkRoute(graph, at(0), at(0.03, 0.02));
+
+    expect((route as NonNullable<typeof route>).containsSteps).toBe(false);
+  });
+
+  it("同じノードに接続する2地点は階段を通らない", () => {
+    const graph = buildWalkGraph(stepsChainArtifact());
+    // ノード3の東西3メートル。どちらも最寄りはノード3になる。
+    const from = { lat: at(0.02).lat, lng: at(0.02).lng - 0.003 / KM_PER_LNG_DEGREE };
+    const to = { lat: at(0.02).lat, lng: at(0.02).lng + 0.003 / KM_PER_LNG_DEGREE };
+    const route = walkRoute(graph, from, to);
+
+    expect((route as NonNullable<typeof route>).containsSteps).toBe(false);
+  });
+
+  it("折れ線を求めなくても階段の有無を返す", () => {
+    const graph = buildWalkGraph(stepsOnlyArtifact());
+    const route = walkRoute(graph, at(0), at(0.02), { path: false });
+
+    expect((route as NonNullable<typeof route>).path).toEqual([]);
+    expect((route as NonNullable<typeof route>).containsSteps).toBe(true);
+  });
+});
+
 describe("walkDistanceKm", () => {
   it("接続区間を距離に含める", () => {
     const graph = buildWalkGraph(lineArtifact());
@@ -339,9 +853,33 @@ describe("loadWalkNetwork", () => {
     expect(loaded.status).toBe("error");
   });
 
+  it("封筒がないartifactを拒否する", () => {
+    const loaded = loadWalkNetwork("data/walk-network.json", () =>
+      JSON.stringify({
+        ...testWalkEnvelope(),
+        nodes: [[1, 35695000, 139755000]],
+        edges: [],
+        steps: [],
+        steep: [],
+      }),
+    );
+
+    expect(loaded.status).toBe("success");
+
+    const withoutEnvelope = loadWalkNetwork("data/walk-network.json", () =>
+      JSON.stringify({
+        nodes: [[1, 35695000, 139755000]],
+        edges: [],
+        steps: [],
+        steep: [],
+      }),
+    );
+    expect(withoutEnvelope.status).toBe("error");
+  });
+
   it("必須の配列がないときは失敗を返す", () => {
     const loaded = loadWalkNetwork("data/walk-network.json", () =>
-      JSON.stringify({ version: 1 }),
+      JSON.stringify(testWalkEnvelope()),
     );
 
     expect(loaded.status).toBe("error");
@@ -353,9 +891,10 @@ describe("loadWalkNetwork", () => {
   it("端点が欠けたエッジを拒否する", () => {
     const loaded = loadWalkNetwork("data/walk-network.json", () =>
       JSON.stringify({
-        version: 1,
+        ...testWalkEnvelope(),
         nodes: [[1, 35695000, 139755000]],
         edges: [[1, 99]],
+        steps: [],
       }),
     );
 

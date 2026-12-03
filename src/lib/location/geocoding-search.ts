@@ -1,4 +1,6 @@
 import type { Location } from "@/types/core";
+import type { GeocodeWheelchair } from "@/lib/location/geocode-index";
+import type { OsmElementRef } from "@/lib/location/wheelchair-status";
 
 export type GeocodingStatus = "idle" | "loading" | "success" | "empty" | "error";
 
@@ -8,6 +10,11 @@ export interface GeocodeCandidate {
   lat: number;
   lng: number;
   kind: string;
+  /** 最寄り停留所までの徒歩距離（メートル）。測れないときは含まれない。 */
+  walkMeters?: number;
+  /** 名前と街区がこの要素を一意に指すときだけ含まれる。 */
+  osmElement?: OsmElementRef;
+  wheelchair?: GeocodeWheelchair;
 }
 
 export interface GeocodingSearchResult {
@@ -30,7 +37,12 @@ interface GeocodeSearchResponse {
 
 interface GeocodeReverseResponse {
   success?: boolean;
-  location?: { lat: number; lng: number; address: string };
+  location?: {
+    lat: number;
+    lng: number;
+    address: string;
+    walkMeters?: number;
+  };
   error?: string;
 }
 
@@ -43,6 +55,15 @@ export function candidateToLocation(candidate: GeocodeCandidate): Location {
     lat: candidate.lat,
     lng: candidate.lng,
     address: candidate.name,
+    ...(candidate.walkMeters === undefined
+      ? {}
+      : { walkMeters: candidate.walkMeters }),
+    ...(candidate.osmElement === undefined
+      ? {}
+      : { osmElement: candidate.osmElement }),
+    ...(candidate.wheelchair === undefined
+      ? {}
+      : { wheelchair: candidate.wheelchair }),
   };
 }
 
@@ -108,6 +129,9 @@ export async function reverseGeocoding(
         lat: data.location.lat,
         lng: data.location.lng,
         address: data.location.address,
+        ...(data.location.walkMeters === undefined
+          ? {}
+          : { walkMeters: data.location.walkMeters }),
       },
     };
   } catch (error) {

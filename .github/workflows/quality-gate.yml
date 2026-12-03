@@ -60,6 +60,9 @@ jobs:
       - name: Build production app
         run: npm run build
 
+      - name: Import synthetic GTFS data
+        run: npm run import-gtfs
+
       - name: Prepare OSM artifacts
         run: DATA_STATE_DIR=.jest/state npx tsx scripts/prepare-data.ts
 

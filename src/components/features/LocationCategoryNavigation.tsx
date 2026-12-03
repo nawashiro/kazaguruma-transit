@@ -146,7 +146,9 @@ export default function LocationCategoryNavigation({
             tabIndex={isCurrent ? 0 : -1}
             onKeyDown={(event) => handleKeyDown(event, index)}
           >
-            {category}
+            <span>
+              {category}
+            </span>
           </Link>
         );
       })}

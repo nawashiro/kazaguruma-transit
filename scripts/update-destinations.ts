@@ -25,7 +25,7 @@ import { getWalkAccessIndex, type WalkAccessStop } from "../src/lib/transit/stop
 import { walkAccessLevel } from "../src/lib/transit/walk-access-level";
 import {
   getWalkNetwork,
-  WALK_NETWORK_PATH,
+  resolveWalkNetworkPath,
   type WalkGraph,
 } from "../src/lib/transit/walk-network";
 
@@ -387,7 +387,7 @@ async function runCli(): Promise<void> {
       transport: fetchFromNetwork,
       loadStops: loadStopsFromDatabase,
       walkGraph: () =>
-        getWalkNetwork(resolve(projectRoot, WALK_NETWORK_PATH)),
+        getWalkNetwork(resolveWalkNetworkPath(process.env, projectRoot)),
       readExistingCatalog: () => readExistingCatalogFile(catalogPath),
       writeCatalog: (catalog) => writeCatalogAtomically(catalog, catalogPath),
       report: (message) => {

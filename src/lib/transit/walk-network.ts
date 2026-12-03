@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 
 /**
  * 徒歩ネットワークのartifactは、OSMのノードIDを鍵にして書く。内部の通し番号を
@@ -15,6 +15,24 @@ import { join } from "node:path";
 export const WALK_NETWORK_VERSION = 4;
 
 export const WALK_NETWORK_PATH = join("data", "state", "walk-network.json");
+
+/**
+ * 徒歩ネットワークの置き場所。索引とフォントと同じく`DATA_STATE_DIR`に従う。
+ * 置き場所を分けると、準備が書いた先と実行が読む先が食い違う。
+ */
+export function resolveWalkNetworkPath(
+  env: Record<string, string | undefined> = process.env,
+  cwd: string = process.cwd(),
+): string {
+  const configured = env.DATA_STATE_DIR;
+  const directory =
+    typeof configured === "string" && configured.trim().length > 0
+      ? configured
+      : join("data", "state");
+  return isAbsolute(directory)
+    ? join(directory, "walk-network.json")
+    : join(cwd, directory, "walk-network.json");
+}
 
 /** `[OSMノードID, 緯度×10^6, 経度×10^6]`。 */
 export type WalkNetworkNodeRow = [number, number, number];
@@ -744,7 +762,7 @@ let cachedNetwork: WalkGraph | null = null;
  * 精度の低い答えとして静かに現れ、気づけなくなるため。
  */
 export function getWalkNetwork(
-  path: string = join(process.cwd(), WALK_NETWORK_PATH),
+  path: string = resolveWalkNetworkPath(),
 ): WalkGraph {
   if (cachedNetwork !== null) {
     return cachedNetwork;

@@ -45,6 +45,19 @@ export const RUBY_READINGS: Readonly<Record<string, readonly RubyRun[]>> = {
     { text: "い" },
   ],
   停: [{ text: "停", reading: "てい" }],
+  最寄り: [
+    { text: "最", reading: "も" },
+    { text: "寄", reading: "よ" },
+    { text: "り" },
+  ],
+  印刷: [{ text: "印刷", reading: "いんさつ" }],
+  障害: [{ text: "障害", reading: "しょうがい" }],
+  経路: [{ text: "経路", reading: "けいろ" }],
+  距離: [{ text: "距離", reading: "きょり" }],
+  道のり: [
+    { text: "道", reading: "みち" },
+    { text: "のり" },
+  ],
 };
 
 const TERMS = Object.keys(RUBY_READINGS).sort(

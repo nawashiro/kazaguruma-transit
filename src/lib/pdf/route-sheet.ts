@@ -11,11 +11,9 @@
  */
 
 import PDFDocument from "pdfkit";
-import type * as fontkit from "fontkit";
 
 import { drawRunsOnBaseline } from "./baseline";
-import { loadPrintFonts, type PrintFonts } from "./font-set";
-import { breakLines } from "./line-break";
+import { loadPrintFonts } from "./font-set";
 import { mapPixelSize, mapViewport, type LngLat } from "./map-projection";
 import { PRINT_MAP_ATTRIBUTION, renderPrintMap } from "./map-image";
 import type { TileSource } from "./map-image";
@@ -33,16 +31,18 @@ import {
   timeToMinutes,
   type GeneratePdfRequest,
 } from "./request";
-import {
-  HEADING_GLYPH_WIDTH,
-  HEADING_MARKER_SIZE,
-  GLYPH_PLACEHOLDER,
-  drawMarkerGlyph,
-  type MapEndpointKind,
-} from "./icons";
-import { rubySegments } from "./ruby";
+import { GLYPH_PLACEHOLDER } from "./icons";
 import { structureApi } from "./structure";
-import { splitRuns, type TextRun } from "./text-runs";
+import {
+  drawWarning,
+  paragraph,
+  paragraphHeight,
+  runsFor,
+  toFonts,
+  warningHeight,
+  type Fonts,
+  type InlineGlyph,
+} from "./typography";
 
 /** A4縦の寸法（pt）。 */
 export const SHEET_WIDTH = 595.28;
@@ -58,7 +58,6 @@ export const SHEET_MARGIN = 24;
 export const SHEET_BODY_SIZE = 14;
 const HEADING_SIZE = 20;
 const MEMO_HEADING = "コミュニティによるアドバイス";
-const LINE_HEIGHT = 1.7;
 
 /** 縦のタイムラインの列の幅（pt）。 */
 const TIME_COLUMN_WIDTH = 64;
@@ -101,22 +100,6 @@ export interface RouteSheetOptions {
   readonly withMap: boolean;
 }
 
-interface Fonts {
-  readonly regular: fontkit.Font;
-  readonly bold: fontkit.Font;
-  readonly fallback: fontkit.Font;
-  readonly primary: fontkit.Font;
-}
-
-function toFonts(loaded: PrintFonts): Fonts {
-  return {
-    regular: loaded.primaryRegular,
-    bold: loaded.primaryBold,
-    fallback: loaded.fallback,
-    primary: loaded.primaryRegular,
-  };
-}
-
 /** 地名を得られないときに置く表記。結果ページの地点行と同じ関数で組み立てる。 */
 function placeNameOrCoordinates(
   place: { label: string } | undefined,
@@ -129,318 +112,6 @@ function placeNameOrCoordinates(
   return lat === undefined || lng === undefined
     ? undefined
     : formatRoutePlaceCoordinates(lat, lng);
-}
-
-function runsFor(fonts: Fonts, text: string): TextRun[] {
-  const primary = (character: string) =>
-    fonts.primary.hasGlyphForCodePoint(character.codePointAt(0) ?? 0);
-  const fallback = (character: string) =>
-    fonts.fallback.hasGlyphForCodePoint(character.codePointAt(0) ?? 0);
-  return splitRuns(text, primary, fallback);
-}
-
-/** 文字の幅をフォントサイズに対する比で返す。 */
-function widthFunction(fonts: Fonts, font: fontkit.Font, fontSize: number) {
-  return (character: string): number => {
-    if (character === GLYPH_PLACEHOLDER) {
-      return HEADING_GLYPH_WIDTH;
-    }
-    const target = fonts.primary.hasGlyphForCodePoint(
-      character.codePointAt(0) ?? 0,
-    )
-      ? font
-      : fonts.fallback;
-    return (target.layout(character).advanceWidth / target.unitsPerEm) * fontSize;
-  };
-}
-
-/** ルビの文字の大きさの、本文に対する比。 */
-const RUBY_SCALE = 0.5;
-
-/**
- * 読みのベースラインを、本文のベースラインから何倍上げるか。1を下回ると
- * 読みの下端が本文の字面に食い込み、読みと本文がつながって見える。
- */
-const RUBY_RISE = 1.08;
-
-/** 本文の字面の上端が、ベースラインから何倍の高さにあるか。 */
-const INK_ASCENT = 0.88;
-
-/** 読みの下端と本文の字面の上端の間に空ける隙間（pt）。 */
-const RUBY_GAP = 1;
-
-/**
- * 読みと印のための帯の高さ（pt）。段落はこの帯を上に空けてから本文を組む。
- * 空けないと、1行目の読みと印が前の段落に重なる。
- */
-export function rubyHeadroom(fontSize: number): number {
-  const rise = RUBY_RISE + RUBY_SCALE * INK_ASCENT - INK_ASCENT;
-  return fontSize * rise + RUBY_GAP;
-}
-
-/** 段落が帯を要するか。読みか印を持つ段落だけが上を空ける。 */
-function needsHeadroom(text: string, glyphs: readonly unknown[] = []): number {
-  const hasRuby = rubySegments(text).some(
-    (segment) => segment.ruby !== undefined,
-  );
-  return hasRuby || glyphs.length > 0 ? rubyHeadroom(SHEET_BODY_SIZE) : 0;
-}
-
-interface InlineGlyph {
-  readonly kind: MapEndpointKind;
-}
-
-/** 読みの文字の大きさ。本文の大きさから決める。 */
-export function rubySizeOf(fontSize: number): number {
-  return Math.round(fontSize * RUBY_SCALE * 10) / 10;
-}
-
-/** 文字列の幅。印の位置には印の幅を数える。 */
-function textWidth(
-  fonts: Fonts,
-  font: fontkit.Font,
-  fontSize: number,
-  text: string,
-): number {
-  const width = widthFunction(fonts, font, fontSize);
-  return [...text].reduce((total, character) => total + width(character), 0);
-}
-
-/**
- * 1行を組む。字はベースラインに置き、読みは字の上へ、印は行の中央へ置く。
- * 印は`GLYPH_PLACEHOLDER`の位置に、`glyphs`の順で置く。
- */
-function drawInlineLine(
-  doc: PDFKit.PDFDocument,
-  fonts: Fonts,
-  line: string,
-  options: {
-    x: number;
-    baselineY: number;
-    fontSize: number;
-    bold: boolean;
-    glyphs: InlineGlyph[];
-  },
-): void {
-  const font = options.bold ? fonts.bold : fonts.regular;
-  const rubySize = rubySizeOf(options.fontSize);
-  const write = (text: string, size: number, baselineY: number, x: number) =>
-    drawRunsOnBaseline(
-      doc as unknown as Parameters<typeof drawRunsOnBaseline>[0],
-      runsFor(fonts, text),
-      { x, baselineY, fontSize: size },
-      { primary: font, fallback: fonts.fallback },
-    );
-  let cursor = options.x;
-
-  for (const segment of rubySegments(line)) {
-    for (const piece of segment.text.split(GLYPH_PLACEHOLDER)) {
-      if (piece.length > 0) {
-        const pieceWidth = textWidth(fonts, font, options.fontSize, piece);
-        write(piece, options.fontSize, options.baselineY, cursor);
-        if (segment.ruby !== undefined) {
-          const rubyWidth = textWidth(fonts, font, rubySize, segment.ruby);
-          write(
-            segment.ruby,
-            rubySize,
-            options.baselineY - options.fontSize * RUBY_RISE,
-            cursor + (pieceWidth - rubyWidth) / 2,
-          );
-        }
-        cursor += pieceWidth;
-      }
-      const glyph = options.glyphs.shift();
-      if (glyph !== undefined) {
-        drawMarkerGlyph(doc, glyph.kind, {
-          x: cursor + HEADING_MARKER_SIZE / 2,
-          y: options.baselineY - options.fontSize * 0.34,
-          size: HEADING_MARKER_SIZE,
-        });
-        cursor += HEADING_GLYPH_WIDTH;
-      }
-    }
-  }
-}
-
-/** 段落を組む。禁則に合わせて折り返す。 */
-function paragraph(
-  doc: PDFKit.PDFDocument,
-  fonts: Fonts,
-  text: string,
-  options: {
-    x: number;
-    y: number;
-    width: number;
-    fontSize: number;
-    bold?: boolean;
-    lineHeight?: number;
-    glyphs?: readonly InlineGlyph[];
-  },
-): number {
-  const font = options.bold === true ? fonts.bold : fonts.regular;
-  const lines = breakLines(
-    text,
-    options.width,
-    widthFunction(fonts, font, options.fontSize),
-  );
-  const lineHeight = (options.lineHeight ?? LINE_HEIGHT) * options.fontSize;
-  const glyphs = [...(options.glyphs ?? [])];
-  const headroom = needsHeadroom(text, glyphs);
-  let baseline = options.y + headroom + options.fontSize;
-  for (const line of lines) {
-    drawInlineLine(doc, fonts, line, {
-      x: options.x,
-      baselineY: baseline,
-      fontSize: options.fontSize,
-      bold: options.bold === true,
-      glyphs,
-    });
-    baseline += lineHeight;
-  }
-  return options.y + headroom + lines.length * lineHeight;
-}
-
-/** 折り返しを含めた段落の高さ。 */
-function paragraphHeight(
-  fonts: Fonts,
-  text: string,
-  options: {
-    width: number;
-    fontSize: number;
-    bold?: boolean;
-    lineHeight?: number;
-    glyphs?: readonly unknown[];
-  },
-): number {
-  const font = options.bold === true ? fonts.bold : fonts.regular;
-  const lines = breakLines(
-    text,
-    options.width,
-    widthFunction(fonts, font, options.fontSize),
-  );
-  return (
-    needsHeadroom(text, options.glyphs) +
-    lines.length * (options.lineHeight ?? LINE_HEIGHT) * options.fontSize
-  );
-}
-
-/** 警告の語を囲む枠の、文字との間（pt）。 */
-const WARNING_BOX_PADDING_X = 3;
-const WARNING_BOX_PADDING_Y = 2;
-
-/** 警告の語の枠と説明文の間（pt）。 */
-const WARNING_BOX_GAP = 6;
-
-/** 警告の枠の線の太さ（pt）。区切り線より太くしない。 */
-const WARNING_BOX_LINE_WIDTH = 0.5;
-
-interface WarningLayout {
-  readonly badgeWidth: number;
-  readonly boxHeight: number;
-  /** 説明文を枠と同じ行へ置けるか。 */
-  readonly sameLine: boolean;
-}
-
-/**
- * 警告1件の組み方。語の枠の寸法と、説明文を枠の右へ置けるかを決める。
- * 説明文が枠の右に収まらないときは、枠の下へ本文の幅で置く。
- */
-function warningLayout(fonts: Fonts, warning: {
-  readonly badge: string;
-  readonly description: string;
-}): WarningLayout {
-  const badgeWidth =
-    textWidth(fonts, fonts.bold, SHEET_BODY_SIZE, warning.badge) +
-    WARNING_BOX_PADDING_X * 2;
-  const descriptionWidth = textWidth(
-    fonts,
-    fonts.regular,
-    SHEET_BODY_SIZE,
-    warning.description,
-  );
-  return {
-    badgeWidth,
-    boxHeight: SHEET_BODY_SIZE * INK_ASCENT + SHEET_BODY_SIZE * 0.15 + WARNING_BOX_PADDING_Y * 2,
-    sameLine:
-      descriptionWidth <= BODY_WIDTH - badgeWidth - WARNING_BOX_GAP,
-  };
-}
-
-/** 1行分の高さ。枠が行送りより高いときは枠の高さを採る。 */
-function warningLineHeight(layout: WarningLayout): number {
-  return Math.max(LINE_HEIGHT * SHEET_BODY_SIZE, layout.boxHeight);
-}
-
-function warningHeight(
-  fonts: Fonts,
-  warning: {
-    readonly badge: string;
-    readonly description: string;
-  },
-): number {
-  const layout = warningLayout(fonts, warning);
-  const headroom = rubyHeadroom(SHEET_BODY_SIZE);
-  if (layout.sameLine) {
-    return headroom + warningLineHeight(layout);
-  }
-  return (
-    headroom +
-    warningLineHeight(layout) +
-    paragraphHeight(fonts, warning.description, {
-      width: BODY_WIDTH,
-      fontSize: SHEET_BODY_SIZE,
-    })
-  );
-}
-
-/**
- * 警告を組む。語を0.5ptの黒枠で囲み、説明文は枠の右か下へ置く。紙面は色相を
- * 持てないため、Webのバッジの色に代えて枠の形で本文と区別する。
- */
-function drawWarning(
-  doc: PDFKit.PDFDocument,
-  fonts: Fonts,
-  warning: {
-    readonly badge: string;
-    readonly description: string;
-  },
-  top: number,
-): number {
-  const layout = warningLayout(fonts, warning);
-  const headroom = rubyHeadroom(SHEET_BODY_SIZE);
-  const baseline = top + headroom + SHEET_BODY_SIZE;
-  const lineHeight = warningLineHeight(layout);
-  const boxTop =
-    baseline - SHEET_BODY_SIZE * INK_ASCENT - WARNING_BOX_PADDING_Y;
-  doc
-    .rect(BODY_X, boxTop, layout.badgeWidth, layout.boxHeight)
-    .lineWidth(WARNING_BOX_LINE_WIDTH)
-    .strokeColor("#000000")
-    .stroke();
-  drawInlineLine(doc, fonts, warning.badge, {
-    x: BODY_X + WARNING_BOX_PADDING_X,
-    baselineY: baseline,
-    fontSize: SHEET_BODY_SIZE,
-    bold: true,
-    glyphs: [],
-  });
-  const nextTop = top + headroom + lineHeight;
-  if (layout.sameLine) {
-    drawInlineLine(doc, fonts, warning.description, {
-      x: BODY_X + layout.badgeWidth + WARNING_BOX_GAP,
-      baselineY: baseline,
-      fontSize: SHEET_BODY_SIZE,
-      bold: false,
-      glyphs: [],
-    });
-    return nextTop;
-  }
-  return paragraph(doc, fonts, warning.description, {
-    x: BODY_X,
-    y: nextTop,
-    width: BODY_WIDTH,
-    fontSize: SHEET_BODY_SIZE,
-  });
 }
 
 /** メモの本文を1行に収める文字数。本文の幅を14ptの和文で割った数から、省略記号の分を引く。 */
@@ -686,6 +357,11 @@ function buildTimelineRows(request: GeneratePdfRequest): TimelineRow[] {
   return rows;
 }
 
+/** 経路の紙面で警告を組む位置と幅。本文の列に揃える。 */
+function warningFrame() {
+  return { x: BODY_X, width: BODY_WIDTH, fontSize: SHEET_BODY_SIZE };
+}
+
 /** 行の高さを測る。縦線を引く前に全体の高さを知るために使う。 */
 /** 1つの部品の高さ。部品の種類で組む幅と行の高さが変わる。 */
 function detailHeight(fonts: Fonts, detail: DetailBlock): number {
@@ -695,7 +371,7 @@ function detailHeight(fonts: Fonts, detail: DetailBlock): number {
       fontSize: SHEET_BODY_SIZE,
     });
   }
-  return warningHeight(fonts, detail);
+  return warningHeight(fonts, detail, warningFrame());
 }
 
 function measureRows(fonts: Fonts, rows: readonly TimelineRow[]): number[] {
@@ -807,7 +483,7 @@ function drawTimeline(
               width: BODY_WIDTH,
               fontSize: SHEET_BODY_SIZE,
             })
-          : drawWarning(doc, fonts, detail, bodyY);
+          : drawWarning(doc, fonts, detail, bodyY, warningFrame());
     }
     y += heights[index];
   }

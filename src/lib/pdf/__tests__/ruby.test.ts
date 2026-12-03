@@ -56,6 +56,41 @@ describe("rubySegments", () => {
     expect(segments[0]).toEqual({ text: " から " });
   });
 
+  it("最寄りのバス停の見出しの語に読みを添える", () => {
+    const segments = rubySegments("最寄りのバス停");
+
+    expect(segments).toEqual([
+      { text: "最", ruby: "も" },
+      { text: "寄", ruby: "よ" },
+      { text: "りのバス" },
+      { text: "停", ruby: "てい" },
+    ]);
+    expect(segments.map((segment) => segment.text).join("")).toBe(
+      "最寄りのバス停",
+    );
+  });
+
+  it("印刷と障害と経路にも読みを添える", () => {
+    const readings = rubySegments("印刷する 障害 経路")
+      .filter((segment) => segment.ruby !== undefined)
+      .map((segment) => segment.ruby);
+
+    expect(readings).toEqual(["いんさつ", "しょうがい", "けいろ"]);
+  });
+
+  it("紙面の欄の見出しの語に読みを添える", () => {
+    const segments = rubySegments("徒歩距離 道のり");
+
+    expect(segments.filter((segment) => segment.ruby !== undefined)).toEqual([
+      { text: "徒歩", ruby: "とほ" },
+      { text: "距離", ruby: "きょり" },
+      { text: "道", ruby: "みち" },
+    ]);
+    expect(segments.map((segment) => segment.text).join("")).toBe(
+      "徒歩距離 道のり",
+    );
+  });
+
   it("空の文は空の一覧を返す", () => {
     expect(rubySegments("")).toEqual([]);
   });

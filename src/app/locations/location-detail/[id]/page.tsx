@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import PageHeader from "@/components/layouts/PageHeader";
 import type { BreadcrumbItem } from "@/components/layouts/Breadcrumbs";
 import type { LocationDetailResult } from "@/types/access-route-pages";
+import type { LocationAccess } from "@/lib/location/location-access";
 import {
   resolveLocationDetail,
 } from "@/lib/location/location-detail-resolver";
@@ -17,6 +18,8 @@ import { BarrierDetailBlock } from "@/components/features/BarrierAccessibility";
 import { OpenStreetMapAttribution } from "@/components/features/OpenStreetMapAttribution";
 import { buildFacilityDestinationHref } from "@/lib/location/facility-id";
 import { LocationImageFigure } from "@/components/features/LocationImageFigure";
+import { LocationAccessSection } from "@/components/features/LocationAccessSection";
+import { loadLocationAccess } from "@/lib/location/location-access";
 import { isAbsoluteHttpUrl } from "@/lib/location/location-image";
 import {
   evaluateOpeningHours,
@@ -454,9 +457,11 @@ function WeekSchedule({ week }: { week?: OpeningDay[] }) {
 function LocationDetailContent({
   location,
   areaName,
+  access,
 }: {
   location: LocationWithArea;
   areaName: string | null;
+  access: LocationAccess | null;
 }) {
   const relatedPages = (location.relatedPages ?? []).filter(
     (page) => hasNonEmptyText(page.name) && isAbsoluteHttpUrl(page.url),
@@ -480,6 +485,10 @@ function LocationDetailContent({
       />
 
       <BasicInfoSection location={location} />
+
+      {access !== null && (
+        <LocationAccessSection access={access} facilityName={location.name} />
+      )}
 
       <div className="mt-4">
         <DestinationLink location={location} />
@@ -568,7 +577,11 @@ export default async function LocationDetailPage({
         breadcrumbs={locationBreadcrumbs(categories, result.location.name)}
       />
       <LocationCategoryLinks categories={categories} />
-      <LocationDetailContent location={result.location} areaName={areaName} />
+      <LocationDetailContent
+        location={result.location}
+        areaName={areaName}
+        access={await loadLocationAccess(result.location)}
+      />
     </div>
   );
 }

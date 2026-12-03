@@ -35,6 +35,10 @@ jest.mock("@/lib/location/location-detail-resolver", () => ({
   resolveLocationDetail: jest.fn(),
 }));
 
+jest.mock("@/lib/location/location-access", () => ({
+  loadLocationAccess: jest.fn(),
+}));
+
 type LoadLocationPageDataMock = jest.Mock<
   Promise<LocationPageDataResult>,
   []
@@ -58,6 +62,9 @@ const locationPageDataMock = jest.requireMock(
 const locationDetailResolverMock = jest.requireMock(
   "@/lib/location/location-detail-resolver",
 ) as LocationDetailResolverModuleMock;
+const mockLoadLocationAccess = jest.requireMock(
+  "@/lib/location/location-access",
+).loadLocationAccess as jest.Mock;
 const mockLoadLocationPageData = locationPageDataMock.loadLocationPageData;
 const mockResolveLocationDetail = locationDetailResolverMock.resolveLocationDetail;
 
@@ -450,8 +457,63 @@ function expectSafeDataErrorState(
 beforeEach(() => {
   mockLoadLocationPageData.mockReset();
   mockResolveLocationDetail.mockReset();
+  mockLoadLocationAccess.mockReset();
+  mockLoadLocationAccess.mockResolvedValue(null);
   mockNotFound.mockClear();
   mockRedirect.mockClear();
+});
+
+const accessToStop = {
+  stop: { id: "STP_000001_001", name: "区役所前", lat: 35.6941, lng: 139.7532 },
+  facility: { lat: 35.694, lng: 139.753 },
+  walkMeters: 320,
+  hasSteps: false,
+  hasSteepSlope: false,
+  path: [
+    [139.7532, 35.6941],
+    [139.753, 35.694],
+  ] as Array<[number, number]>,
+};
+
+describe("/locations/location-detail/[id] の最寄りのバス停", () => {
+  it("基本情報の後に最寄りのバス停の節を置き、4つの行を並べる", async () => {
+    mockLoadLocationAccess.mockResolvedValue(accessToStop);
+
+    await renderLocationDetailPage(completeLocation);
+
+    const basicInfo = getBasicInfoSection();
+    const nearest = getSectionByHeading("最寄りのバス停");
+    const destinationLink = screen.getByRole("link", { name: "ここへ行く" });
+
+    expect(
+      basicInfo.compareDocumentPosition(nearest) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      nearest.compareDocumentPosition(destinationLink) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    const rows = Array.from(nearest.querySelectorAll(".list-row"));
+    expect(rows).toHaveLength(4);
+    expect(rows.map((row) => row.querySelector("dt")?.textContent)).toEqual([
+      "バス停",
+      "徒歩距離",
+      "道のり",
+      "徒歩経路",
+    ]);
+  });
+
+  it("最寄りのバス停がないときは欄を出さず、ほかの節を出す", async () => {
+    mockLoadLocationAccess.mockResolvedValue(null);
+
+    await renderLocationDetailPage(completeLocation);
+
+    expect(
+      screen.queryByRole("heading", { level: 2, name: "最寄りのバス停" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "基本情報" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ここへ行く" })).toBeInTheDocument();
+  });
 });
 
 describe("/locations/location-detail/[id] public server page", () => {

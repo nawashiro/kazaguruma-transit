@@ -35,6 +35,10 @@ jest.mock("@/lib/location/location-detail-resolver", () => ({
   resolveLocationDetail: mockResolveLocationDetail,
 }));
 
+jest.mock("@/lib/location/location-access", () => ({
+  loadLocationAccess: jest.fn().mockResolvedValue(null),
+}));
+
 type LocationDetailPage = (props: {
   params: Promise<{ id: string }>;
 }) => ReactNode | Promise<ReactNode>;

@@ -9,9 +9,6 @@ import {
   WalkWarning,
 } from "./WalkDistance";
 
-/** 道のりの障害がないときに置く文言。バッジで示す状態がないことを文字で補う。 */
-const NO_OBSTACLE_NOTE = "階段も勾配8%を超える坂もありません。";
-
 const WALK_LINK_LABEL = "徒歩で移動(Googleマップ)";
 
 export function LocationAccessSection({
@@ -50,10 +47,10 @@ export function LocationAccessSection({
             </span>
           </dd>
         </div>
-        <div className="list-row items-start">
-          <dt className="text-base ruby-text">道のり</dt>
-          <dd className="text-base">
-            {hasObstacle ? (
+        {hasObstacle && (
+          <div className="list-row items-start">
+            <dt className="text-base ruby-text">道のり</dt>
+            <dd className="text-base">
               <ul className="flex flex-col gap-2">
                 {access.hasSteps && (
                   <li className="flex flex-wrap items-center gap-2">
@@ -66,11 +63,9 @@ export function LocationAccessSection({
                   </li>
                 )}
               </ul>
-            ) : (
-              <p className="ruby-text">{NO_OBSTACLE_NOTE}</p>
-            )}
-          </dd>
-        </div>
+            </dd>
+          </div>
+        )}
         <div className="list-row items-start">
           <dt className="text-base ruby-text">徒歩経路</dt>
           <dd className="text-base">

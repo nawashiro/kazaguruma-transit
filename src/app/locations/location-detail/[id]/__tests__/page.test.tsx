@@ -476,8 +476,12 @@ const accessToStop = {
 };
 
 describe("/locations/location-detail/[id] の最寄りのバス停", () => {
-  it("基本情報の後に最寄りのバス停の節を置き、4つの行を並べる", async () => {
-    mockLoadLocationAccess.mockResolvedValue(accessToStop);
+  it("基本情報の後に最寄りのバス停の節を置き、警告があるときは4つの行を並べる", async () => {
+    mockLoadLocationAccess.mockResolvedValue({
+      ...accessToStop,
+      hasSteps: true,
+      hasSteepSlope: true,
+    });
 
     await renderLocationDetailPage(completeLocation);
 
@@ -499,6 +503,21 @@ describe("/locations/location-detail/[id] の最寄りのバス停", () => {
       "バス停",
       "徒歩距離",
       "道のり",
+      "徒歩経路",
+    ]);
+  });
+
+  it("階段も坂も検出しないときは、道のりの行を出さない", async () => {
+    mockLoadLocationAccess.mockResolvedValue(accessToStop);
+
+    await renderLocationDetailPage(completeLocation);
+
+    const nearest = getSectionByHeading("最寄りのバス停");
+    const rows = Array.from(nearest.querySelectorAll(".list-row"));
+    expect(rows).toHaveLength(3);
+    expect(rows.map((row) => row.querySelector("dt")?.textContent)).toEqual([
+      "バス停",
+      "徒歩距離",
       "徒歩経路",
     ]);
   });

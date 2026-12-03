@@ -108,8 +108,8 @@ describeIfFonts("場所のアクセス紙面", () => {
     expect(pageCount(pdf)).toBe(1);
   });
 
-  it("施設名、バス停、徒歩距離、道のり、地図の見出し、帰属の順に組む", async () => {
-    const pdf = await render();
+  it("警告があるときは、施設名、バス停、徒歩距離、道のり、地図の見出し、帰属の順に組む", async () => {
+    const pdf = await render({ hasSteps: true });
     const text = bodyText(pdf);
 
     expect(text).toContain("千代田区役所");
@@ -126,6 +126,19 @@ describeIfFonts("場所のアクセス紙面", () => {
       "区役所前",
       "320m",
       "道のり",
+      "© OpenStreetMap contributors",
+    ].map((needle) => lineTopOf(pdf, needle));
+    expect(heights).toEqual([...heights].sort((left, right) => left - right));
+  });
+
+  it("警告がないときは、徒歩距離の次に地図の見出しと帰属を並べる", async () => {
+    const pdf = await render();
+
+    const heights = [
+      "千代田区役所",
+      "最寄りのバス停",
+      "区役所前",
+      "320m",
       "© OpenStreetMap contributors",
     ].map((needle) => lineTopOf(pdf, needle));
     expect(heights).toEqual([...heights].sort((left, right) => left - right));
@@ -158,10 +171,12 @@ describeIfFonts("場所のアクセス紙面", () => {
     expect(text).not.toContain("バス停から遠い");
   });
 
-  it("障害がないときは、道のりの行にその旨を示す", async () => {
+  it("警告がないときは、道のりの欄も障害がない旨の文言も置かない", async () => {
     const pdf = await render();
+    const text = bodyText(pdf);
 
-    expect(bodyText(pdf)).toContain("階段も勾配8%を超える坂もありません。");
+    expect(text).not.toContain("道のり");
+    expect(text).not.toContain("階段も勾配8%を超える坂もありません。");
   });
 
   it("階段と坂道を、語と説明文の行で示す", async () => {

@@ -65,15 +65,17 @@ describe("LocationAccessSection", () => {
     expect(detour).toHaveTextContent("この道には勾配8%を超える坂があります。");
   });
 
-  it("障害がないときは、その旨を文字で示す", () => {
+  it("階段も坂も検出しないときは、道のりの行を出さない", () => {
     renderSection();
 
-    expect(row("道のり")).toHaveTextContent(
-      "階段も勾配8%を超える坂もありません。",
-    );
+    expect(screen.queryByText("道のり", { selector: "dt" })).toBeNull();
     expect(
-      within(row("道のり")).queryByText("階段", { selector: ".badge" }),
+      screen.queryByText("階段も勾配8%を超える坂もありません。"),
     ).toBeNull();
+    const labels = screen
+      .getAllByRole("term")
+      .map((term) => term.textContent);
+    expect(labels).toEqual(["バス停", "徒歩距離", "徒歩経路"]);
   });
 
   it("停留所から施設への徒歩経路をGoogleマップで開き、新しいタブを伝える", () => {

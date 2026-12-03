@@ -1,7 +1,8 @@
 /**
  * 場所のアクセス紙面。A4縦1ページに、施設名、最寄りのバス停、徒歩距離、
- * 道のりの障害、停留所から施設までの徒歩経路の地図、地図の帰属を組む。
- * バスを降りたあとに手元で読むための1枚で、乗車の行程は置かない。
+ * 階段か坂の警告を検出したときだけ道のりの障害、停留所から施設までの徒歩経路の
+ * 地図、地図の帰属を組む。バスを降りたあとに手元で読むための1枚で、
+ * 乗車の行程は置かない。
  */
 
 import PDFDocument from "pdfkit";
@@ -103,17 +104,18 @@ function warningFrame() {
   };
 }
 
-/** 道のりの障害がないときに置く文言。 */
-const NO_OBSTACLE_NOTE = "階段も勾配8%を超える坂もありません。";
-
 const DETOUR_LABEL = "道のり";
 
-/** 見出しと本文の行を、上から順に積む。 */
+/**
+ * 見出しと本文の行を、上から順に積む。道のりの欄は、階段か坂の警告を
+ * 検出したときだけ置く。検出しなかったことは障害がないことの証明にならず、
+ * その旨を書くと道が安全であるかのような保証になる。
+ */
 function contentBlocks(
   request: LocationAccessSheetRequest,
 ): Array<{ title: string; body?: string }> {
   const walk = walkWarning(request);
-  return [
+  const blocks: Array<{ title: string; body?: string }> = [
     { title: STOP_LABEL, body: request.stopName },
     {
       // 遠さの警告があるときは、語を囲む枠が距離の行を兼ねる。
@@ -122,13 +124,11 @@ function contentBlocks(
         ? { body: `${Math.round(request.walkMeters)}m` }
         : {}),
     },
-    {
-      title: DETOUR_LABEL,
-      ...(warningsOf(request).length === 0
-        ? { body: NO_OBSTACLE_NOTE }
-        : {}),
-    },
   ];
+  if (warningsOf(request).length > 0) {
+    blocks.push({ title: DETOUR_LABEL });
+  }
+  return blocks;
 }
 
 function mapHeading(request: LocationAccessSheetRequest): string {

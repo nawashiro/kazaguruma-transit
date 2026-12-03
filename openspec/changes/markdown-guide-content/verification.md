@@ -46,6 +46,26 @@ Puppeteerで幅4種（320、390、1024、1440 CSS px）を測った。
 
 画像は実寸の縦横比を保った。`/usage`の3枚は、320 CSS pxで240×426（元は300×533）、390 CSS px以上で300×533。表示幅の上限300pxで止まる。`alt`はMarkdownの代替文字がそのまま出る。
 
+## Dockerイメージ
+
+Podmanのrootlessで`Dockerfile.prod`を実際にビルドした。`--secret id=transit_config,src=transit-config.json`を渡した。
+
+```
+podman build -f Dockerfile.prod --secret id=transit_config,src=transit-config.json -t kazaguruma-prod-verify .
+```
+
+ビルドは成功し、137ページを静的生成した。`/usage`と`/beginners-guide`はどちらも`○`（静的）で524 B。イメージの中で次を確かめた。
+
+| 確かめたこと | 結果 |
+|---|---|
+| `content/guides/*.md`がイメージに入る | 3ファイルとも`/app/content/guides/`にある |
+| `.dockerignore`の`*.md`が直下だけを除外する | `README.md`等の直下のMarkdownは入らず、`content/guides/`は入る |
+| 生成HTMLのアンカー | `基本的な使いかた`など日本語のアンカーが出る |
+| `npm prune --production`の後も依存が残る | `node_modules/unified`と`node_modules/remark-parse`がある |
+| イメージの起動と配信 | `next start`で`/usage`と`/beginners-guide`が200を返す |
+
+`unified`と`remark-parse`は`dependencies`に入れたので、`npm prune --production`でも残る。`devDependencies`に入れていたら起動時に本文を読めずに落ちていた。
+
 ## 測らなかったもの
 
-画面の見た目の良し悪しは、この記録の対象ではない。Dockerイメージのビルド（`Dockerfile.prod`）は、この環境のPodmanで`content/guides/*.md`がイメージに入るかを確かめていない。`content/`は`.dockerignore`の`*.md`（直下のみ）に当たらないため含まれる想定だが、実ビルドは回していない。仮に除外されれば`npm run build`がファイルを読めずに失敗する。
+画面の見た目の良し悪しは、この記録の対象ではない。`compose.prod.yml`の`cloudflared`とCloudflareトンネルは動かしていない。イメージの配信は`--network=host`の直接接続で確かめた。

@@ -28,9 +28,6 @@ import {
 export const PRINT_MAP_ATTRIBUTION =
   "© OpenStreetMap contributors · ODbL-1.0";
 
-/** 地図に重ねる白の幕の濃さ。タイルの配色を紙面で淡くする。 */
-const LIGHTEN_OPACITY = 0.25;
-
 /** 実在の徒歩経路の線。 */
 const LINE_WIDTH = 9;
 const LINE_HALO_WIDTH = 21;
@@ -172,7 +169,6 @@ export async function renderPrintMap(
       : [];
 
   const overlay = `<svg xmlns="http://www.w3.org/2000/svg" width="${options.viewport.width}" height="${options.viewport.height}">
-    <rect width="${options.viewport.width}" height="${options.viewport.height}" fill="#ffffff" opacity="${LIGHTEN_OPACITY}"/>
     ${
       pathPoints.length === 0
         ? ""

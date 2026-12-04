@@ -110,6 +110,8 @@
     },
     "@prisma/config": {
       "effect": "3.22.5"
-    }
+    },
+    "@codesandbox/sandpack-client": "npm:empty-npm-package@1.0.0",
+    "shiki": "npm:empty-npm-package@1.0.0"
   }
 }

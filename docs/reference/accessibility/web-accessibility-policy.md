@@ -24,7 +24,7 @@
 
 変更後は、対象に応じて次の確認を実行します。
 
-1. `npx tsc --noEmit --incremental false`
+1. `npm run typecheck`
 2. `npm run lint`
 3. `npm test -- --runInBand --ci`
 4. `npm run accessibility`

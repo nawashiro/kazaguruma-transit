@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import HomeRouteForm from "../HomeRouteForm";
 import { markSearchStart, track } from "@/lib/analytics/tracking";
 import type { Location } from "@/types/core";
@@ -132,6 +132,25 @@ describe("HomeRouteForm", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     window.history.replaceState({}, "", "/");
+  });
+
+  it("注意書きを検索フォームの直後に4行で表示し、その下に運行情報の案内を残す", () => {
+    render(<HomeRouteForm routeDestinations={[]} />);
+
+    const form = searchForm();
+    const notice = screen.getByTestId("site-notice");
+    expect(form.nextElementSibling).toBe(notice);
+    expect(within(notice).getAllByRole("paragraph")).toHaveLength(4);
+    expect(within(notice).getAllByRole("link")).toHaveLength(2);
+
+    const operationLink = screen.getByRole("link", {
+      name: "最新の運行情報はこちら【千代田区公式】",
+    });
+    expect(
+      notice.compareDocumentPosition(operationLink) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(notice).not.toContainElement(operationLink);
   });
 
   it("最新の運行情報の案内を公式バスロケーションシステムへのリンクで表示する", () => {

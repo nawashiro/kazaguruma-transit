@@ -3,6 +3,7 @@ import os from "os";
 import path from "path";
 import { describe, expect, it } from "@jest/globals";
 import { loadDependencyLicenses, parseDependencyLicenses } from "@/lib/license/dependencyLicenses";
+import { SERVER_EXTERNAL_PACKAGES } from "@/lib/license/external-server-packages";
 
 describe("parseDependencyLicenses default ingestion", () => {
   it("parses webpack-license-plugin default array output", () => {
@@ -41,7 +42,8 @@ describe("parseDependencyLicenses default ingestion", () => {
     );
 
     const result = await loadDependencyLicenses([firstPath, secondPath]);
-    expect(result[0].packageName).toBe("from-next");
+    expect(result.find((entry) => entry.packageName === "from-next")).toBeDefined();
+    expect(result.find((entry) => entry.packageName === "from-public")).toBeUndefined();
 
     await rm(tmpRoot, { recursive: true, force: true });
   });
@@ -76,13 +78,67 @@ describe("parseDependencyLicenses default ingestion", () => {
 });
 
 describe("external server dependencies", () => {
-  it("includes opening_hours, which is loaded on the server rather than bundled", async () => {
+  it("lists every serverExternalPackages entry with its installed version and license", async () => {
+    const entries = await loadDependencyLicenses("/nonexistent/path.json");
+
+    for (const packageName of SERVER_EXTERNAL_PACKAGES) {
+      const manifest = JSON.parse(
+        await readFile(
+          path.join(process.cwd(), "node_modules", ...packageName.split("/"), "package.json"),
+          "utf8"
+        )
+      ) as { version?: string; license?: string };
+      const entry = entries.find((item) => item.packageName === packageName);
+
+      expect(entry).toBeDefined();
+      expect(entry?.version).toBe(manifest.version);
+      expect(entry?.license).toBe(manifest.license ?? "UNKNOWN");
+    }
+
+    // webpack-license-pluginの出力に載らない相依も欠けない
+    expect(entries).toContainEqual(
+      expect.objectContaining({ packageName: "fontkit", version: "3.0.0" })
+    );
+  });
+
+  it("keeps a package without a license field as UNKNOWN", async () => {
+    const tmpRoot = await mkdtemp(path.join(os.tmpdir(), "license-loader-"));
+    const nodeModules = path.join(tmpRoot, "node_modules");
+
+    for (const packageName of SERVER_EXTERNAL_PACKAGES) {
+      const packageDirectory = path.join(nodeModules, ...packageName.split("/"));
+
+      await mkdir(packageDirectory, { recursive: true });
+      await writeFile(
+        path.join(packageDirectory, "package.json"),
+        JSON.stringify(
+          packageName === "fontkit"
+            ? { name: packageName, version: "3.0.0" }
+            : { name: packageName, version: "1.0.0", license: "MIT" }
+        ),
+        "utf8"
+      );
+    }
+
+    const entries = await loadDependencyLicenses("/nonexistent/path.json", nodeModules);
+    const entriesByName = new Map(entries.map((entry) => [entry.packageName, entry]));
+
+    expect(entriesByName.get("fontkit")?.license).toBe("UNKNOWN");
+    expect(entriesByName.get("pdfkit")?.license).toBe("MIT");
+
+    await rm(tmpRoot, { recursive: true, force: true });
+  });
+
+  it("keeps the installed license name instead of a hard-coded value", async () => {
     const entries = await loadDependencyLicenses("/nonexistent/path.json");
     const openingHours = entries.find(
-      (entry) => entry.packageName === "opening_hours",
+      (entry) => entry.packageName === "opening_hours"
     );
 
-    expect(openingHours).toBeDefined();
-    expect(openingHours?.license).toBe("LGPL-3.0-only");
+    expect(openingHours).toMatchObject({
+      packageName: "opening_hours",
+      license: "LGPL-3.0-only",
+      author: expect.stringContaining("Dmitry Marakasov"),
+    });
   });
 });

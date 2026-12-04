@@ -32,6 +32,7 @@ jest.mock("../walk-network", () => {
 });
 
 import { TransitService } from "../transit-service";
+import { TRANSIT_PARAMS } from "../transit-params";
 import type { TimeTableRouteResult } from "../route-algorithm";
 import { gridPoint } from "../test-support/walk-network-fixture";
 
@@ -338,6 +339,11 @@ describe("従来型経路検索の徒歩距離", () => {
     // 出発地から停留所まで約100メートル、降車停留所から目的地まで約200メートル。
     expect(journey.walkingDistanceKm).toBeGreaterThan(0.25);
     expect(journey.walkingDistanceKm).toBeLessThan(0.4);
-    expect(journey.walkingTimeMinutes).toBe(Math.round((journey.walkingDistanceKm as number) / 0.05));
+    expect(journey.walkingTimeMinutes).toBe(
+      Math.round(
+        (journey.walkingDistanceKm as number) /
+          TRANSIT_PARAMS.WALKING_SPEED_KM_MIN,
+      ),
+    );
   });
 });

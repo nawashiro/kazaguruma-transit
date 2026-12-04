@@ -3,6 +3,7 @@
 import { mkdtemp, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import { deflateRawSync } from "node:zlib";
 
 import {
@@ -20,7 +21,6 @@ import type { GeocodeBlock } from "../../src/lib/location/geocode-index";
 import { ensureOsmPbf, ensureIsjZip } from "../update-geocode-index";
 
 function streamedResponse(bytes: Uint8Array): Response {
-  const { Readable } = require("node:stream") as typeof import("node:stream");
   const body = Readable.toWeb(Readable.from([Buffer.from(bytes)]));
   return { ok: true, status: 200, body } as unknown as Response;
 }

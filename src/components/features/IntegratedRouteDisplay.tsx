@@ -6,6 +6,7 @@ import {
   type RoutePlaceDisplay,
 } from "@/lib/transit/route-place-display";
 import { hasWalkWarning } from "@/lib/transit/walk-access-level";
+import { TRANSIT_PARAMS } from "@/lib/transit/transit-params";
 import {
   SlopeWarning,
   StepsWarning,
@@ -168,7 +169,7 @@ export default function IntegratedRouteDisplay({
       <h2 className="mb-2 text-xl font-bold">バス停が遠すぎます</h2>
       <p>{`${place}は最寄りのバス停から徒歩${distance}離れています。`}</p>
       <p className="mt-2">
-        バス停から徒歩15分（750m）以内の地点を選んでください。
+        {`バス停から${TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS}m以内の地点を選んでください。`}
       </p>
     </section>;
   }

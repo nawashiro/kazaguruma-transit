@@ -75,3 +75,111 @@
 - **THEN** 最終報告は採用したコミットと取り消した経路を示す
 - **AND** 取り消しによって残る警告と未検証事項を明記する
 - **AND** 全脆弱性を解消したと報告しない
+
+### Requirement: 削除した依存を再び宣言しない
+
+`package.json`は、参照がないことを確認して削除した依存を、再び`dependencies`または`devDependencies`に宣言してはならない（MUST NOT）。検査は削除したパッケージ名の一覧を持ち、両方の区分を見る。
+
+#### Scenario: 削除した依存を戻す
+
+- **WHEN** `luxon`、`@types/luxon`、`isomorphic-fetch`、`iron-session`、`react-to-print`、`@types/nodemailer`、`jest-localstorage-mock`のいずれかを宣言する
+- **THEN** 依存の検査は失敗する
+- **AND** 戻したパッケージ名を報告する
+
+#### Scenario: 削除した依存を戻さない
+
+- **WHEN** 上記7件のいずれも宣言されていない
+- **THEN** 依存の検査は成功する
+
+### Requirement: 型パッケージを本番依存に置かない
+
+`package.json`は、`@types/`で始まるパッケージを`dependencies`に宣言してはならない（MUST NOT）。型だけを提供するパッケージは`devDependencies`に置く。
+
+#### Scenario: 型パッケージを本番依存に置く
+
+- **WHEN** `@types/`で始まるパッケージを`dependencies`に宣言する
+- **THEN** 依存の検査は失敗する
+- **AND** そのパッケージ名を報告する
+
+#### Scenario: 型パッケージを開発依存に置く
+
+- **WHEN** `@types/`で始まるパッケージが`devDependencies`だけにある
+- **THEN** 依存の検査は成功する
+
+### Requirement: Tailwindの設定はCSSだけに置く
+
+Tailwind CSS v4のテーマとプラグインは`src/app/globals.css`で定義しなければならない（MUST）。ビルドが読まない`tailwind.config.*`をリポジトリに置いてはならない（MUST NOT）。
+
+#### Scenario: 設定ファイルを置く
+
+- **WHEN** `tailwind.config.js`、`tailwind.config.ts`、`tailwind.config.mjs`、`tailwind.config.cjs`のいずれかがリポジトリにある
+- **THEN** 設定の検査は失敗する
+
+#### Scenario: 設定ファイルを置かない
+
+- **WHEN** `tailwind.config.*`がなく、`src/app/globals.css`が`@import "tailwindcss"`と`@plugin "daisyui"`を持つ
+- **THEN** 設定の検査は成功する
+
+### Requirement: jestの対応表とモックは実在する実装に対応する
+
+`jest.config.js`の`moduleNameMapper`の対応先は、リポジトリに実在するファイルでなければならない（MUST）。`__mocks__`配下のモックは、いずれかのテスト、`jest.setup.js`、または`moduleNameMapper`から参照されなければならない（MUST）。
+
+#### Scenario: 存在しないファイルを指す
+
+- **WHEN** `moduleNameMapper`の対応先がリポジトリに存在しない
+- **THEN** 設定の検査は失敗する
+- **AND** その対応先を報告する
+
+#### Scenario: 使われないモックを残す
+
+- **WHEN** `__mocks__`配下のモックを、どのテストも`jest.setup.js`も`moduleNameMapper`も参照していない
+- **THEN** 設定の検査は失敗する
+- **AND** そのモックを報告する
+
+#### Scenario: 対応先がすべて実在する
+
+- **WHEN** 対応先がすべて存在し、`__mocks__`の各モックに参照元がある
+- **THEN** 設定の検査は成功する
+
+### Requirement: 直接importする依存を宣言する
+
+ソースが直接importするパッケージは、`package.json`の`dependencies`または`devDependencies`に宣言されなければならない（MUST）。推移依存や`tsx`などの経由で偶然解決できることに依存してはならない（MUST NOT）。ビルドとスクリプトの実行にだけ要るものは`devDependencies`に置く。
+
+#### Scenario: 未宣言のパッケージをimportする
+
+- **WHEN** `src`または`scripts`のソースが、`package.json`に宣言のないパッケージをimportしている
+- **THEN** 依存の検査は失敗する
+- **AND** 未宣言のパッケージ名と、importしているファイルを報告する
+
+#### Scenario: 実行時に読むパッケージを束ねない宣言をする
+
+- **WHEN** `next.config.ts`の`serverExternalPackages`が、ビルドで束ねず実行時に読むパッケージを名指しする
+- **THEN** そのパッケージはいずれも`package.json`に宣言されている
+- **AND** 宣言のないパッケージを`serverExternalPackages`へ書くことは検査で失敗する
+
+#### Scenario: 宣言済みのパッケージだけをimportする
+
+- **WHEN** ソースのimportがすべて宣言済みか`node:`組み込みか`@/`エイリアスに当たる
+- **THEN** 依存の検査は成功する
+
+### Requirement: ライセンス一覧は実行時に読む依存を含む
+
+配布物のライセンス一覧は、`webpack-license-plugin`が束ねる依存に加えて、`serverExternalPackages`の全パッケージを含まなければならない（MUST）。一覧の版とライセンス名は、導入済みの`node_modules`から読む（MUST）。
+
+#### Scenario: 実行時に読む依存を含める
+
+- **WHEN** 利用者がライセンスページを開く
+- **THEN** 一覧は`serverExternalPackages`の全パッケージを、導入済みの版とライセンス名で示す
+- **AND** `webpack-license-plugin`の出力に載らないパッケージも欠けない
+
+#### Scenario: 実行時に読む依存を増やす
+
+- **WHEN** `serverExternalPackages`にパッケージを加える
+- **THEN** ライセンス一覧にそのパッケージが現れる
+- **AND** 手書きの一覧の更新を必要としない
+
+#### Scenario: 導入済みの版とライセンス名を読む
+
+- **WHEN** ライセンス一覧を組み立てる
+- **THEN** 各パッケージの版とライセンス名は`node_modules`の`package.json`から読む
+- **AND** ソースに書いた固定値を表示しない

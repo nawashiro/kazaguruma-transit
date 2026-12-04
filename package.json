@@ -1,6 +1,6 @@
 {
   "name": "kazaguruma-transit",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "author": {
     "name": "Nawashiro"
   },
@@ -25,7 +25,8 @@
     "build": "prisma generate && next build",
     "prestart": "node scripts/ensure-app-config.mjs",
     "start": "prisma generate && npm run import-gtfs && npm run prepare-data && next start",
-    "lint": "next lint",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit --incremental false",
     "pretest": "node scripts/ensure-app-config.mjs && DATA_STATE_DIR=.jest/state npx tsx scripts/prepare-data.ts && DATA_STATE_DIR=.jest/state npx tsx scripts/prepare-print-fonts.ts",
     "test": "DATA_STATE_DIR=.jest/state NODE_ENV=test jest --selectProjects unit --selectProjects server",
     "test:watch": "DATA_STATE_DIR=.jest/state NODE_ENV=test jest --selectProjects unit --selectProjects server --watch",
@@ -55,14 +56,11 @@
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/client": "7.10.1",
     "@rx-nostr/crypto": "^3.1.6",
-    "@types/luxon": "^3.4.2",
     "daisyui": "^5.0.50",
+    "fontkit": "^3.0.0",
     "gtfs": "4.20.1",
-    "iron-session": "^8.0.4",
-    "isomorphic-fetch": "^3.0.0",
     "lucide": "^1.81.0",
     "lucide-react": "^1.35.0",
-    "luxon": "^3.6.0",
     "ml-kmeans": "^6.0.0",
     "ml-matrix": "^6.12.1",
     "ml-pca": "^4.1.1",
@@ -75,7 +73,6 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-ga4": "^2.1.0",
-    "react-to-print": "^3.0.5",
     "remark-parse": "11.0.0",
     "sharp": "0.35.5",
     "tsx": "^4.19.3",
@@ -84,22 +81,22 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
+    "@jest/globals": "^29.7.0",
     "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.2.0",
     "@testing-library/user-event": "^14.6.1",
     "@types/jest": "^29.5.14",
     "@types/node": "^22.20.1",
-    "@types/nodemailer": "^6.4.17",
     "@types/pdfkit": "^0.17.7",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "^0.25.8",
     "eslint": "^9",
     "eslint-config-next": "15.5.29",
     "jest": "^29.7.0",
     "jest-environment-jsdom": "^29.7.0",
     "jest-fetch-mock": "^3.0.3",
-    "jest-localstorage-mock": "^2.4.26",
     "lighthouse": "^13.4.1",
     "postcss": "^8.5.28",
     "puppeteer": "^25.19.0",
@@ -114,6 +111,11 @@
     },
     "@prisma/config": {
       "effect": "3.22.5"
+    },
+    "@codesandbox/sandpack-client": "npm:empty-npm-package@1.0.0",
+    "shiki": "npm:empty-npm-package@1.0.0",
+    "@prisma/adapter-better-sqlite3": {
+      "better-sqlite3": "13.0.3"
     }
   }
 }

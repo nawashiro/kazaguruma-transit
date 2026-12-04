@@ -5,6 +5,7 @@ import RouteCalendarExport from "./RouteCalendarExport";
 import type { RouteResultViewModel } from "@/lib/transit/route-result-model";
 import type { RouteSearchQuery } from "@/lib/transit/route-search-query";
 import type { PostWithStats } from "@/types/discussion";
+import type { RouteCalendarInput } from "@/types/calendar";
 
 interface RouteResultActionsProps {
   routeInfo: RouteResultViewModel;
@@ -22,7 +23,21 @@ export default function RouteResultActions({
     originToStop: routeInfo.originWalkPath,
     stopToDestination: routeInfo.destinationWalkPath,
   };
-  const exportProps = {
+  const calendarProps: RouteCalendarInput = {
+    originStop: {
+      stopName: routeInfo.originStop.stopName,
+      stop_lat: routeInfo.originStop.stop_lat,
+      stop_lon: routeInfo.originStop.stop_lon,
+    },
+    destinationStop: {
+      stopName: routeInfo.destinationStop.stopName,
+      stop_lat: routeInfo.destinationStop.stop_lat,
+      stop_lon: routeInfo.destinationStop.stop_lon,
+    },
+    routes: routeInfo.routes,
+    selectedDateTime: query.time,
+  };
+  const pdfProps = {
     originStop: routeInfo.originStop,
     destinationStop: routeInfo.destinationStop,
     routes: routeInfo.routes,
@@ -43,9 +58,9 @@ export default function RouteResultActions({
 
   return (
     <div className="flex flex-col items-start gap-4">
-      <RouteCalendarExport {...exportProps} />
+      <RouteCalendarExport {...calendarProps} />
       <RoutePdfExport
-        {...exportProps}
+        {...pdfProps}
         type={routeInfo.type}
         transfers={routeInfo.transfers}
         walkPaths={walkPaths}

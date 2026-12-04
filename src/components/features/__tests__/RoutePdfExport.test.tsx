@@ -55,11 +55,6 @@ global.fetch = jest.fn().mockImplementation((url) => {
   });
 });
 
-// react-to-printのモック
-jest.mock("react-to-print", () => ({
-  useReactToPrint: jest.fn().mockImplementation(() => jest.fn()),
-}));
-
 // window.URL.createObjectURLのモック
 const mockCreateObjectURL = jest.fn();
 const mockRevokeObjectURL = jest.fn();

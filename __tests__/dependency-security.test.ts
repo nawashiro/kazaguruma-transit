@@ -51,12 +51,44 @@ function isVersionAtLeast(version: string, minimumVersion: string): boolean {
   return true;
 }
 
+const REMOVED_UNUSED_DEPENDENCIES = [
+  "luxon",
+  "@types/luxon",
+  "isomorphic-fetch",
+  "iron-session",
+  "react-to-print",
+  "@types/nodemailer",
+  "jest-localstorage-mock",
+] as const;
+
 describe("dependency security", () => {
   it("does not declare the unused vulnerable PDF and session packages", () => {
     const packageJson = readPackageManifest(join(__dirname, "..", "package.json"));
 
     expect(packageJson.dependencies).not.toHaveProperty("jspdf");
     expect(packageJson.dependencies).not.toHaveProperty("next-iron-session");
+  });
+
+  it("does not redeclare the dependencies removed for having no reference", () => {
+    const packageJson = readPackageManifest(join(__dirname, "..", "package.json"));
+    const declared = {
+      ...packageJson.dependencies,
+      ...packageJson.devDependencies,
+    };
+
+    expect(
+      REMOVED_UNUSED_DEPENDENCIES.filter((name) => name in declared)
+    ).toEqual([]);
+  });
+
+  it("keeps type-only packages out of the production dependencies", () => {
+    const packageJson = readPackageManifest(join(__dirname, "..", "package.json"));
+
+    expect(
+      Object.keys(packageJson.dependencies ?? {}).filter((name) =>
+        name.startsWith("@types/")
+      )
+    ).toEqual([]);
   });
 
   it("declares patched versions for externally reachable server dependencies", () => {

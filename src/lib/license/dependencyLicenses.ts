@@ -1,5 +1,6 @@
 import { readFile } from "fs/promises";
 import path from "path";
+import { SERVER_EXTERNAL_PACKAGES } from "@/lib/license/external-server-packages";
 import { DependencyLicenseEntry } from "@/types/license";
 
 function text(value: unknown): string | undefined {
@@ -45,18 +46,37 @@ function fromPluginRow(value: unknown): DependencyLicenseEntry | null {
 
 /**
  * バンドルに含まれないため webpack-license-plugin が拾わない依存。
- * いずれもサーバーの実行時にだけ読み込む。
+ * いずれもサーバーの実行時にだけ読み込む。版とライセンス名は導入済みの
+ * node_modules から読む。
  */
-const EXTERNAL_SERVER_DEPENDENCIES: readonly DependencyLicenseEntry[] = [
-  {
-    packageName: "opening_hours",
-    version: "3.16.0",
-    license: "LGPL-3.0-only",
-    author: "Dmitry Marakasov",
-    repository: "https://github.com/opening-hours/opening_hours.js",
-    homepage: "https://github.com/opening-hours/opening_hours.js",
-  },
-];
+async function readExternalServerDependencies(
+  nodeModulesDirectory: string,
+): Promise<DependencyLicenseEntry[]> {
+  const entries = await Promise.all(
+    SERVER_EXTERNAL_PACKAGES.map((packageName) =>
+      readInstalledManifest(nodeModulesDirectory, packageName),
+    ),
+  );
+
+  return entries.filter(
+    (entry): entry is DependencyLicenseEntry => entry !== null,
+  );
+}
+
+async function readInstalledManifest(
+  nodeModulesDirectory: string,
+  packageName: string,
+): Promise<DependencyLicenseEntry | null> {
+  try {
+    const raw = await readFile(
+      path.join(nodeModulesDirectory, ...packageName.split("/"), "package.json"),
+      "utf8",
+    );
+    return fromRecord(packageName, JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
 
 function mergeDependencyLicenses(
   primary: DependencyLicenseEntry[],
@@ -100,21 +120,23 @@ export async function loadDependencyLicenses(
     path.join(process.cwd(), ".next/server/public/licenses/dependencies.json"),
     path.join(process.cwd(), ".next/public/licenses/dependencies.json"),
     path.join(process.cwd(), "public/licenses/dependencies.json"),
-  ]
+  ],
+  nodeModulesDirectory: string = path.join(process.cwd(), "node_modules"),
 ): Promise<DependencyLicenseEntry[]> {
   const candidates = Array.isArray(filePath) ? filePath : [filePath];
+  const external = await readExternalServerDependencies(nodeModulesDirectory);
 
   for (const candidate of candidates) {
     try {
       const raw = await readFile(candidate, "utf8");
       return mergeDependencyLicenses(
         parseDependencyLicenses(JSON.parse(raw)),
-        EXTERNAL_SERVER_DEPENDENCIES,
+        external,
       );
     } catch {
       // try next candidate
     }
   }
 
-  return mergeDependencyLicenses([], EXTERNAL_SERVER_DEPENDENCIES);
+  return mergeDependencyLicenses([], external);
 }

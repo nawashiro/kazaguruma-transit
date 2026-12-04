@@ -10,9 +10,13 @@ export const TRANSIT_PARAMS = {
   // この距離を超える徒歩区間に警告を出す（メートル）。
   WARN_WALK_TO_STOP_METERS: 500,
 
-  // 歩行速度（時速キロメートル）
-  // 高齢者の移動を想定して3km/hとする
-  WALKING_SPEED_KM_H: 3,
+  // 時刻表示に使う歩行速度（時速キロメートル）。
+  WALKING_SPEED_KM_H: 2,
+
+  // 速度の基準の歩行速度（時速キロメートル）。
+  // MAX_WALK_TO_STOP_METERSとWARN_WALK_TO_STOP_METERSはこの速度を根拠にした値であり、
+  // 時刻の計算には使わない。
+  WALK_DISTANCE_BASIS_KM_H: 3,
 
   // 歩行時間計算のために分速に変換（km/分）
   get WALKING_SPEED_KM_MIN(): number {

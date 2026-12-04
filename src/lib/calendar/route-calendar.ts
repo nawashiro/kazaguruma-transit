@@ -7,7 +7,7 @@ import type {
 const CALENDAR_PRODUCT_ID = "-//Kazaguruma Transit//Route Calendar//JA";
 const MILLISECONDS_PER_MINUTE = 60_000;
 const MILLISECONDS_PER_DAY = 24 * 60 * MILLISECONDS_PER_MINUTE;
-const BOARDING_ALARM_MINUTES = 10;
+const BOARDING_ALARM_MINUTES = 30;
 
 interface CalendarLocation {
   name: string;

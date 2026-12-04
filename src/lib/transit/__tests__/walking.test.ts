@@ -3,20 +3,25 @@ import {
   calculateRouteSearchTime,
   calculateWalkingTimeMinutes,
 } from "../walking";
+import { TRANSIT_PARAMS } from "../transit-params";
 
 describe("walking", () => {
   test("徒歩距離をそのまま歩行速度で割って徒歩時間にする", () => {
-    expect(calculateWalkingTimeMinutes(1, 3)).toBeCloseTo(20);
+    expect(
+      calculateWalkingTimeMinutes(1, TRANSIT_PARAMS.WALKING_SPEED_KM_H)
+    ).toBeCloseTo(30);
   });
 
-  test("600メートルの徒歩は時速3キロメートルで12分になる", () => {
-    expect(calculateWalkingTimeMinutes(0.6, 3)).toBeCloseTo(12);
+  test("600メートルの徒歩は時速2キロメートルで18分になる", () => {
+    expect(
+      calculateWalkingTimeMinutes(0.6, TRANSIT_PARAMS.WALKING_SPEED_KM_H)
+    ).toBeCloseTo(18);
   });
 
   test("距離に補正係数を掛け直さない", () => {
-    expect(calculateWalkingTimeMinutes(1, 3)).not.toBeCloseTo(
-      Math.SQRT2 * 20
-    );
+    expect(
+      calculateWalkingTimeMinutes(1, TRANSIT_PARAMS.WALKING_SPEED_KM_H)
+    ).not.toBeCloseTo(Math.SQRT2 * 30);
   });
 
   test("歩行速度が0以下なら拒否する", () => {

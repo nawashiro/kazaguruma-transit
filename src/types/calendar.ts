@@ -1,11 +1,7 @@
 export interface CalendarStop {
-  stopId: string;
   stopName: string;
-  distance: number;
   stop_lat?: number;
   stop_lon?: number;
-  lat?: number;
-  lng?: number;
 }
 
 export interface CalendarRoute {
@@ -35,8 +31,4 @@ export interface RouteCalendarInput {
   destinationStop: CalendarStop;
   routes: CalendarRoute[];
   selectedDateTime: string;
-  originLat?: number;
-  originLng?: number;
-  destLat?: number;
-  destLng?: number;
 }

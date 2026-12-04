@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import IntegratedRouteDisplay from "../IntegratedRouteDisplay";
 import { LocationImageFigure } from "../LocationImageFigure";
+import { TRANSIT_PARAMS } from "@/lib/transit/transit-params";
 
 const STEPS_BADGE = "階段";
 const STEPS_DESCRIPTION = "この道には1つ以上の階段があります。";
@@ -697,7 +698,35 @@ describe("IntegratedRouteDisplay", () => {
 
     expect(screen.getByRole("heading", { name: "バス停が遠すぎます" })).toBeInTheDocument();
     expect(screen.getByText(/目的地は最寄りのバス停から徒歩939m/)).toBeInTheDocument();
+    expect(
+      screen.getByText("バス停から750m以内の地点を選んでください。"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/徒歩\d+分/)).not.toBeInTheDocument();
     expect(screen.queryByText("ルートが見つかりません")).not.toBeInTheDocument();
+  });
+
+  it("案内文の距離は徒歩距離の上限から取る", () => {
+    const original = TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS;
+    TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS = 800;
+
+    try {
+      render(
+        <IntegratedRouteDisplay
+          originStop={mockOriginStop}
+          destinationStop={mockDestinationStop}
+          routes={[]}
+          type="none"
+          {...coordinateProps}
+          blockedBy={{ field: "destination", meters: 939 }}
+        />,
+      );
+
+      expect(
+        screen.getByText("バス停から800m以内の地点を選んでください。"),
+      ).toBeInTheDocument();
+    } finally {
+      TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS = original;
+    }
   });
 
   it("blockedByがなければ従来どおり経路なしを示す", () => {

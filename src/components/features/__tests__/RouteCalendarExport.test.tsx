@@ -33,8 +33,8 @@ afterEach(() => {
 test("カレンダーボタンからICSを通常のリンクとして開き、URLをアンマウントまで保持する", () => {
   const { unmount } = render(
     <RouteCalendarExport
-      originStop={{ stopId: "from", stopName: "出発", distance: 0 }}
-      destinationStop={{ stopId: "to", stopName: "到着", distance: 0 }}
+      originStop={{ stopName: "出発" }}
+      destinationStop={{ stopName: "到着" }}
       routes={[
         {
           routeId: "route",
@@ -86,8 +86,8 @@ test("カレンダーボタンからICSを通常のリンクとして開き、UR
 test("不正な日時のカレンダー生成失敗をalertで知らせ、追加操作を維持する", () => {
   render(
     <RouteCalendarExport
-      originStop={{ stopId: "from", stopName: "出発", distance: 0 }}
-      destinationStop={{ stopId: "to", stopName: "到着", distance: 0 }}
+      originStop={{ stopName: "出発" }}
+      destinationStop={{ stopName: "到着" }}
       routes={[
         {
           routeId: "route",

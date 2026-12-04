@@ -112,6 +112,9 @@
       "effect": "3.22.5"
     },
     "@codesandbox/sandpack-client": "npm:empty-npm-package@1.0.0",
-    "shiki": "npm:empty-npm-package@1.0.0"
+    "shiki": "npm:empty-npm-package@1.0.0",
+    "@prisma/adapter-better-sqlite3": {
+      "better-sqlite3": "13.0.3"
+    }
   }
 }

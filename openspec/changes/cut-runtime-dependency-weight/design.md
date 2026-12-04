@@ -60,6 +60,29 @@ npmの`overrides`は値に`"npm:..."`以外の擬似指定を許さないため�
 - `postinstall`の`prisma generate`も、開発機では`npm install`のあとに走るので影響を受けない。本番は`npm ci --omit=dev`で`prisma`が入らないため、`postinstall`が失敗する。`postinstall`から`prisma generate`を外すか、`|| true`で握り潰すかの判断が要る。
 - 削減は188MB。
 
+#### 案Aが触る箇所
+
+`grep -n "prisma generate\|prisma" package.json Dockerfile.prod`の結果と対応させる。
+
+| 箇所 | いまの内容 | 案Aでの扱い |
+|---|---|---|
+| `package.json`の`start` | `prisma generate && npm run import-gtfs && npm run prepare-data && next start` | `prisma generate`を落とし、生成物をビルドで用意する前提に変える |
+| `package.json`の`postinstall` | `prisma generate` | `npm ci --omit=dev`で`prisma`が無いとき失敗する。外すか、`prisma`の有無で分岐する |
+| `package.json`の`dev`と`build` | いずれも`prisma generate`を通す | そのまま。開発機とビルドには`prisma`が要る |
+| `package.json`の`dependencies`の`prisma` | `7.10.1` | `devDependencies`へ移す |
+| `Dockerfile.prod` | `COPY prisma ./prisma`と`npm ci`のあと`npm run build` | `npm run build`が`prisma generate`を含むので、この1行で生成物ができる。`src/generated/prisma`は`.gitignore`の79行目で追跡外のため、イメージ内でビルド中に作る |
+| `src/generated/prisma` | `.gitignore`の79行目で追跡外。584KB | 生成のタイミングは`npm run build`。実行時は生成済みの`.js`と型だけを読む |
+
+`src/generated/prisma`は`src/lib/db/create-prisma-client.ts`などが実行時に読む。`prisma`CLIの削減は、この生成物を本番イメージに残したまま、CLI一式だけを落とす話である。
+
+#### 案Aの未解決点
+
+- **`postinstall`の扱い**: 本番の`npm ci --omit=dev`では`prisma`が入らないため、`postinstall`の`prisma generate`は失敗する。`|| true`で握り潰すと、開発機での生成失敗も見逃す。`node -e "..."`で`prisma`の有無を見て分岐するほうが範囲は狭いが、`package.json`の`scripts`が複雑になる。判断は別の変更で行う。
+- **本番での生成物の作り方**: 生成物は`.gitignore`で追跡外であり、Dockerfileのビルド中に作るしかない。`npm run build`が`prisma generate && next build`である限り、`prisma`はビルド段階の`node_modules`に要る。`npm prune --production`をビルドの後に置けば、イメージには残らない。現在の`Dockerfile.prod`はその順序になっており、`npm ci`（全依存）→`npm run build`（生成を含む）→`npm prune --production`で足りる。
+- **`prisma generate`を`start`から外したときの不整合検出**: いまは起動のたびに生成し直すため、`schema.prisma`と生成物のずれを起動時に検出できる。案Aではビルド時にしか生成しないため、`schema.prisma`だけを直して再ビルドしない運用ではずれが残る。開発機の`dev`と`build`が`prisma generate`を通るので、通常の作業では起きない。
+
+**この変更では案Aを実装しない。** 起動フローの変更、`postinstall`の分岐、本番の生成手順の3点を同時に扱う必要があり、依存削減とは別の判断を含む。実装は別の変更として起票する。
+
 **案B: 現状維持**
 
 - `start`の`prisma generate`が毎回走る。起動に数秒かかり、188MBが残る。
@@ -70,6 +93,20 @@ npmの`overrides`は値に`"npm:..."`以外の擬似指定を許さないため�
 ### 削減の効果は削除後の`node_modules`で測る
 
 `npm ls`の空表示は、解決が消えたことしか示さない。実際の削減量は、`npm ci`のあとの`du -s`で測り、削減前後の値を記録する。起動確認まで通して初めて採用する。
+
+#### 実測値
+
+2026年12月4日にこの作業ツリーで測った。
+
+| 指標 | 削減前 | 削減後 | 差 |
+|---|---|---|---|
+| `du -sb node_modules` | 1,318,820,370 | 1,224,529,581 | -94,290,789（約90MiB） |
+| `npm ls --omit=dev --all --parseable \| wc -l` | 579 | 540 | -39 |
+| `better-sqlite3`の実体数 | 2 | 1 | -1 |
+
+`npm ls @codesandbox/sandpack-client shiki`は空にならない。`overrides`は解決先を`empty-npm-package@1.0.0`へ差し替えるため、NDKの宣言は残り、名前は解決済みとして表示される。判定は名前の有無ではなく、実体の大きさで行う。削減前は`@codesandbox` 66M、`shiki` 3.9M、`@shikijs` 13Mの実体があり、削減後はいずれもディレクトリごと消え、空パッケージ2件（合計165KB未満）だけが残る。
+
+この相違のため、タスク2.1の「`npm ls`が空になる」は実現しない。同タスクの合格条件は、`du -sb`の減少と、空パッケージ以外の実体が無いことで判定する。
 
 ## Risks / Trade-offs
 

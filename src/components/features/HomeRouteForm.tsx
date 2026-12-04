@@ -8,6 +8,7 @@ import DestinationSelector from "@/components/features/DestinationSelector";
 import Button from "@/components/ui/Button";
 import PageHeader from "@/components/layouts/PageHeader";
 import Announcement from "@/components/features/Announcement";
+import SiteNotice from "@/components/features/SiteNotice";
 import { DESTINATION_FACILITY_ID_PARAM } from "@/lib/location/facility-id";
 import {
   DESTINATION_OSM_ID_PARAM,
@@ -150,11 +151,8 @@ export default function HomeRouteForm({
           </fieldset>
           <Button type="submit" testId="search-route">経路を検索</Button>
         </form>
-        <div className="ruby-text text-base">
-          <p>※このサービスは非公式のもので、千代田区とは関係ありません</p>
-          <p>※予定は変動し、実際の運行情報とは異なる場合があります</p>
-          <p><a href="https://kazaguruma.bus-go.com/sp/sp-busgo.php" target="_blank" rel="noopener noreferrer" className="link">最新の運行情報はこちら【千代田区公式】</a></p>
-        </div>
+        <SiteNotice />
+        <p className="ruby-text text-base"><a href="https://kazaguruma.bus-go.com/sp/sp-busgo.php" target="_blank" rel="noopener noreferrer" className="link">最新の運行情報はこちら【千代田区公式】</a></p>
       </div>
     </div>
   );

@@ -21,8 +21,6 @@ const ESM_DEPENDENCIES = [
   "trough",
   "character-entities",
   "decode-named-character-reference",
-  "uncrypto",
-  "iron-session",
   "next-auth",
   "nostr-tools",
   "@noble\\/hashes",
@@ -47,7 +45,6 @@ const customJestConfig = {
   testEnvironment: "jest-environment-jsdom",
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/src/$1",
-    "^src/lib/auth/session$": "<rootDir>/__mocks__/lib/auth/session.ts",
     "^src/lib/api/rate-limit-middleware$":
       "<rootDir>/__mocks__/lib/api/rate-limit-middleware.ts",
   },

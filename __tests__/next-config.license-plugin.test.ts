@@ -1,4 +1,5 @@
 import nextConfig from "../next.config";
+import { SERVER_EXTERNAL_PACKAGES } from "../src/lib/license/external-server-packages";
 
 describe("next config license plugin wiring", () => {
   it("registers webpack-license-plugin for server build", () => {
@@ -17,5 +18,9 @@ describe("next config license plugin wiring", () => {
     });
 
     expect(hasPlugin).toBe(true);
+  });
+
+  it("shares serverExternalPackages with the license list", () => {
+    expect(nextConfig.serverExternalPackages).toEqual([...SERVER_EXTERNAL_PACKAGES]);
   });
 });

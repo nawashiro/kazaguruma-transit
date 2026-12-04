@@ -25,7 +25,7 @@
     "build": "prisma generate && next build",
     "prestart": "node scripts/ensure-app-config.mjs",
     "start": "prisma generate && npm run import-gtfs && npm run prepare-data && next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "pretest": "node scripts/ensure-app-config.mjs && DATA_STATE_DIR=.jest/state npx tsx scripts/prepare-data.ts && DATA_STATE_DIR=.jest/state npx tsx scripts/prepare-print-fonts.ts",
     "test": "DATA_STATE_DIR=.jest/state NODE_ENV=test jest --selectProjects unit --selectProjects server",
     "test:watch": "DATA_STATE_DIR=.jest/state NODE_ENV=test jest --selectProjects unit --selectProjects server --watch",

@@ -26,13 +26,20 @@ import { TransitService } from "../transit-service";
 import { prisma } from "../../db/prisma";
 import type { TimeTableRouteResult } from "../route-algorithm";
 import { gridPoint } from "../test-support/walk-network-fixture";
+import { getWalkNetwork, walkDistanceKm } from "../walk-network";
+import { selectNearbyStops } from "../stop-selection";
 
 const findManyMock = prisma.stop.findMany as unknown as jest.Mock;
 
 const ORIGIN = { lat: 35.69, lng: 139.75 };
 const DESTINATION = { lat: 35.685, lng: 139.748 };
 
-function stopAt(id: string, base: { lat: number; lng: number }, northKm: number, eastKm = 0) {
+function stopAt(
+  id: string,
+  base: { lat: number; lng: number },
+  northKm: number,
+  eastKm = 0,
+): { id: string; name: string; lat: number; lon: number } {
   const point = gridPoint(base, northKm, eastKm);
   return { id, name: id, lat: point.lat, lon: point.lng };
 }
@@ -76,48 +83,57 @@ beforeEach(() => {
 });
 
 describe("徒歩距離によるバス停候補の絞り込み", () => {
-  it("徒歩距離が500メートル以内の停留所を候補にする", async () => {
-    findManyMock.mockResolvedValue([
-      stopAt("stop-200m", ORIGIN, 0.2),
-      stopAt("stop-400m", ORIGIN, 0.4),
-      stopAt("stop-600m", ORIGIN, 0.6),
+  function nearby(lat: number, lng: number, radiusKm: number) {
+    const graph = getWalkNetwork();
+    return selectNearbyStops(
+      [
+        stopAt("stop-200m", ORIGIN, 0.2),
+        stopAt("stop-400m", ORIGIN, 0.4),
+        stopAt("stop-600m", ORIGIN, 0.6),
+      ],
+      lat,
+      lng,
+      radiusKm,
+      graph,
+    );
+  }
+
+  it("徒歩距離が500メートル以内の停留所を候補にする", () => {
+    expect(nearby(ORIGIN.lat, ORIGIN.lng, 0.5).map((stop) => stop.id)).toEqual([
+      "stop-200m",
+      "stop-400m",
     ]);
-
-    const service = TransitService.getInstance();
-    const stops = await (
-      service as unknown as {
-        findNearbyStops: (
-          lat: number,
-          lng: number,
-          radiusKm: number,
-        ) => Promise<{ id: string; distance: number }[]>;
-      }
-    ).findNearbyStops(ORIGIN.lat, ORIGIN.lng, 0.5);
-
-    expect(stops.map((stop) => stop.id)).toEqual(["stop-200m", "stop-400m"]);
   });
 
-  it("道から離れた停留所は接続区間の分だけ徒歩距離が伸びる", async () => {
-    findManyMock.mockResolvedValue([
-      stopAt("on-road", ORIGIN, 0.3),
-      stopAt("off-road", ORIGIN, 0.3, 0.1),
-    ]);
+  it("道から離れた停留所は接続区間の分だけ徒歩距離が伸びる", () => {
+    const graph = getWalkNetwork();
+    const onRoad = stopAt("on-road", ORIGIN, 0.3);
+    const offRoad = stopAt("off-road", ORIGIN, 0.3, 0.1);
 
-    const service = TransitService.getInstance();
-    const stops = await (
-      service as unknown as {
-        findNearbyStops: (
-          lat: number,
-          lng: number,
-          radiusKm: number,
-        ) => Promise<{ id: string; distance: number }[]>;
-      }
-    ).findNearbyStops(ORIGIN.lat, ORIGIN.lng, 0.5);
+    const walkingOnRoad = walkDistanceKm(
+      graph,
+      ORIGIN,
+      { lat: onRoad.lat, lng: onRoad.lon },
+    );
+    const walkingOffRoad = walkDistanceKm(
+      graph,
+      ORIGIN,
+      { lat: offRoad.lat, lng: offRoad.lon },
+    );
 
-    expect(stops.map((stop) => stop.id)).toEqual(["on-road", "off-road"]);
+    expect(walkingOffRoad).toBeGreaterThan(walkingOnRoad);
+    expect(
+      selectNearbyStops(
+        [onRoad, offRoad],
+        ORIGIN.lat,
+        ORIGIN.lng,
+        0.5,
+        graph,
+      ).map((stop) => stop.id),
+    ).toEqual(["on-road", "off-road"]);
   });
 
-  it("最寄り停留所が徒歩距離で上限を超える従来経路は経路を返さない", async () => {
+  it("最寄り停留所が徒歩距離で上限を超えると経路を返さない", async () => {
     findManyMock.mockResolvedValue([
       stopAt("far-origin-stop", ORIGIN, 2),
       stopAt("far-destination-stop", DESTINATION, 2),
@@ -143,7 +159,7 @@ describe("徒歩距離によるバス停候補の絞り込み", () => {
     expect(mockFindOptimalRoute).not.toHaveBeenCalled();
   });
 
-  it("上限を超えた地点と徒歩距離をblockedByで返す", async () => {
+  it("上限を超えた地点と徒歩距離と検索の上限をblockedByで返す", async () => {
     findManyMock.mockResolvedValue([
       stopAt("near-origin-stop", ORIGIN, 0.2),
       stopAt("far-destination-stop", DESTINATION, 2),
@@ -153,7 +169,11 @@ describe("徒歩距離によるバス停候補の絞り込み", () => {
     const result = await (
       service as unknown as {
         searchRoute: (query: unknown) => Promise<{
-          blockedBy?: { field: "origin" | "destination"; meters: number };
+          blockedBy?: {
+            field: "origin" | "destination";
+            meters: number;
+            limitMeters: number;
+          };
         }>;
       }
     ).searchRoute({
@@ -165,9 +185,34 @@ describe("徒歩距離によるバス停候補の絞り込み", () => {
 
     expect(result.blockedBy?.field).toBe("destination");
     expect(result.blockedBy?.meters).toBeGreaterThan(750);
+    expect(result.blockedBy?.limitMeters).toBe(750);
   });
 
-  it("上限以内の最寄り停留所がある従来経路は従来どおり検索する", async () => {
+  it("歩いてもいい場合の上限は1500メートルである", async () => {
+    // 目的地を格子の隅に置き、停留所は原点の近くだけにする。
+    const farDestination = gridPoint(ORIGIN, 1.45, 1.45);
+    findManyMock.mockResolvedValue([stopAt("near-origin-stop", ORIGIN, 0.2)]);
+
+    const service = TransitService.getInstance();
+    const result = await (
+      service as unknown as {
+        searchRoute: (query: unknown) => Promise<{
+          blockedBy?: { limitMeters: number; meters: number };
+        }>;
+      }
+    ).searchRoute({
+      origin: ORIGIN,
+      destination: farDestination,
+      time: "2026-11-01T10:00",
+      isDeparture: true,
+      prioritizeSpeed: true,
+    });
+
+    expect(result.blockedBy?.limitMeters).toBe(1500);
+    expect(result.blockedBy?.meters).toBeGreaterThan(1500);
+  });
+
+  it("上限以内の最寄り停留所があれば、その停留所の組で検索する", async () => {
     findManyMock.mockResolvedValue([
       stopAt("near-origin-stop", ORIGIN, 0.05),
       stopAt("near-destination-stop", DESTINATION, 0.05),
@@ -185,7 +230,7 @@ describe("徒歩距離によるバス停候補の絞り込み", () => {
       isDeparture: true,
     });
 
-    expect(mockFindOptimalRoute).toHaveBeenCalledTimes(1);
+    expect(mockFindOptimalRoute).toHaveBeenCalled();
     expect(result.journeys).not.toEqual([]);
   });
 });

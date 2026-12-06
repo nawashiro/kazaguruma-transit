@@ -3,12 +3,37 @@
  * 検索に関するパラメータを一元管理する
  */
 export const TRANSIT_PARAMS = {
-  // 出発地・目的地から乗り降りする停留所まで歩ける距離の上限（メートル）。
-  // この距離を超える地点は経路検索の対象外になる。
+  // 「なるべく歩きたくない、時間がかかってもいい」で候補に含める徒歩距離の上限
+  // （メートル）。この距離を超える地点は経路検索の対象外になる。
   MAX_WALK_TO_STOP_METERS: 750,
+
+  // 「歩いてもいい、早く着きたい」で候補に含める徒歩距離の上限（メートル）。
+  // 千代田区の東西の広さと、時速2kmで45分かかる距離を根拠にする。
+  MAX_WALK_TO_STOP_WHEN_WALKING_METERS: 1500,
 
   // この距離を超える徒歩区間に警告を出す（メートル）。
   WARN_WALK_TO_STOP_METERS: 500,
+
+  // 経路の費用の重み。乗車1分を1とした分相当で数える。徒歩の重みは、
+  // 乗換1回を徒歩の何メートルと等しいと見るかで決める。
+  // 歩きたくない: 乗換1回60 = 徒歩500メートル。歩いてもいい: 乗換1回40 =
+  // 徒歩1300メートル。
+  ROUTE_COST_WEIGHTS: {
+    // なるべく歩きたくない、時間がかかってもいい。
+    avoidWalking: {
+      walkPer100m: 12,
+      waitPerMinute: 1,
+      transfer: 60,
+      steps: 10,
+    },
+    // 歩いてもいい、早く着きたい。
+    allowWalking: {
+      walkPer100m: 3.08,
+      waitPerMinute: 1,
+      transfer: 40,
+      steps: 10,
+    },
+  },
 
   // 時刻表示に使う歩行速度（時速キロメートル）。
   WALKING_SPEED_KM_H: 2,
@@ -23,10 +48,4 @@ export const TRANSIT_PARAMS = {
     return this.WALKING_SPEED_KM_H / 60;
   },
 
-  // 経路検索時のパラメータ
-  ROUTE_SEARCH: {
-    // 検索対象とするバス停の最大数
-    MAX_ORIGIN_STOPS: 5,
-    MAX_DEST_STOPS: 5,
-  },
 };

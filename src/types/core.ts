@@ -191,8 +191,12 @@ export interface RouteResponse {
     originWalkHasSteepSlope?: boolean;
     /** 降車停留所から目的地までの徒歩経路が勾配8%超の坂を通るか。 */
     destinationWalkHasSteepSlope?: boolean;
-    /** 停留所まで遠すぎて経路を検索できなかった地点。 */
-    blockedBy?: { field: "origin" | "destination"; meters: number };
+    /** 停留所まで遠すぎて経路を検索できなかった地点と、検索に使った上限。 */
+    blockedBy?: {
+      field: "origin" | "destination";
+      meters: number;
+      limitMeters: number;
+    };
   };
 }
 

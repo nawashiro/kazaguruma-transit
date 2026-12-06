@@ -25,15 +25,20 @@ import {
 } from "./walking";
 import {
   calculateHaversineDistanceKm,
-  selectNearbyStops,
+  selectNearbyStopsWithNearest,
 } from "./stop-selection";
 import {
   getWalkNetwork,
   prepareWalkSearch,
   walkLeg,
   type LngLat,
+  type WalkRoute,
 } from "./walk-network";
-import { selectBestRouteCandidate } from "./route-result-ranking";
+import {
+  selectBestRouteCandidate,
+  type RouteCandidateMetrics,
+} from "./route-result-ranking";
+import { walkLimitMetersFor } from "./route-cost";
 
 interface StopLocation {
   lat: number;
@@ -44,11 +49,13 @@ interface StopLocation {
 
 /**
  * 停留所までの徒歩距離が上限を超え、経路を検索できなかった地点。
- * `field`はどちらの地点か、`meters`はその徒歩距離（メートル）。
+ * `field`はどちらの地点か、`meters`はその徒歩距離、`limitMeters`は検索に
+ * 使った優先条件の上限（メートル）。
  */
 export interface BlockedBy {
   field: "origin" | "destination";
   meters: number;
+  limitMeters: number;
 }
 
 interface RouteSearchOutcome {
@@ -75,22 +82,22 @@ interface RouteSearchOutcome {
  */
 function blockedLocation(
   originMeters: number,
-  destinationMeters: number
+  destinationMeters: number,
+  limitMeters: number,
 ): BlockedBy | null {
-  const limit = TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS;
-  const originBlocked = !(originMeters <= limit);
-  const destinationBlocked = !(destinationMeters <= limit);
+  const originBlocked = !(originMeters <= limitMeters);
+  const destinationBlocked = !(destinationMeters <= limitMeters);
   if (!originBlocked && !destinationBlocked) {
     return null;
   }
   if (originBlocked && destinationBlocked) {
     return originMeters >= destinationMeters
-      ? { field: "origin", meters: originMeters }
-      : { field: "destination", meters: destinationMeters };
+      ? { field: "origin", meters: originMeters, limitMeters }
+      : { field: "destination", meters: destinationMeters, limitMeters };
   }
   return originBlocked
-    ? { field: "origin", meters: originMeters }
-    : { field: "destination", meters: destinationMeters };
+    ? { field: "origin", meters: originMeters, limitMeters }
+    : { field: "destination", meters: destinationMeters, limitMeters };
 }
 
 // 内部で使用するRouteJourney インターフェース - 完全な移動経路を表現
@@ -144,6 +151,36 @@ interface TransferInfo {
   };
   distanceMeters: number;
   walkingTimeMinutes: number;
+}
+
+/** 乗り換えの待ち時間の合計（分）。乗り換えがなければ0。 */
+function transferWaitMinutesOf(route: TimeTableRouteResult): number {
+  if (route.transfers === 0 || route.nodes.length < 4) {
+    return 0;
+  }
+  return (
+    (parseGtfsTime(route.nodes[2].departureTime) -
+      parseGtfsTime(route.nodes[1].arrivalTime)) /
+    60
+  );
+}
+
+/** バスの乗車時間の合計（分）。乗り換えの待ち時間を含めない。 */
+function rideMinutesOf(route: TimeTableRouteResult): number {
+  if (route.transfers === 0 || route.nodes.length < 4) {
+    return (
+      (parseGtfsTime(route.arrival) - parseGtfsTime(route.departure)) / 60
+    );
+  }
+  const firstLeg =
+    (parseGtfsTime(route.nodes[1].arrivalTime) -
+      parseGtfsTime(route.nodes[0].departureTime)) /
+    60;
+  const secondLeg =
+    (parseGtfsTime(route.nodes[3].arrivalTime) -
+      parseGtfsTime(route.nodes[2].departureTime)) /
+    60;
+  return firstLeg + secondLeg;
 }
 
 /**
@@ -433,89 +470,6 @@ export class TransitService {
   }
 
   /**
-   * 最寄りのバス停を検索する
-   * @param lat 緯度
-   * @param lng 経度
-   * @returns 最寄りのバス停情報または null
-   */
-  private async findNearestStop(
-    lat: number,
-    lng: number
-  ): Promise<{
-    stopId: string;
-    stopName: string;
-    stopLat: number;
-    stopLon: number;
-    /** 入力座標から停留所までの徒歩距離（メートル）。到達できなければ Infinity。 */
-    walkMeters: number;
-  } | null> {
-    try {
-      logger.log("[findNearestStop] 入力座標:", { lat, lng });
-
-      const stops = await prisma.stop.findMany({
-        select: {
-          id: true,
-          name: true,
-          lat: true,
-          lon: true,
-        },
-      });
-
-      if (stops.length === 0) {
-        logger.log("[findNearestStop] バス停データが見つかりません");
-        return null;
-      }
-
-      const nearestStop = this.findClosestStop(stops, lat, lng);
-
-      logger.log("[findNearestStop] 最寄りバス停:", {
-        stopId: nearestStop.stopId,
-        stopName: nearestStop.stopName,
-        stopLat: nearestStop.stopLat,
-        stopLon: nearestStop.stopLon,
-        walkMeters: nearestStop.walkMeters,
-        inputCoords: { lat, lng },
-      });
-
-      return nearestStop;
-    } catch (error) {
-      logger.error("[TransitService] 最寄りバス停検索エラー:", error);
-      return null;
-    }
-  }
-
-  private findClosestStop(
-    stops: Array<{ id: string; name: string; lat: number; lon: number }>,
-    targetLat: number,
-    targetLng: number
-  ) {
-    const graph = getWalkNetwork();
-    const prepared = prepareWalkSearch(graph, { lat: targetLat, lng: targetLng });
-    const scored = stops.map((stop) => {
-      const leg = walkLeg(
-        graph,
-        prepared,
-        { lat: stop.lat, lng: stop.lon },
-        { path: false }
-      );
-
-      return {
-        stopId: stop.id,
-        stopName: stop.name,
-        stopLat: stop.lat,
-        stopLon: stop.lon,
-        distance: leg === null ? Number.POSITIVE_INFINITY : leg.distanceKm,
-        walkMeters:
-          leg === null ? Number.POSITIVE_INFINITY : leg.distanceKm * 1000,
-      };
-    });
-
-    return scored.sort(
-      (firstStop, secondStop) => firstStop.distance - secondStop.distance
-    )[0];
-  }
-
-  /**
    * 指定された曜日と日付で有効なサービスIDを取得
    */
   private async getActiveServiceIds(
@@ -653,7 +607,8 @@ export class TransitService {
   }
 
   /**
-   * 出発地点と目的地点の座標から最適な経路を検索
+   * 出発地点と目的地点の座標から、歩ける範囲の停留所の組み合わせを列挙し、
+   * 費用が最小の経路を1つ選ぶ。
    */
   private async searchRoute(query: RouteQuery): Promise<RouteSearchOutcome> {
     try {
@@ -664,598 +619,229 @@ export class TransitService {
         isDeparture = true,
         prioritizeSpeed = false,
       } = query;
-
-      logger.log(
-        `[TransitService] 経路検索: ${origin.lat},${origin.lng} → ${
-          destination.lat
-        },${destination.lng}, ${
-          isDeparture ? "出発" : "到着"
-        }時刻 = ${time}, はやさ優先 = ${prioritizeSpeed}`
-      );
-
-      // 最寄りのバス停を特定
-      const originStop = await this.findNearestStop(origin.lat, origin.lng);
-      const destStop = await this.findNearestStop(
-        destination.lat,
-        destination.lng
-      );
-
-      if (!originStop || !destStop) {
-        logger.error("[searchRoute] 最寄りバス停が見つかりません");
+      const graph = getWalkNetwork();
+      const stops = await prisma.stop.findMany({
+        select: { id: true, name: true, lat: true, lon: true },
+      });
+      if (stops.length === 0) {
         return { journeys: [], stops: [] };
       }
 
-      const blockedBy = blockedLocation(originStop.walkMeters, destStop.walkMeters);
+      const limitMeters = walkLimitMetersFor(prioritizeSpeed);
+      const radiusKm = limitMeters / 1000;
+      const originSelection = selectNearbyStopsWithNearest(
+        stops,
+        origin.lat,
+        origin.lng,
+        radiusKm,
+        graph,
+      );
+      const destinationSelection = selectNearbyStopsWithNearest(
+        stops,
+        destination.lat,
+        destination.lng,
+        radiusKm,
+        graph,
+      );
+      if (
+        !Number.isFinite(originSelection.nearestMeters) ||
+        !Number.isFinite(destinationSelection.nearestMeters)
+      ) {
+        return { journeys: [], stops: [] };
+      }
+
+      const blockedBy = blockedLocation(
+        originSelection.nearestMeters,
+        destinationSelection.nearestMeters,
+        limitMeters,
+      );
       if (blockedBy !== null) {
         logger.log(
-          `[searchRoute] 最寄りバス停までの徒歩が上限を超える: ${blockedBy.field}=${blockedBy.meters.toFixed(0)}m`
+          `[searchRoute] 最寄り停留所までの徒歩が上限を超える: ${blockedBy.field}=${blockedBy.meters.toFixed(0)}m, 上限=${limitMeters}m`,
         );
         return { journeys: [], stops: [], blockedBy };
       }
 
-      logger.log("[searchRoute] 座標データ詳細:", {
-        origin: {
-          userLatitude: origin.lat,
-          userLongitude: origin.lng,
-          stopId: originStop.stopId,
-          stopName: originStop.stopName,
-          stopLatitude: originStop.stopLat,
-          stopLongitude: originStop.stopLon,
-        },
-        destination: {
-          userLatitude: destination.lat,
-          userLongitude: destination.lng,
-          stopId: destStop.stopId,
-          stopName: destStop.stopName,
-          stopLatitude: destStop.stopLat,
-          stopLongitude: destStop.stopLon,
-        },
-      });
-
-      const from: StopLocation = {
-        lat: originStop.stopLat,
-        lng: originStop.stopLon,
-        stopId: originStop.stopId,
-        stopName: originStop.stopName,
-      };
-
-      const to: StopLocation = {
-        lat: destStop.stopLat,
-        lng: destStop.stopLon,
-        stopId: destStop.stopId,
-        stopName: destStop.stopName,
-      };
-
-      logger.log("[searchRoute] StopLocation変換後:", {
-        from,
-        to,
-      });
-
-      // 同じバス停の場合はエラー
-      if (from.stopId === to.stopId) {
+      const originStops = originSelection.nearby;
+      const destinationStops = destinationSelection.nearby;
+      if (originStops.length === 0 || destinationStops.length === 0) {
         return { journeys: [], stops: [] };
       }
 
-      // はやさ優先の場合、直接近隣バス停を使用した検索を実施
-      if (prioritizeSpeed) {
-        logger.log(
-          "[searchRoute] はやさ優先モードが有効: 直接近隣バス停を使用した検索を開始します"
-        );
-        return await this.findRouteWithNearbyStops(
-          origin,
-          destination,
-          time,
-          isDeparture,
-          prioritizeSpeed
-        );
-      }
-
-      // 従来のアルゴリズムで経路検索
-      const conventionalResult = await this.findConventionalRoute(
-        from,
-        to,
-        origin,
-        destination,
-        time,
-        isDeparture,
-        prioritizeSpeed
-      );
-
-      // 従来の方法で結果が見つかった場合はそれを返す
-      if (conventionalResult.journeys.length > 0) {
-        return conventionalResult;
-      }
-
-      // 結果が見つからなかった場合、周辺バス停を利用した検索を実施
-      logger.log(
-        "[searchRoute] 通常の検索で経路が見つかりませんでした。近隣バス停を使用した検索を開始します。"
-      );
-
-      return await this.findRouteWithNearbyStops(
-        origin,
-        destination,
-        time,
-        isDeparture,
-        prioritizeSpeed
-      );
-    } catch (error) {
-      logger.error("[TransitService] 経路検索エラー:", error);
-      return { journeys: [], stops: [] };
-    }
-  }
-
-  /**
-   * 従来のアルゴリズムを使用して経路を検索
-   */
-  private async findConventionalRoute(
-    from: StopLocation,
-    to: StopLocation,
-    origin: { lat: number; lng: number },
-    destination: { lat: number; lng: number },
-    time: string | undefined,
-    isDeparture: boolean,
-    prioritizeSpeed: boolean
-  ): Promise<RouteSearchOutcome> {
-    try {
-      const graph = getWalkNetwork();
-
-      // 出発地点から最初のバス停までの徒歩経路を計算
-      const toFirstStop = walkLeg(
-        graph,
-        prepareWalkSearch(graph, origin),
-        { lat: from.lat, lng: from.lng }
-      );
-      if (toFirstStop === null) {
-        logger.log("[findConventionalRoute] 出発地から乗車停留所まで歩けません");
-        return { journeys: [], stops: [] };
-      }
-      const walkToFirstStop = toFirstStop.distanceKm;
-      const walkTimeToFirstStop =
-        walkToFirstStop / TRANSIT_PARAMS.WALKING_SPEED_KM_MIN;
-
-      const fromLastStop = walkLeg(
-        graph,
-        prepareWalkSearch(graph, { lat: to.lat, lng: to.lng }),
-        destination
-      );
-      if (fromLastStop === null) {
-        logger.log("[findConventionalRoute] 降車停留所から目的地まで歩けません");
-        return { journeys: [], stops: [] };
-      }
-      const walkFromLastStop = fromLastStop.distanceKm;
-      const walkTimeFromLastStop =
-        walkFromLastStop / TRANSIT_PARAMS.WALKING_SPEED_KM_MIN;
-
-      const limitKm = TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS / 1000;
-      if (walkToFirstStop > limitKm || walkFromLastStop > limitKm) {
-        logger.log(
-          `[findConventionalRoute] 最寄りバス停までの徒歩が上限を超える: 出発=${walkToFirstStop.toFixed(3)}km, 到着=${walkFromLastStop.toFixed(3)}km`
-        );
-        return { journeys: [], stops: [] };
-      }
-
-      const timeTableRouter = new TimeTableRouter();
       const userRequestedTime = time ? new Date(time) : new Date();
-
-      // 出発時刻指定の場合、バス停までの徒歩時間を考慮した時刻を計算
-      const routeSearchTime = calculateRouteSearchTime(
-        userRequestedTime,
-        isDeparture,
-        walkTimeToFirstStop,
-        walkTimeFromLastStop
-      );
-      if (isDeparture) {
-        logger.log(
-          `[findConventionalRoute] バス停到着時間の調整: 出発時刻=${this.formatTime(
-            userRequestedTime
-          )}, ` +
-            `徒歩時間=${Math.ceil(
-              walkTimeToFirstStop
-            )}分, バス停到着時刻=${this.formatTime(routeSearchTime)}`
-          );
-      }
-
-      const routes = await timeTableRouter.findOptimalRoute(
-        from.stopId,
-        to.stopId,
-        routeSearchTime,
-        isDeparture,
-        ROUTE_PARAMS.MAX_TRANSFERS,
-        ROUTE_PARAMS.DEFAULT_TIME_WINDOW
-      );
-
-      if (routes.length === 0) {
-        return { journeys: [], stops: [] };
-      }
-
-      const routeTotalWalkingDistance = walkToFirstStop + walkFromLastStop;
-      const selectedRoute = selectBestRouteCandidate(
-        routes.map((route) => ({
-          route,
-          totalWalkingDistance: routeTotalWalkingDistance,
-          departure: route.departure,
-          arrival: route.arrival,
-          transfers: route.transfers,
-        })),
-        { prioritizeSpeed, isDeparture }
-      )?.route;
-      if (!selectedRoute) {
-        return { journeys: [], stops: [] };
-      }
-
-      // 使用する停留所のリストを作成
-      const stops: NearbyStop[] = [
-        // ユーザーの出発地点（出発地点の表示用）
-        {
-          id: "user_origin",
-          name: "出発地点",
-          distance: 0,
-          lat: origin.lat,
-          lng: origin.lng,
-        },
-        // 出発地点の最寄りバス停
-        {
-          id: from.stopId,
-          name: from.stopName,
-          distance: calculateHaversineDistanceKm(
-            origin.lat,
-            origin.lng,
-            from.lat,
-            from.lng
-          ),
-          walkingTimeMinutes: Math.ceil(walkTimeToFirstStop),
-          lat: parseFloat(from.lat.toString()),
-          lng: parseFloat(from.lng.toString()),
-        },
-        // 目的地点の最寄りバス停
-        {
-          id: to.stopId,
-          name: to.stopName,
-          distance: calculateHaversineDistanceKm(
-            to.lat,
-            to.lng,
-            destination.lat,
-            destination.lng
-          ),
-          walkingTimeMinutes: Math.ceil(walkTimeFromLastStop),
-          lat: parseFloat(to.lat.toString()),
-          lng: parseFloat(to.lng.toString()),
-        },
-        // ユーザーの目的地点（目的地点の表示用）
-        {
-          id: "user_destination",
-          name: "目的地点",
-          distance: 0,
-          lat: destination.lat,
-          lng: destination.lng,
-        },
-      ];
-
-      // 合計徒歩距離
-      const totalWalkingDistance = walkToFirstStop + walkFromLastStop;
-
-      // 内部のRouteJourneyをAPIのJourney型に変換
-      const journey = this.convertTimeTableRouteToJourney(
-        selectedRoute,
-        from,
-        to
-      );
-
-      const totalDuration = calculateJourneyDurationMinutes({
-        isDeparture,
-        requestedTime: this.formatTime(userRequestedTime),
-        transitDepartureTime: selectedRoute.departure,
-        transitArrivalTime: selectedRoute.arrival,
-        walkToFirstStopMinutes: walkTimeToFirstStop,
-        walkFromLastStopMinutes: walkTimeFromLastStop,
-      });
-
-      // Journey型に変換
-      const convertedJourney = this.transformToJourney(journey, from, to);
-
-      // 徒歩情報を追加
-      convertedJourney.walkingDistanceKm = totalWalkingDistance;
-      convertedJourney.walkingTimeMinutes = Math.round(
-        walkTimeToFirstStop + walkTimeFromLastStop
-      );
-      convertedJourney.originWalkPath = toFirstStop.path;
-      convertedJourney.destinationWalkPath = fromLastStop.path;
-      convertedJourney.duration = Math.round(totalDuration); // 総所要時間を更新
-
-      // 出発時刻指定の場合、ユーザーが指定した元の時刻を表示用に設定
-      if (isDeparture && time) {
-        convertedJourney.userRequestedDepartureTime =
-          this.formatTime(userRequestedTime);
-      }
-
-      logger.log(
-        `[findConventionalRoute] 経路発見: ${from.stopName} → ${
-          to.stopName
-        }, 総徒歩距離: ${totalWalkingDistance.toFixed(
-          2
-        )}km (出発地→バス停: ${walkToFirstStop.toFixed(
-          2
-        )}km, バス停→目的地: ${walkFromLastStop.toFixed(
-          2
-        )}km), 総所要時間: ${totalDuration.toFixed(0)}分`
-      );
-
-      return {
-        journeys: [convertedJourney],
-        stops,
-        originWalkMeters: walkToFirstStop * 1000,
-        destinationWalkMeters: walkFromLastStop * 1000,
-        originWalkHasSteps: toFirstStop.containsSteps,
-        destinationWalkHasSteps: fromLastStop.containsSteps,
-        originWalkHasSteepSlope: toFirstStop.containsSteepSlope,
-        destinationWalkHasSteepSlope: fromLastStop.containsSteepSlope,
-      };
-    } catch (error) {
-      logger.error("[TransitService] 従来型経路検索エラー:", error);
-      return { journeys: [], stops: [] };
-    }
-  }
-
-  /**
-   * 周辺のバス停を使用して経路を検索
-   */
-  private async findRouteWithNearbyStops(
-    origin: { lat: number; lng: number },
-    destination: { lat: number; lng: number },
-    time?: string,
-    isDeparture: boolean = true,
-    prioritizeSpeed: boolean = false
-  ): Promise<RouteSearchOutcome> {
-    try {
-      // 検索半径をメートルからキロメートルに変換
-      const radiusKm = TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS / 1000;
-
-      // 出発地点と目的地点の周辺バス停を取得
-      const nearbyOriginStops = await this.findNearbyStops(
-        origin.lat,
-        origin.lng,
-        radiusKm
-      );
-      const nearbyDestStops = await this.findNearbyStops(
-        destination.lat,
-        destination.lng,
-        radiusKm
-      );
-
-      logger.log(
-        `[findRouteWithNearbyStops] 出発地点周辺：${nearbyOriginStops.length}件、目的地点周辺：${nearbyDestStops.length}件のバス停を検討`
-      );
-
-      if (nearbyOriginStops.length === 0 || nearbyDestStops.length === 0) {
-        logger.log("[findRouteWithNearbyStops] 半径内にバス停が見つかりません");
-        return { journeys: [], stops: [] };
-      }
-
-      // 処理数を削減するため、上位の停留所だけを使用
-      const topOriginStops = nearbyOriginStops.slice(
-        0,
-        TRANSIT_PARAMS.ROUTE_SEARCH.MAX_ORIGIN_STOPS
-      );
-      const topDestStops = nearbyDestStops.slice(
-        0,
-        TRANSIT_PARAMS.ROUTE_SEARCH.MAX_DEST_STOPS
-      );
-
-      // 全ての組み合わせで検索した結果を格納する配列
-      const allResults: {
-        journey: Journey;
-        originStop: NearbyStop;
-        destStop: NearbyStop;
-        totalWalkingDistance: number;
-        totalDuration: number;
-        departure: string;
-        arrival: string;
-        transfers: number;
-        originWalkMeters: number;
-        destWalkMeters: number;
-        originWalkHasSteps: boolean;
-        destinationWalkHasSteps: boolean;
-        originWalkHasSteepSlope: boolean;
-        destinationWalkHasSteepSlope: boolean;
-      }[] = [];
-
-      // 時刻表ベースのルーター
-      const timeTableRouter = new TimeTableRouter();
-      const userRequestedTime = time ? new Date(time) : new Date();
-      const graph = getWalkNetwork();
       const originWalk = prepareWalkSearch(graph, origin);
-
-      // 降車停留所から目的地までの徒歩経路は、出発停留所の組み合わせに
-      // 依存しない。停留所ごとに1度だけ求める。
-      const destinationLegs = new Map<string, ReturnType<typeof walkLeg>>();
-      for (const destStop of topDestStops) {
-        if (!destStop.lat || !destStop.lng) {
-          continue;
+      const destinationWalks = new Map<string, WalkRoute>();
+      for (const stop of destinationStops) {
+        const fromStop = prepareWalkSearch(graph, {
+          lat: stop.lat ?? 0,
+          lng: stop.lng ?? 0,
+        });
+        const leg = walkLeg(graph, fromStop, destination);
+        if (leg !== null) {
+          destinationWalks.set(stop.id, leg);
         }
-        destinationLegs.set(
-          destStop.id,
-          walkLeg(
-            graph,
-            prepareWalkSearch(graph, { lat: destStop.lat, lng: destStop.lng }),
-            destination
-          )
-        );
       }
 
-      // すべての組み合わせを試す
-      for (const originStop of topOriginStops) {
-        if (!originStop.lat || !originStop.lng) {
-          continue;
+      const router = new TimeTableRouter();
+      const candidates: Array<
+        RouteCandidateMetrics & {
+          journey: Journey;
+          originStop: NearbyStop;
+          destinationStop: NearbyStop;
+          originWalkMeters: number;
+          destinationWalkMeters: number;
+          originWalkHasSteps: boolean;
+          destinationWalkHasSteps: boolean;
+          originWalkHasSteepSlope: boolean;
+          destinationWalkHasSteepSlope: boolean;
         }
+      > = [];
 
+      for (const originStop of originStops) {
         const toFirstStop = walkLeg(graph, originWalk, {
-          lat: originStop.lat,
-          lng: originStop.lng,
+          lat: originStop.lat ?? 0,
+          lng: originStop.lng ?? 0,
         });
         if (toFirstStop === null) {
           continue;
         }
         const walkToFirstStop = toFirstStop.distanceKm;
+        const walkTimeToFirstStop =
+          walkToFirstStop / TRANSIT_PARAMS.WALKING_SPEED_KM_MIN;
 
-        const walkTimeToFirstStop = walkToFirstStop / TRANSIT_PARAMS.WALKING_SPEED_KM_MIN;
-
-        for (const destStop of topDestStops) {
-          if (!destStop.lat || !destStop.lng || originStop.id === destStop.id) {
+        for (const destinationStop of destinationStops) {
+          if (originStop.id === destinationStop.id) {
             continue;
           }
+          const fromLastStop = destinationWalks.get(destinationStop.id);
+          if (fromLastStop === undefined) {
+            continue;
+          }
+          const walkFromLastStop = fromLastStop.distanceKm;
+          const walkTimeFromLastStop =
+            walkFromLastStop / TRANSIT_PARAMS.WALKING_SPEED_KM_MIN;
+          const routeSearchTime = calculateRouteSearchTime(
+            userRequestedTime,
+            isDeparture,
+            walkTimeToFirstStop,
+            walkTimeFromLastStop,
+          );
 
-          try {
+          const routes = await router.findOptimalRoute(
+            originStop.id,
+            destinationStop.id,
+            routeSearchTime,
+            isDeparture,
+            ROUTE_PARAMS.MAX_TRANSFERS,
+            ROUTE_PARAMS.DEFAULT_TIME_WINDOW,
+          );
+          for (const route of routes) {
             const from: StopLocation = {
-              lat: originStop.lat,
-              lng: originStop.lng,
+              lat: originStop.lat ?? 0,
+              lng: originStop.lng ?? 0,
               stopId: originStop.id,
               stopName: originStop.name,
             };
-
             const to: StopLocation = {
-              lat: destStop.lat,
-              lng: destStop.lng,
-              stopId: destStop.id,
-              stopName: destStop.name,
+              lat: destinationStop.lat ?? 0,
+              lng: destinationStop.lng ?? 0,
+              stopId: destinationStop.id,
+              stopName: destinationStop.name,
             };
-
-            const fromLastStop = destinationLegs.get(destStop.id);
-            if (fromLastStop === undefined || fromLastStop === null) {
-              continue;
-            }
-            const walkFromLastStop = fromLastStop.distanceKm;
-            const walkTimeFromLastStop =
-              walkFromLastStop / TRANSIT_PARAMS.WALKING_SPEED_KM_MIN;
-            const routeSearchTime = calculateRouteSearchTime(
-              userRequestedTime,
-              isDeparture,
+            const built = this.buildRouteResult(
+              route,
+              from,
+              to,
+              walkToFirstStop,
               walkTimeToFirstStop,
-              walkTimeFromLastStop
-            );
-
-            // 経路を検索
-            const routes = await timeTableRouter.findOptimalRoute(
-              originStop.id,
-              destStop.id,
-              routeSearchTime,
+              walkFromLastStop,
+              walkTimeFromLastStop,
               isDeparture,
-              ROUTE_PARAMS.MAX_TRANSFERS,
-              ROUTE_PARAMS.DEFAULT_TIME_WINDOW
+              time,
+              userRequestedTime,
+              toFirstStop.path,
+              fromLastStop.path,
             );
-
-            for (const route of routes) {
-              const routeResult = this.buildRouteResult(
-                route,
-                from,
-                to,
-                walkToFirstStop,
-                walkTimeToFirstStop,
-                walkFromLastStop,
-                walkTimeFromLastStop,
-                isDeparture,
-                time,
-                userRequestedTime,
-                toFirstStop.path,
-                fromLastStop.path
-              );
-
-              allResults.push({
-                journey: routeResult.journey,
-                originWalkMeters: walkToFirstStop * 1000,
-                destWalkMeters: walkFromLastStop * 1000,
-                originWalkHasSteps: toFirstStop.containsSteps,
-                destinationWalkHasSteps: fromLastStop.containsSteps,
-                originWalkHasSteepSlope: toFirstStop.containsSteepSlope,
-                destinationWalkHasSteepSlope: fromLastStop.containsSteepSlope,
-                originStop: {
-                  ...originStop,
-                  walkingTimeMinutes: Math.ceil(walkTimeToFirstStop),
-                },
-                destStop: {
-                  ...destStop,
-                  walkingTimeMinutes: Math.ceil(walkTimeFromLastStop),
-                },
-                totalWalkingDistance: routeResult.totalWalkingDistance,
-                totalDuration: routeResult.totalDuration,
-                departure: route.departure,
-                arrival: route.arrival,
-                transfers: route.transfers,
-              });
-            }
-          } catch (error) {
-            logger.error(
-              `[findRouteWithNearbyStops] 検索エラー: ${originStop.id} → ${destStop.id}`,
-              error
-            );
-            continue;
+            candidates.push({
+              journey: built.journey,
+              originStop: {
+                ...originStop,
+                walkingTimeMinutes: Math.ceil(walkTimeToFirstStop),
+              },
+              destinationStop: {
+                ...destinationStop,
+                walkingTimeMinutes: Math.ceil(walkTimeFromLastStop),
+              },
+              originWalkMeters: walkToFirstStop * 1000,
+              destinationWalkMeters: walkFromLastStop * 1000,
+              originWalkHasSteps: toFirstStop.containsSteps,
+              destinationWalkHasSteps: fromLastStop.containsSteps,
+              originWalkHasSteepSlope: toFirstStop.containsSteepSlope,
+              destinationWalkHasSteepSlope: fromLastStop.containsSteepSlope,
+              totalWalkingDistance: walkToFirstStop + walkFromLastStop,
+              departure: route.departure,
+              arrival: route.arrival,
+              transfers: route.transfers,
+              firstWaitMinutes: Math.max(
+                0,
+                (parseGtfsTime(route.departure) -
+                  parseGtfsTime(this.formatTime(routeSearchTime))) /
+                  60,
+              ),
+              transferWaitMinutes: transferWaitMinutesOf(route),
+              rideMinutes: rideMinutesOf(route),
+              stepLegs:
+                Number(toFirstStop.containsSteps) +
+                Number(fromLastStop.containsSteps),
+            });
           }
         }
       }
 
-      // 結果が見つからなかった場合
-      if (allResults.length === 0) {
-        logger.log("[findRouteWithNearbyStops] 利用可能な経路が見つかりません");
+      if (candidates.length === 0) {
         return { journeys: [], stops: [] };
       }
 
-      const bestResult = selectBestRouteCandidate(allResults, {
+      const best = selectBestRouteCandidate(candidates, {
         prioritizeSpeed,
         isDeparture,
+        ...(isDeparture
+          ? {}
+          : { arrivalLimit: this.formatTime(userRequestedTime) }),
       });
-
-      if (!bestResult) {
+      if (best === undefined) {
         return { journeys: [], stops: [] };
       }
 
-      // ユーザーの実際の出発地と目的地の座標と、使用するバス停情報を追加
-      const stops: NearbyStop[] = [
-        // ユーザーの出発地点（出発地点の表示用）
-        {
-          id: "user_origin",
-          name: "出発地点",
-          distance: 0,
-          lat: origin.lat,
-          lng: origin.lng,
-        },
-        // 出発地点の最寄りバス停
-        bestResult.originStop,
-        // 目的地点の最寄りバス停
-        bestResult.destStop,
-        // ユーザーの目的地点（目的地点の表示用）
-        {
-          id: "user_destination",
-          name: "目的地点",
-          distance: 0,
-          lat: destination.lat,
-          lng: destination.lng,
-        },
-      ];
-
-      logger.log(
-        `[findRouteWithNearbyStops] 最適経路を発見: ${
-          bestResult.originStop.name
-        } → ${
-          bestResult.destStop.name
-        }, 総徒歩距離: ${bestResult.totalWalkingDistance.toFixed(
-          2
-        )}km, 総所要時間: ${bestResult.totalDuration.toFixed(0)}分`
-      );
-
       return {
-        journeys: [bestResult.journey],
-        stops,
-        originWalkMeters: bestResult.originWalkMeters,
-        destinationWalkMeters: bestResult.destWalkMeters,
-        originWalkHasSteps: bestResult.originWalkHasSteps,
-        destinationWalkHasSteps: bestResult.destinationWalkHasSteps,
-        originWalkHasSteepSlope: bestResult.originWalkHasSteepSlope,
-        destinationWalkHasSteepSlope: bestResult.destinationWalkHasSteepSlope,
+        journeys: [best.journey],
+        stops: [
+          {
+            id: "user_origin",
+            name: "出発地点",
+            distance: 0,
+            lat: origin.lat,
+            lng: origin.lng,
+          },
+          best.originStop,
+          best.destinationStop,
+          {
+            id: "user_destination",
+            name: "目的地点",
+            distance: 0,
+            lat: destination.lat,
+            lng: destination.lng,
+          },
+        ],
+        originWalkMeters: best.originWalkMeters,
+        destinationWalkMeters: best.destinationWalkMeters,
+        originWalkHasSteps: best.originWalkHasSteps,
+        destinationWalkHasSteps: best.destinationWalkHasSteps,
+        originWalkHasSteepSlope: best.originWalkHasSteepSlope,
+        destinationWalkHasSteepSlope: best.destinationWalkHasSteepSlope,
       };
     } catch (error) {
-      logger.error(
-        "[TransitService] 近隣バス停を使用した経路検索エラー:",
-        error
-      );
+      logger.error("[TransitService] 経路検索エラー:", error);
       return { journeys: [], stops: [] };
     }
   }
@@ -1497,46 +1083,6 @@ export class TransitService {
       totalWalkingDistance,
       totalDuration,
     };
-  }
-
-  /**
-   * 指定した座標から特定の半径内にあるバス停を検索
-   */
-  private async findNearbyStops(
-    lat: number,
-    lng: number,
-    radiusKm: number = TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS / 1000
-  ): Promise<NearbyStop[]> {
-    try {
-      logger.log(
-        `[findNearbyStops] 検索条件: 座標(${lat}, ${lng}), 半径${radiusKm}km`
-      );
-
-      // すべてのバス停を取得
-      const stops = await prisma.stop.findMany({
-        select: {
-          id: true,
-          name: true,
-          lat: true,
-          lon: true,
-        },
-      });
-
-      if (stops.length === 0) {
-        logger.log("[findNearbyStops] バス停データが見つかりません");
-        return [];
-      }
-
-      const nearbyStops = selectNearbyStops(stops, lat, lng, radiusKm);
-
-      logger.log(
-        `[findNearbyStops] ${nearbyStops.length}件のバス停が半径${radiusKm}km内に見つかりました`
-      );
-      return nearbyStops;
-    } catch (error) {
-      logger.error("[TransitService] 周辺バス停検索エラー:", error);
-      return [];
-    }
   }
 
   /**

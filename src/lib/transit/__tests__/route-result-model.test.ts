@@ -87,7 +87,7 @@ describe("createRouteResultViewModelの坂", () => {
       {
         journeys: [],
         stops: [],
-        blockedBy: { field: "destination", meters: 939 },
+        blockedBy: { field: "destination", meters: 939, limitMeters: 750 },
         originWalkHasSteepSlope: true,
       },
       ORIGIN,
@@ -122,7 +122,7 @@ describe("createRouteResultViewModelの階段", () => {
       {
         journeys: [],
         stops: [],
-        blockedBy: { field: "destination", meters: 939 },
+        blockedBy: { field: "destination", meters: 939, limitMeters: 750 },
         originWalkHasSteps: true,
       },
       ORIGIN,
@@ -136,13 +136,17 @@ describe("createRouteResultViewModelの階段", () => {
 describe("createRouteResultViewModelのblockedBy", () => {
   it("経路が無いときもblockedByを引き継ぐ", () => {
     const view = createRouteResultViewModel(
-      { journeys: [], stops: [], blockedBy: { field: "destination", meters: 939 } },
+      { journeys: [], stops: [], blockedBy: { field: "destination", meters: 939, limitMeters: 750 } },
       ORIGIN,
       DESTINATION,
     );
 
     expect(view.hasRoute).toBe(false);
-    expect(view.blockedBy).toEqual({ field: "destination", meters: 939 });
+    expect(view.blockedBy).toEqual({
+        field: "destination",
+        meters: 939,
+        limitMeters: 750,
+      });
   });
 
   it("blockedByが無ければ欄を作らない", () => {
@@ -157,12 +161,16 @@ describe("createRouteResultViewModelのblockedBy", () => {
 
   it("経路があるときのblockedByも引き継ぐ", () => {
     const view = createRouteResultViewModel(
-      data({ blockedBy: { field: "origin", meters: 800 } }),
+      data({ blockedBy: { field: "origin", meters: 800, limitMeters: 750 } }),
       ORIGIN,
       DESTINATION,
     );
 
     expect(view.hasRoute).toBe(true);
-    expect(view.blockedBy).toEqual({ field: "origin", meters: 800 });
+    expect(view.blockedBy).toEqual({
+        field: "origin",
+        meters: 800,
+        limitMeters: 750,
+      });
   });
 });

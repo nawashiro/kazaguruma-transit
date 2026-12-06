@@ -5,7 +5,9 @@ import {
   haversineKm,
   prepareWalkSearch,
   walkLeg,
+  type PreparedWalk,
   type WalkGraph,
+  type WalkRoute,
 } from "./walk-network";
 
 const EARTH_RADIUS_KM = 6371;
@@ -50,6 +52,13 @@ export function calculateHaversineDistanceKm(
   );
 }
 
+export interface NearbyStopSelection {
+  /** 徒歩距離が半径以内の停留所。徒歩距離の近い順に並ぶ。 */
+  nearby: NearbyStop[];
+  /** 最も近い停留所までの徒歩距離（メートル）。接続できなければInfinity。 */
+  nearestMeters: number;
+}
+
 /**
  * 指定座標から、徒歩ネットワーク上の徒歩距離が半径以内の停留所を、
  * 徒歩距離の近い順に返す。上限ちょうどの距離は含める。起点から最寄りノード
@@ -63,17 +72,49 @@ export function selectNearbyStops(
   radiusKm: number = TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS / 1000,
   graph: WalkGraph = getWalkNetwork(),
 ): NearbyStop[] {
+  return selectNearbyStopsWithNearest(stops, lat, lng, radiusKm, graph).nearby;
+}
+
+/**
+ * 半径以内の停留所と、半径の外も含めた最寄り停留所までの徒歩距離を、1回の
+ * 徒歩探索でまとめて返す。上限を超えた地点の案内に使う。
+ */
+export function selectNearbyStopsWithNearest(
+  stops: readonly StopPosition[],
+  lat: number,
+  lng: number,
+  radiusKm: number,
+  graph: WalkGraph,
+): NearbyStopSelection {
   const origin = { lat, lng };
-  const prepared = prepareWalkSearch(graph, origin);
+  let prepared: PreparedWalk;
+  try {
+    prepared = prepareWalkSearch(graph, origin);
+  } catch {
+    return { nearby: [], nearestMeters: Number.POSITIVE_INFINITY };
+  }
   const scored: Array<{
     stop: NearbyStop;
     walkingKm: number;
     containsSteps: boolean;
   }> = [];
+  let nearestKm = Number.POSITIVE_INFINITY;
   for (const stop of stops) {
     const position = { lat: stop.lat, lng: stop.lon };
-    const leg = walkLeg(graph, prepared, position, { path: false });
-    if (leg === null || leg.distanceKm > radiusKm) {
+    let leg: WalkRoute | null;
+    try {
+      leg = walkLeg(graph, prepared, position, { path: false });
+    } catch {
+      // 徒歩ネットワークの外にある停留所は、候補にできないだけで探索は続ける。
+      continue;
+    }
+    if (leg === null) {
+      continue;
+    }
+    if (leg.distanceKm < nearestKm) {
+      nearestKm = leg.distanceKm;
+    }
+    if (leg.distanceKm > radiusKm) {
       continue;
     }
     scored.push({
@@ -88,11 +129,14 @@ export function selectNearbyStops(
       containsSteps: leg.containsSteps,
     });
   }
-  return scored
-    .sort(
-      (firstStop, secondStop) =>
-        firstStop.walkingKm - secondStop.walkingKm ||
-        Number(firstStop.containsSteps) - Number(secondStop.containsSteps),
-    )
-    .map((entry) => entry.stop);
+  return {
+    nearby: scored
+      .sort(
+        (firstStop, secondStop) =>
+          firstStop.walkingKm - secondStop.walkingKm ||
+          Number(firstStop.containsSteps) - Number(secondStop.containsSteps),
+      )
+      .map((entry) => entry.stop),
+    nearestMeters: nearestKm * 1000,
+  };
 }

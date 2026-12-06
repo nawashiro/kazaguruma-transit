@@ -17,21 +17,22 @@ export const TRANSIT_PARAMS = {
   // 経路の費用の重み。乗車1分を1とした分相当で数える。徒歩の重みは、
   // 乗換1回を徒歩の何メートルと等しいと見るかで決める。
   // 歩きたくない: 乗換1回60 = 徒歩500メートル。歩いてもいい: 乗換1回40 =
-  // 徒歩1300メートル。
+  // 徒歩1300メートル。階段の重みは徒歩距離相当から逆算し、歩きたくないは
+  // 階段1本を徒歩200メートル、歩いてもいいは徒歩50メートルと見る。
   ROUTE_COST_WEIGHTS: {
     // なるべく歩きたくない、時間がかかってもいい。
     avoidWalking: {
       walkPer100m: 12,
       waitPerMinute: 1,
       transfer: 60,
-      steps: 10,
+      steps: 24,
     },
     // 歩いてもいい、早く着きたい。
     allowWalking: {
       walkPer100m: 3.08,
       waitPerMinute: 1,
       transfer: 40,
-      steps: 10,
+      steps: 1.54,
     },
   },
 

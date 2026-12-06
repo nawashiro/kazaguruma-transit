@@ -74,6 +74,57 @@ describe("calculateRouteCost", () => {
     ).toBeLessThan(0.1);
   });
 
+  it("歩きたくない場合、階段1本は徒歩200メートルと同じ費用になる", () => {
+    const walk200m = {
+      ...flatWalk,
+      walkMeters: 200,
+      rideMinutes: 0,
+    };
+    const oneStepLeg = {
+      ...flatWalk,
+      walkMeters: 0,
+      rideMinutes: 0,
+      stepLegs: 1,
+    };
+
+    expect(calculateRouteCost(oneStepLeg, "avoidWalking")).toBeCloseTo(
+      calculateRouteCost(walk200m, "avoidWalking"),
+      10,
+    );
+  });
+
+  it("歩いてもいい場合、階段1本は徒歩50メートルと同じ費用になる", () => {
+    const walk50m = {
+      ...flatWalk,
+      walkMeters: 50,
+      rideMinutes: 0,
+    };
+    const oneStepLeg = {
+      ...flatWalk,
+      walkMeters: 0,
+      rideMinutes: 0,
+      stepLegs: 1,
+    };
+
+    expect(calculateRouteCost(oneStepLeg, "allowWalking")).toBeCloseTo(
+      calculateRouteCost(walk50m, "allowWalking"),
+      10,
+    );
+  });
+
+  it("歩きたくない場合の階段1本の費用は歩いてもいい場合より大きい", () => {
+    const oneStepLeg = {
+      ...flatWalk,
+      walkMeters: 0,
+      rideMinutes: 0,
+      stepLegs: 1,
+    };
+
+    expect(calculateRouteCost(oneStepLeg, "avoidWalking")).toBeGreaterThan(
+      calculateRouteCost(oneStepLeg, "allowWalking"),
+    );
+  });
+
   it("優先条件が違うと同じ徒歩距離でも費用が変わる", () => {
     expect(calculateRouteCost(flatWalk, "avoidWalking")).toBeGreaterThan(
       calculateRouteCost(flatWalk, "allowWalking"),

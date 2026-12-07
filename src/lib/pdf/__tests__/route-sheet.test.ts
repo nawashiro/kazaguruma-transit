@@ -862,7 +862,7 @@ describeIfFonts("2ページ目の地図", () => {
     expect(imageSizes(pdf)).toHaveLength(2);
   });
 
-  it("上下2枚の地図の見出しに、役割の語ではなく印と地名を組む", async () => {
+  it("上下2枚の地図の見出しに、役割の語ではなく番号と地名を組む", async () => {
     const pdf = await render({
       ...base,
       originPlace: { label: "一番町1-2" },
@@ -881,6 +881,90 @@ describeIfFonts("2ページ目の地図", () => {
     expect(alts[0]).toContain("乗車停留所");
     expect(alts[1]).toContain("降車停留所");
     expect(alts[1]).toContain("目的地");
+  });
+
+  it("地図の読み上げ名に、地点の名前と行く順番の番号を入れる", async () => {
+    const pdf = await render({
+      ...base,
+      originPlace: { label: "一番町1-2" },
+      destinationPlace: { label: "千代田区役所" },
+    });
+    const alts = altTexts(pdf);
+
+    expect(alts[0]).toContain("番号1");
+    expect(alts[0]).toContain("番号2");
+    expect(alts[0]).toContain("一番町1-2");
+    expect(alts[0]).toContain("麹町出張所");
+    expect(alts[1]).toContain("番号3");
+    expect(alts[1]).toContain("番号4");
+    expect(alts[1]).toContain("区役所");
+    expect(alts[1]).toContain("千代田区役所");
+  });
+
+  it("乗換のある経路でも、描く地点だけで1から4まで数える", async () => {
+    const pdf = await render({
+      ...transferRequest(),
+      originPlace: { label: "一番町1-2" },
+      destinationPlace: { label: "千代田区役所" },
+    });
+    const alts = altTexts(pdf);
+
+    expect(alts).toHaveLength(2);
+    expect(alts[0]).toContain("番号1");
+    expect(alts[0]).toContain("番号2");
+    expect(alts[1]).toContain("番号3");
+    expect(alts[1]).toContain("番号4");
+    for (const alt of alts) {
+      expect(alt).not.toContain("乗換");
+    }
+  });
+
+  it("乗車側の座標がないときも、描く区間の2点を1と2にする", async () => {
+    const pdf = await render({
+      ...base,
+      originLat: undefined,
+      originLng: undefined,
+      destinationPlace: { label: "千代田区役所" },
+    });
+    const alts = altTexts(pdf);
+
+    expect(alts).toHaveLength(1);
+    expect(alts[0]).toContain("番号1");
+    expect(alts[0]).toContain("番号2");
+    expect(alts[0]).toContain("区役所");
+    expect(alts[0]).not.toContain("番号3");
+  });
+
+  it("片方の徒歩区間だけを描くときは、描く地点だけで1から数える", async () => {
+    const pdf = await render({
+      ...base,
+      destLat: undefined,
+      destLng: undefined,
+      originPlace: { label: "一番町1-2" },
+    });
+    const alts = altTexts(pdf);
+
+    expect(alts).toHaveLength(1);
+    expect(alts[0]).toContain("番号1");
+    expect(alts[0]).toContain("番号2");
+    expect(alts[0]).not.toContain("番号3");
+  });
+
+  it("番号は見出しの文字列に混ぜず、図形として地図の上に置く", async () => {
+    const pdf = await render({
+      ...base,
+      originPlace: { label: "一番町" },
+      destinationPlace: { label: "区役所前" },
+    });
+    const heading = extractText(pdf).filter(
+      (item) =>
+        item.page === 2 &&
+        !"© OpenStreetMap contributors · ODbL-1.0".includes(item.text),
+    );
+    const text = heading.map((item) => item.text).join("");
+
+    expect(text).not.toMatch(/[\d]/u);
+    expect(imageSizes(pdf)).toHaveLength(2);
   });
 
   it("地図の下にOpenStreetMapとODbL-1.0の出典を組む", async () => {

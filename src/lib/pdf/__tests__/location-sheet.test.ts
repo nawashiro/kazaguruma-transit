@@ -256,8 +256,8 @@ describe("地図へ渡す値", () => {
 
     expect(input.start).toEqual([139.7532, 35.6941]);
     expect(input.end).toEqual([139.753, 35.694]);
-    expect(input.startKind).toBe("stop");
-    expect(input.endKind).toBe("place");
+    expect(input.startMark).toEqual({ kind: "stop" });
+    expect(input.endMark).toEqual({ kind: "place" });
     expect(input.path).toEqual(base.path);
   });
 

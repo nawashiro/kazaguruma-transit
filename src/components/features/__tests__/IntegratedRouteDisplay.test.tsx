@@ -2,7 +2,6 @@ import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import IntegratedRouteDisplay from "../IntegratedRouteDisplay";
 import { LocationImageFigure } from "../LocationImageFigure";
-import { TRANSIT_PARAMS } from "@/lib/transit/transit-params";
 
 const STEPS_BADGE = "階段";
 const STEPS_DESCRIPTION = "この道には1つ以上の階段があります。";
@@ -692,7 +691,7 @@ describe("IntegratedRouteDisplay", () => {
         routes={[]}
         type="none"
         {...coordinateProps}
-        blockedBy={{ field: "destination", meters: 939 }}
+        blockedBy={{ field: "destination", meters: 939, limitMeters: 750 }}
       />,
     );
 
@@ -705,28 +704,54 @@ describe("IntegratedRouteDisplay", () => {
     expect(screen.queryByText("ルートが見つかりません")).not.toBeInTheDocument();
   });
 
-  it("案内文の距離は徒歩距離の上限から取る", () => {
-    const original = TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS;
-    TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS = 800;
+  it("案内文の距離は検索に使った上限から取る", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={[]}
+        type="none"
+        {...coordinateProps}
+        blockedBy={{ field: "destination", meters: 1600, limitMeters: 1500 }}
+      />,
+    );
 
-    try {
-      render(
-        <IntegratedRouteDisplay
-          originStop={mockOriginStop}
-          destinationStop={mockDestinationStop}
-          routes={[]}
-          type="none"
-          {...coordinateProps}
-          blockedBy={{ field: "destination", meters: 939 }}
-        />,
-      );
+    expect(
+      screen.getByText("バス停から1500m以内の地点を選んでください。"),
+    ).toBeInTheDocument();
+  });
 
-      expect(
-        screen.getByText("バス停から800m以内の地点を選んでください。"),
-      ).toBeInTheDocument();
-    } finally {
-      TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS = original;
-    }
+  it("歩いてもいいで上限を超えたときは、歩く距離を減らす別の優先条件を案内する", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={[]}
+        type="none"
+        {...coordinateProps}
+        blockedBy={{ field: "destination", meters: 1600, limitMeters: 1500 }}
+        prioritizeSpeed
+      />,
+    );
+
+    expect(
+      screen.getByText(/歩く距離を減らすには、優先条件を「なるべく歩きたくない、時間がかかってもいい」に変えてください。/),
+    ).toBeInTheDocument();
+  });
+
+  it("歩きたくないで上限を超えたときは、別の優先条件を案内しない", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={[]}
+        type="none"
+        {...coordinateProps}
+        blockedBy={{ field: "destination", meters: 939, limitMeters: 750 }}
+      />,
+    );
+
+    expect(screen.queryByText(/優先条件を/)).not.toBeInTheDocument();
   });
 
   it("blockedByがなければ従来どおり経路なしを示す", () => {

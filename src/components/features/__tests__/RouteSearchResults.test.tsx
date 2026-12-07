@@ -79,6 +79,62 @@ it("停留所の徒歩時間は直線距離からではなく経路検索の値�
   expect(routeInfo.originStop.distance).toBe(0.2);
 });
 
+it("案内文の徒歩距離の上限は検索に使った優先条件の値から引く", () => {
+  const walking = createRouteResultViewModel(
+    { journeys: [], stops: [], blockedBy: { field: "destination", meters: 939, limitMeters: 750 } },
+    query.origin,
+    query.destination,
+  );
+  const speedy = createRouteResultViewModel(
+    {
+      journeys: [],
+      stops: [],
+      blockedBy: { field: "destination", meters: 1600, limitMeters: 1500 },
+    },
+    query.origin,
+    query.destination,
+  );
+
+  const { rerender } = render(
+    <RouteSearchResults result={{ status: "success", query, routeInfo: walking }} />,
+  );
+  expect(
+    screen.getByText("バス停から750m以内の地点を選んでください。"),
+  ).toBeInTheDocument();
+  expect(screen.getByText(/目的地は最寄りのバス停から徒歩939m/)).toBeInTheDocument();
+
+  rerender(
+    <RouteSearchResults result={{ status: "success", query, routeInfo: speedy }} />,
+  );
+  expect(
+    screen.getByText("バス停から1500m以内の地点を選んでください。"),
+  ).toBeInTheDocument();
+  expect(screen.getByText(/目的地は最寄りのバス停から徒歩1600m/)).toBeInTheDocument();
+});
+
+it("歩いてもいいで上限を超えたときは、入力画面の優先条件を変える案内を出す", () => {
+  const speedyQuery = { ...query, prioritizeSpeed: true };
+  const blocked = createRouteResultViewModel(
+    {
+      journeys: [],
+      stops: [],
+      blockedBy: { field: "destination", meters: 1600, limitMeters: 1500 },
+    },
+    speedyQuery.origin,
+    speedyQuery.destination,
+  );
+
+  render(
+    <RouteSearchResults
+      result={{ status: "success", query: speedyQuery, routeInfo: blocked }}
+    />,
+  );
+
+  expect(
+    screen.getByText(/優先条件を「なるべく歩きたくない、時間がかかってもいい」に変えてください。/),
+  ).toBeInTheDocument();
+});
+
 it("階段を通る徒歩区間の警告を結果画面へ渡す", () => {
   const data = {
     journeys: [
@@ -144,7 +200,7 @@ it("経路の下に施設名と施設情報を並べる", () => {
 it("経路が見つからない案内の下にも施設情報を並べる", () => {
   const routeInfo = createRouteResultViewModel(undefined, query.origin, query.destination);
   const blocked = createRouteResultViewModel(
-    { journeys: [], stops: [], blockedBy: { field: "destination", meters: 939 } },
+    { journeys: [], stops: [], blockedBy: { field: "destination", meters: 939, limitMeters: 750 } },
     query.origin,
     query.destination,
   );

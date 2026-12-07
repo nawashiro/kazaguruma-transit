@@ -37,6 +37,9 @@ function LocationSuggestions({
                           lat: location.lat,
                           lng: location.lng,
                           address: location.name,
+                          ...(location.walkMeters === undefined
+                            ? {}
+                            : { walkMeters: location.walkMeters }),
                           facilityId: location.id,
                         })
                       }

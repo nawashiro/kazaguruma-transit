@@ -6,6 +6,10 @@
  * そのまま使う。`<g>`は`viewBox`を受け付けないため、倍率は必ず
  * `scale`で与える。与えないと図形が24単位のまま置かれ、円の中で
  * 左上へ寄る。
+ *
+ * 番号の印は、黒い丸に白抜きの数字を置く。数字の輪郭は`step-marks`が
+ * 紙面の書体から作る。種類のマーカーと同じ24×24の箱に入るため、
+ * 写し方は共通にする。
  */
 
 import { Bus, MapPin, type IconNode } from "lucide";
@@ -35,6 +39,9 @@ export const GLYPH_PLACEHOLDER = "\uFFFC";
 
 /** 見出しの印が占める幅（pt）。 */
 export const HEADING_GLYPH_WIDTH = HEADING_MARKER_SIZE + HEADING_MARKER_GAP;
+
+/** 丸の地の色。番号も種類のマーカーも同じ黒を使う。 */
+const MARKER_INK = "#111111";
 
 export function iconFor(kind: MapEndpointKind): IconNode {
   return kind === "stop" ? Bus : MapPin;
@@ -68,7 +75,9 @@ export function iconSvg(
   return `<g transform="translate(${-options.size / 2} ${-options.size / 2}) scale(${scale})" fill="none" stroke="${options.color}" stroke-width="${options.strokeWidth / scale}" stroke-linecap="round" stroke-linejoin="round">${shapes}</g>`;
 }
 
-/** 地図のマーカー1つ分のSVG。停留所は黒地に白、地点は白地に黒。 */
+/**
+ * 地図のマーカー1つ分のSVG。停留所は黒地に白、地点は白地に黒。
+ */
 export function markerGlyphSvg(
   center: readonly [number, number],
   kind: MapEndpointKind,
@@ -78,18 +87,39 @@ export function markerGlyphSvg(
   const [x, y] = center;
   const radius = diameter / 2;
   const isStop = kind === "stop";
-  const background = isStop ? "#111111" : "#ffffff";
+  const background = isStop ? MARKER_INK : "#ffffff";
   const strokeWidth = isStop ? 0 : diameter * 0.11;
   const icon = iconSvg(iconFor(kind), {
     size: iconSize,
-    color: isStop ? "#ffffff" : "#111111",
+    color: isStop ? "#ffffff" : MARKER_INK,
     strokeWidth: 2.4,
   });
   return `<g transform="translate(${x.toFixed(2)} ${y.toFixed(2)})">
-    <circle r="${radius}" fill="${background}" stroke="#111111" stroke-width="${strokeWidth}"/>
+    <circle r="${radius}" fill="${background}" stroke="${MARKER_INK}" stroke-width="${strokeWidth}"/>
     ${icon}
   </g>`;
 }
+
+/**
+ * 番号のマーカー1つ分のSVG。黒い丸に白抜きの数字を置く。`path`は
+ * `stepMarkPath`が返す、24×24の箱に収めた数字の輪郭。
+ */
+export function stepMarkerSvg(
+  center: readonly [number, number],
+  path: string,
+  diameter: number,
+  digitSize: number,
+): string {
+  const [x, y] = center;
+  const scale = digitSize / ICON_VIEWBOX;
+  return `<g transform="translate(${x.toFixed(2)} ${y.toFixed(2)})">
+    <circle r="${diameter / 2}" fill="${MARKER_INK}"/>
+    <g transform="translate(${-digitSize / 2} ${-digitSize / 2}) scale(${scale})" fill="#ffffff">
+      <path d="${escapeAttribute(path)}"/>
+    </g>
+  </g>`;
+}
+
 
 /**
  * pdfkitに図形を描く。`x`と`y`は図形の中心。図形の座標は24単位なので、
@@ -182,13 +212,13 @@ export function drawMarkerGlyph(
   const isStop = kind === "stop";
   doc.save();
   if (isStop) {
-    doc.circle(options.x, options.y, radius).fillColor("#111111").fill();
+    doc.circle(options.x, options.y, radius).fillColor(MARKER_INK).fill();
   } else {
     doc
       .circle(options.x, options.y, radius)
       .lineWidth(options.size * 0.11)
       .fillColor("#ffffff")
-      .strokeColor("#111111")
+      .strokeColor(MARKER_INK)
       .fillAndStroke();
   }
   doc.restore();
@@ -196,7 +226,25 @@ export function drawMarkerGlyph(
     x: options.x,
     y: options.y,
     size: options.size * 0.62,
-    color: isStop ? "#ffffff" : "#111111",
+    color: isStop ? "#ffffff" : MARKER_INK,
     strokeWidth: 2.4,
   });
+}
+
+/**
+ * 番号の印を紙面の座標に置く。黒い丸を塗り、その上に白で数字の輪郭を塗る。
+ * `path`は`stepMarkPath`が返す、24×24の箱に収めた数字の輪郭。
+ */
+export function drawStepMark(
+  doc: PDFKit.PDFDocument,
+  path: string,
+  options: { x: number; y: number; size: number },
+): void {
+  const scale = options.size / ICON_VIEWBOX;
+  doc.save();
+  doc.circle(options.x, options.y, options.size / 2).fillColor(MARKER_INK).fill();
+  doc.translate(options.x - options.size / 2, options.y - options.size / 2);
+  doc.scale(scale);
+  doc.path(path).fillColor("#ffffff").fill();
+  doc.restore();
 }

@@ -8,7 +8,15 @@ import type * as fontkit from "fontkit";
 
 import { drawRunsOnBaseline } from "./baseline";
 import { breakLines } from "./line-break";
-import { HEADING_GLYPH_WIDTH, HEADING_MARKER_SIZE, GLYPH_PLACEHOLDER, drawMarkerGlyph, type MapEndpointKind } from "./icons";
+import {
+  GLYPH_PLACEHOLDER,
+  HEADING_GLYPH_WIDTH,
+  HEADING_MARKER_SIZE,
+  drawMarkerGlyph,
+  drawStepMark,
+  type MapEndpointKind,
+} from "./icons";
+import { stepMarkPath } from "./step-marks";
 import { rubySegments } from "./ruby";
 import { splitRuns, type TextRun } from "./text-runs";
 import type { PrintFonts } from "./font-set";
@@ -92,9 +100,13 @@ function needsHeadroom(
   return hasRuby || glyphs.length > 0 ? rubyHeadroom(fontSize) : 0;
 }
 
-export interface InlineGlyph {
-  readonly kind: MapEndpointKind;
-}
+/**
+ * 見出しに置く印。地点の種類を形で示すか、行く順番の番号で示すか。
+ * 番号の輪郭は見出しを組むときに書体から作る。
+ */
+export type InlineGlyph =
+  | { readonly kind: MapEndpointKind }
+  | { readonly step: number };
 
 /** 読みの文字の大きさ。本文の大きさから決める。 */
 export function rubySizeOf(fontSize: number): number {
@@ -157,11 +169,16 @@ export function drawInlineLine(
       }
       const glyph = options.glyphs.shift();
       if (glyph !== undefined) {
-        drawMarkerGlyph(doc, glyph.kind, {
+        const center = {
           x: cursor + HEADING_MARKER_SIZE / 2,
           y: options.baselineY - options.fontSize * 0.34,
           size: HEADING_MARKER_SIZE,
-        });
+        };
+        if ("kind" in glyph) {
+          drawMarkerGlyph(doc, glyph.kind, center);
+        } else {
+          drawStepMark(doc, stepMarkPath(font, glyph.step), center);
+        }
         cursor += HEADING_GLYPH_WIDTH;
       }
     }
@@ -218,7 +235,7 @@ export function paragraphHeight(
     fontSize: number;
     bold?: boolean;
     lineHeight?: number;
-    glyphs?: readonly unknown[];
+    glyphs?: readonly InlineGlyph[];
   },
 ): number {
   const font = options.bold === true ? fonts.bold : fonts.regular;

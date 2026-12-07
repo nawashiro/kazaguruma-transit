@@ -100,3 +100,63 @@ describe("LocationFieldset", () => {
     expect(confirmed).not.toHaveTextContent("バス停から");
   });
 });
+
+describe("確定済み地点の警告", () => {
+  function renderSelected(location: { lat: number; lng: number; address?: string; walkMeters?: number }, label = "目的地") {
+    return render(
+      <LocationFieldset label={label} testId="selected" onEdit={() => {}} selectedLocation={location}>
+        <input aria-label={label} />
+      </LocationFieldset>,
+    );
+  }
+
+  it("遠すぎる地点にはバッジの直下に警告文を出す", () => {
+    renderSelected({ lat: 35.6865, lng: 139.7589, address: "皇居三の丸尚蔵館", walkMeters: 963 });
+
+    const confirmed = screen.getByTestId("selected");
+    expect(confirmed).toHaveTextContent("バス停から遠すぎ");
+    expect(confirmed).toHaveTextContent("ここから行くには遠すぎます！");
+    expect(confirmed).not.toHaveTextContent("963m");
+    expect(screen.getByRole("alert")).toHaveTextContent("ここから行くには遠すぎます！");
+  });
+
+  it("500mを超え750m以内の地点には警告文を出さない", () => {
+    renderSelected({ lat: 35.6865, lng: 139.7589, address: "皇居三の丸尚蔵館", walkMeters: 537 });
+
+    const confirmed = screen.getByTestId("selected");
+    expect(confirmed).toHaveTextContent("バス停から遠い");
+    expect(confirmed).not.toHaveTextContent("ここから行くには遠すぎます！");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("住所も徒歩距離も無い地点は範囲外として示し、遠さの警告は出さない", () => {
+    renderSelected({ lat: 35.66, lng: 139.7 }, "出発地");
+
+    const confirmed = screen.getByTestId("selected");
+    expect(confirmed).toHaveTextContent("千代田区の範囲外");
+    expect(confirmed).toHaveTextContent(
+      "千代田区の外の地点は経路を検索できません。住所か建物名で地点を選び直してください。",
+    );
+    expect(confirmed).not.toHaveTextContent("バス停から");
+    expect(screen.getByRole("alert")).toHaveTextContent("千代田区の外の地点は経路を検索できません。");
+  });
+
+  it("緯度と経度を表示しない", () => {
+    renderSelected({ lat: 35.661234, lng: 139.701234 }, "出発地");
+
+    const confirmed = screen.getByTestId("selected");
+    expect(confirmed).not.toHaveTextContent(/35\.661234/);
+    expect(confirmed).not.toHaveTextContent(/139\.701234/);
+    expect(confirmed).not.toHaveTextContent("緯度");
+    expect(confirmed).not.toHaveTextContent("経度");
+  });
+
+  it("住所が無い地点は、その旨の文言を出さずバッジだけで示す", () => {
+    renderSelected({ lat: 35.66, lng: 139.7 }, "出発地");
+
+    const confirmed = screen.getByTestId("selected");
+    expect(confirmed).toHaveTextContent("千代田区の範囲外");
+    expect(confirmed).not.toHaveTextContent("住所を特定できません");
+    expect(confirmed).not.toHaveTextContent("現在地");
+  });
+});

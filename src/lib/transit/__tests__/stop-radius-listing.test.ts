@@ -15,6 +15,8 @@ jest.mock("../route-algorithm", () => ({
 
 import { TransitService } from "../transit-service";
 import { prisma } from "../../db/prisma";
+import { selectNearbyStopsWithNearest } from "../stop-selection";
+import { getWalkNetwork } from "../walk-network";
 
 const findManyMock = prisma.stop.findMany as unknown as jest.Mock;
 
@@ -161,22 +163,22 @@ describe("半径一覧のバス停検索", () => {
     expect(result.data.stops).toEqual([]);
   });
 
-  it("最寄りバス停の選択は実距離で行う", async () => {
-    setRows([
+  it("最寄りバス停の選択は徒歩距離で行う", async () => {
+    const rows = [
       { id: "north-stop", name: "north", lat: ORIGIN.lat + 0.0029, lon: ORIGIN.lng },
       stopAtEastDistance("east-stop", 0.3166),
-    ]);
+    ];
 
-    const service = TransitService.getInstance();
-    const nearest = await (
-      service as unknown as {
-        findNearestStop: (
-          lat: number,
-          lng: number
-        ) => Promise<{ stopId: string } | null>;
-      }
-    ).findNearestStop(ORIGIN.lat, ORIGIN.lng);
+    const selected = selectNearbyStopsWithNearest(
+      rows,
+      ORIGIN.lat,
+      ORIGIN.lng,
+      0.75,
+      getWalkNetwork(),
+    );
 
-    expect(nearest!.stopId).toBe("east-stop");
+    expect(selected.nearby[0].id).toBe("east-stop");
+    expect(selected.nearby).toHaveLength(2);
+    expect(selected.nearestMeters).toBeGreaterThan(0);
   });
 });

@@ -176,7 +176,19 @@ describe("LocationSuggestions", () => {
       lat: 35.6915,
       lng: 139.7531,
       address: "科学技術館",
+      walkMeters: 535,
       facilityId: "urn:uuid:00000000-0000-4000-8000-000000000402",
     });
+  });
+
+  it("徒歩距離を持たない施設を選ぶと、距離のない地点を渡す", () => {
+    const onLocationSelected = jest.fn();
+    renderSuggestions(onLocationSelected);
+    fireEvent.click(screen.getByText(categories[0].category));
+    fireEvent.click(screen.getByRole("button", { name: facility.name }));
+
+    const selected = onLocationSelected.mock.calls[0][0];
+    expect(selected).not.toHaveProperty("walkMeters");
+    expect(selected.address).toBe(facility.name);
   });
 });

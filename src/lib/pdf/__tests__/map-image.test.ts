@@ -147,6 +147,62 @@ describe("renderPrintMap", () => {
     expect(await darkPixels(png)).toBeGreaterThan(0);
   });
 
+  it("番号の印を置く", async () => {
+    const digits = await renderPrintMap({
+      viewport,
+      path: [],
+      start: START,
+      end: END,
+      tiles: tileFetcher(),
+      startMark: { step: 1, path: "M6 6L18 18L6 18Z" },
+      endMark: { step: 2, path: "M6 6L18 6L18 18Z" },
+    });
+
+    const metadata = await sharp(digits).metadata();
+
+    expect(metadata.channels).toBe(1);
+    expect(metadata.width).toBe(512);
+    expect(await darkPixels(digits)).toBeGreaterThan(0);
+  });
+
+  it("番号の印と地点の印を、同じ地図に混ぜられる", async () => {
+    const mixed = await renderPrintMap({
+      viewport,
+      path: [],
+      start: START,
+      end: END,
+      tiles: tileFetcher(),
+      startMark: { step: 1, path: "M6 6L18 18L6 18Z" },
+      endMark: { kind: "stop" },
+    });
+
+    const metadata = await sharp(mixed).metadata();
+
+    expect(metadata.channels).toBe(1);
+    expect(await darkPixels(mixed)).toBeGreaterThan(0);
+  });
+
+  it("印を渡さなければ、両端を地点として描く", async () => {
+    const plain = await renderPrintMap({
+      viewport,
+      path: [],
+      start: START,
+      end: END,
+      tiles: tileFetcher(),
+    });
+    const explicit = await renderPrintMap({
+      viewport,
+      path: [],
+      start: START,
+      end: END,
+      tiles: tileFetcher(),
+      startMark: { kind: "place" },
+      endMark: { kind: "place" },
+    });
+
+    expect(await darkPixels(plain)).toBe(await darkPixels(explicit));
+  });
+
   it("タイルと線の濃淡を、そのまま階調へ落とす", async () => {
     const png = await renderPrintMap({
       viewport,

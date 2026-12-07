@@ -31,6 +31,27 @@ function micro(point: { lat: number; lng: number }): [number, number] {
   return [Math.round(point.lat * 1e6), Math.round(point.lng * 1e6)];
 }
 
+/** ノードの並びに沿って歩いたときの、エッジの長さの和（キロメートル）。 */
+function detourKm(
+  graph: {
+    indexOfId: Map<number, number>;
+    latitude: Float64Array;
+    longitude: Float64Array;
+  },
+  ...ids: number[]
+): number {
+  let total = 0;
+  for (let index = 1; index < ids.length; index += 1) {
+    const previous = graph.indexOfId.get(ids[index - 1]) as number;
+    const current = graph.indexOfId.get(ids[index]) as number;
+    total += haversineKm(
+      { lat: graph.latitude[previous], lng: graph.longitude[previous] },
+      { lat: graph.latitude[current], lng: graph.longitude[current] },
+    );
+  }
+  return total;
+}
+
 /**
  * 1メートル間隔で北へ伸びる直線の道と、東へ伸びる枝を持つ。
  * ノード1が起点、ノード3が分岐点、ノード5が北の終点、ノード7が東の終点。
@@ -126,6 +147,60 @@ function stepsChainArtifact(): WalkNetworkArtifact {
       [2, 3],
       [3, 4],
     ],
+    steep: [],
+  };
+}
+
+/**
+ * ノード1から5へ、20メートルずつの5本の道（100メートル、うち4本が階段）と、
+ * ノード6を経由する147メートルの階段なしの道がある。迂回は48メートルである。
+ */
+function detourArtifact(): WalkNetworkArtifact {
+  const points = [
+    { id: 1, ...at(0) },
+    { id: 2, ...at(0.03) },
+    { id: 3, ...at(0.06) },
+    { id: 4, ...at(0.09) },
+    { id: 5, ...at(0.12) },
+    { id: 6, ...at(0.12, 0.06) },
+  ];
+  return {
+    ...testWalkEnvelope(),
+    nodes: points.map((point) => [point.id, ...micro(point)]),
+    edges: [
+      [1, 2],
+      [2, 3],
+      [3, 4],
+      [4, 5],
+      [1, 6],
+      [6, 5],
+    ],
+    steps: [
+      [1, 2],
+      [2, 3],
+      [3, 4],
+      [4, 5],
+    ],
+    steep: [],
+  };
+}
+
+/** ノード1から2へ、階段1本の100メートルと、階段なしの3キロメートルの道がある。 */
+function longDetourArtifact(): WalkNetworkArtifact {
+  const points = [
+    { id: 1, ...at(0) },
+    { id: 2, ...at(0.1) },
+    { id: 3, ...at(0.1, 3) },
+  ];
+  return {
+    ...testWalkEnvelope(),
+    nodes: points.map((point) => [point.id, ...micro(point)]),
+    edges: [
+      [1, 2],
+      [1, 3],
+      [3, 2],
+    ],
+    steps: [[1, 2]],
     steep: [],
   };
 }
@@ -627,16 +702,78 @@ describe("buildWalkGraphの階段", () => {
 });
 
 describe("探索の階段判定", () => {
-  it("同じ長さなら階段を通らない経路を選ぶ", () => {
+  it("同じ長さの2つの経路", () => {
     const graph = buildWalkGraph(equalLengthArtifact());
     const source = graph.indexOfId.get(1) as number;
     const target = graph.indexOfId.get(3) as number;
-    const { stepsOnPath } = searchFrom(graph, source);
+    const { stepsOnPath } = searchFrom(graph, source, {
+      stepPenaltyKm: 0.04,
+    });
 
     expect(stepsOnPath[target]).toBe(0);
   });
 
-  it("階段を通る経路しかなければ階段を通ると判定する", () => {
+  it("短い迂回で階段を避けられる", () => {
+    const graph = buildWalkGraph(detourArtifact());
+    const source = graph.indexOfId.get(1) as number;
+    const target = graph.indexOfId.get(5) as number;
+    const { distances, stepsOnPath } = searchFrom(graph, source, {
+      stepPenaltyKm: 0.04,
+    });
+
+    expect(stepsOnPath[target]).toBe(0);
+    expect(distances[target]).toBeCloseTo(detourKm(graph, 1, 6, 5), 9);
+  });
+
+  it("ペナルティが小さければ短い階段経路を選ぶ", () => {
+    const graph = buildWalkGraph(detourArtifact());
+    const source = graph.indexOfId.get(1) as number;
+    const target = graph.indexOfId.get(5) as number;
+    const { distances, stepsOnPath } = searchFrom(graph, source, {
+      stepPenaltyKm: 0.008,
+    });
+
+    expect(stepsOnPath[target]).toBe(1);
+    expect(distances[target]).toBeCloseTo(detourKm(graph, 1, 2, 3, 4, 5), 9);
+  });
+
+  it("表示する徒歩距離は迂回の重みを含まない", () => {
+    const graph = buildWalkGraph(detourArtifact());
+    const source = graph.indexOfId.get(1) as number;
+    const target = graph.indexOfId.get(5) as number;
+    const detour = detourKm(graph, 1, 6, 5);
+    const { distances } = searchFrom(graph, source, { stepPenaltyKm: 0.04 });
+
+    // 階段2本ぶんの80メートルを足した値は表示しない。
+    expect(distances[target]).toBeCloseTo(detour, 9);
+    expect(distances[target]).toBeLessThan(detour + 0.08);
+  });
+
+  it("迂回が長すぎるときは階段を通る", () => {
+    const graph = buildWalkGraph(longDetourArtifact());
+    const source = graph.indexOfId.get(1) as number;
+    const target = graph.indexOfId.get(2) as number;
+    const { distances, stepsOnPath } = searchFrom(graph, source, {
+      stepPenaltyKm: 0.04,
+    });
+
+    expect(stepsOnPath[target]).toBe(1);
+    expect(distances[target]).toBeCloseTo(detourKm(graph, 1, 2), 9);
+  });
+
+  it("階段を通らない経路がない", () => {
+    const graph = buildWalkGraph(stepsChainArtifact());
+    const source = graph.indexOfId.get(1) as number;
+    const end = graph.indexOfId.get(4) as number;
+    const { distances, stepsOnPath } = searchFrom(graph, source, {
+      stepPenaltyKm: 0.04,
+    });
+
+    expect(stepsOnPath[end]).toBe(1);
+    expect(distances[end]).toBeCloseTo(detourKm(graph, 1, 2, 3, 4), 9);
+  });
+
+  it("階段を通る経路しかない", () => {
     const graph = buildWalkGraph(stepsOnlyArtifact());
     const source = graph.indexOfId.get(1) as number;
     const target = graph.indexOfId.get(3) as number;

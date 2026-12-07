@@ -34,6 +34,7 @@ export default function RouteSearchResults({ result }: RouteSearchResultsProps) 
             result.routeInfo.destinationWalkHasSteepSlope
           }
           blockedBy={result.routeInfo.blockedBy}
+          prioritizeSpeed={result.query.prioritizeSpeed}
           originPlace={result.routeInfo.originPlace}
           destinationPlace={result.routeInfo.destinationPlace}
         />

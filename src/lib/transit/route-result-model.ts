@@ -34,10 +34,14 @@ export interface RouteDisplayStop {
   walkingTimeMinutes?: number;
 }
 
-/** 停留所までの徒歩距離が上限を超え、経路を検索できなかった地点。 */
+/**
+ * 停留所までの徒歩距離が上限を超え、経路を検索できなかった地点。
+ * `limitMeters`は検索に使った優先条件の上限で、案内文の距離に使う。
+ */
 export interface RouteBlockedBy {
   field: "origin" | "destination";
   meters: number;
+  limitMeters: number;
 }
 
 export interface RouteResultViewModel {

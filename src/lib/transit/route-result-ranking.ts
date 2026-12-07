@@ -1,75 +1,83 @@
+import {
+  calculateRouteCost,
+  routePriorityFor,
+  type RouteCostInput,
+} from "./route-cost";
 import { parseGtfsTime } from "./walking";
 
+/** 経路の選択に使う候補の値。表示する値と同じ実測値を持つ。 */
 export interface RouteCandidateMetrics {
-  /** 乗車停留所と降車停留所を結ぶ経路の総徒歩距離（キロメートル）。 */
+  /** 経路に含まれる徒歩距離（キロメートル）。 */
   totalWalkingDistance: number;
   departure: string;
   arrival: string;
   transfers: number;
+  /** 最初の乗車までの待ち時間（分）。 */
+  firstWaitMinutes: number;
+  /** 乗り換えの待ち時間の合計（分）。 */
+  transferWaitMinutes: number;
+  /** バスの乗車時間の合計（分）。 */
+  rideMinutes: number;
 }
 
 export interface RouteSelectionOptions {
   prioritizeSpeed: boolean;
   isDeparture: boolean;
+  /**
+   * 到着時刻指定で、到着を許す時刻（GTFS形式）。これを過ぎて着く候補は
+   * 比較の対象にしない。省略時は制限しない。
+   */
+  arrivalLimit?: string;
 }
 
-/** 乗換を選ぶために必要な、直通との差（分）。 */
-export const TRANSFER_AVOIDANCE_THRESHOLD_MINUTES = 30;
-
-/** 出発時刻指定では到着時刻、到着時刻指定では出発時刻。 */
-function preferredSeconds(
+/**
+ * 候補の費用。到着時刻指定では最初の乗車までの待ちを数えない。到着指定では
+ * 出発時刻を利用者が選べるため、早く出て待つ経路を安く見せない。
+ */
+export function routeCandidateCost(
   candidate: RouteCandidateMetrics,
-  options: RouteSelectionOptions
+  options: RouteSelectionOptions,
 ): number {
-  return parseGtfsTime(
-    options.isDeparture ? candidate.arrival : candidate.departure
-  );
+  const input: RouteCostInput = {
+    walkMeters: candidate.totalWalkingDistance * 1000,
+    firstWaitMinutes: options.isDeparture ? candidate.firstWaitMinutes : 0,
+    transferWaitMinutes: candidate.transferWaitMinutes,
+    boardings: candidate.transfers + 1,
+    rideMinutes: candidate.rideMinutes,
+  };
+  return calculateRouteCost(input, routePriorityFor(options.prioritizeSpeed));
 }
 
-function isDirect(candidate: RouteCandidateMetrics): boolean {
-  return candidate.transfers === 0;
-}
-
-function isPreferredWithinKind(
-  candidate: RouteCandidateMetrics,
-  best: RouteCandidateMetrics,
-  options: RouteSelectionOptions
+/**
+ * 費用、到着の早さ、徒歩距離の短さの順に比べる。そこまで同じなら、出発
+ * 時刻指定では出発の早い経路、到着時刻指定では出発の遅い経路を選ぶ。
+ */
+function isBetter<Candidate extends RouteCandidateMetrics>(
+  candidate: Candidate,
+  best: Candidate,
+  options: RouteSelectionOptions,
 ): boolean {
-  const candidateTime = preferredSeconds(candidate, options);
-  const bestTime = preferredSeconds(best, options);
-  if (candidateTime !== bestTime) {
-    return options.isDeparture
-      ? candidateTime < bestTime
-      : candidateTime > bestTime;
+  const candidateCost = routeCandidateCost(candidate, options);
+  const bestCost = routeCandidateCost(best, options);
+  if (candidateCost !== bestCost) {
+    return candidateCost < bestCost;
+  }
+  const candidateArrival = parseGtfsTime(candidate.arrival);
+  const bestArrival = parseGtfsTime(best.arrival);
+  if (candidateArrival !== bestArrival) {
+    return candidateArrival < bestArrival;
   }
   if (candidate.totalWalkingDistance !== best.totalWalkingDistance) {
     return candidate.totalWalkingDistance < best.totalWalkingDistance;
   }
-  return parseGtfsTime(candidate.departure) < parseGtfsTime(best.departure);
-}
-
-function pickWithinKind<Candidate extends RouteCandidateMetrics>(
-  candidates: readonly Candidate[],
-  options: RouteSelectionOptions
-): Candidate | undefined {
-  let best: Candidate | undefined;
-  for (const candidate of candidates) {
-    if (best === undefined || isPreferredWithinKind(candidate, best, options)) {
-      best = candidate;
-    }
+  const candidateDeparture = parseGtfsTime(candidate.departure);
+  const bestDeparture = parseGtfsTime(best.departure);
+  if (candidateDeparture === bestDeparture) {
+    return false;
   }
-  return best;
-}
-
-function transferBeatsDirect(
-  transfer: RouteCandidateMetrics,
-  direct: RouteCandidateMetrics,
-  options: RouteSelectionOptions
-): boolean {
-  const difference = options.isDeparture
-    ? preferredSeconds(direct, options) - preferredSeconds(transfer, options)
-    : preferredSeconds(transfer, options) - preferredSeconds(direct, options);
-  return difference >= TRANSFER_AVOIDANCE_THRESHOLD_MINUTES * 60;
+  return options.isDeparture
+    ? candidateDeparture < bestDeparture
+    : candidateDeparture > bestDeparture;
 }
 
 /** 優先条件に従って最適な経路候補を返す。 */
@@ -77,22 +85,24 @@ export function selectBestRouteCandidate<
   Candidate extends RouteCandidateMetrics,
 >(
   candidates: readonly Candidate[],
-  options: RouteSelectionOptions
+  options: RouteSelectionOptions,
 ): Candidate | undefined {
-  const direct = pickWithinKind(
-    candidates.filter(isDirect),
-    options
-  );
-  const transfer = pickWithinKind(
-    candidates.filter((candidate) => !isDirect(candidate)),
-    options
-  );
-  if (options.prioritizeSpeed) {
-    if (direct === undefined) return transfer;
-    if (transfer === undefined) return direct;
-    return isPreferredWithinKind(transfer, direct, options) ? transfer : direct;
+  const limit =
+    options.arrivalLimit === undefined
+      ? undefined
+      : parseGtfsTime(options.arrivalLimit);
+  let best: Candidate | undefined;
+  for (const candidate of candidates) {
+    if (
+      limit !== undefined &&
+      !options.isDeparture &&
+      parseGtfsTime(candidate.arrival) > limit
+    ) {
+      continue;
+    }
+    if (best === undefined || isBetter(candidate, best, options)) {
+      best = candidate;
+    }
   }
-  if (direct === undefined) return transfer;
-  if (transfer === undefined) return direct;
-  return transferBeatsDirect(transfer, direct, options) ? transfer : direct;
+  return best;
 }

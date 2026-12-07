@@ -6,7 +6,6 @@ import {
   type RoutePlaceDisplay,
 } from "@/lib/transit/route-place-display";
 import { hasWalkWarning } from "@/lib/transit/walk-access-level";
-import { TRANSIT_PARAMS } from "@/lib/transit/transit-params";
 import {
   SlopeWarning,
   StepsWarning,
@@ -38,8 +37,14 @@ interface IntegratedRouteDisplayProps {
   originWalkHasSteepSlope?: boolean;
   /** 降車停留所から目的地までの徒歩経路が勾配8%超の坂を通るか。 */
   destinationWalkHasSteepSlope?: boolean;
-  /** 停留所まで遠すぎて経路を検索できなかった地点。 */
-  blockedBy?: { field: "origin" | "destination"; meters: number };
+  /** 停留所まで遠すぎて経路を検索できなかった地点と、検索に使った上限。 */
+  blockedBy?: {
+    field: "origin" | "destination";
+    meters: number;
+    limitMeters: number;
+  };
+  /** この検索で使った優先条件。 */
+  prioritizeSpeed?: boolean;
   /** 出発地の地点行の表記。 */
   originPlace?: RoutePlaceDisplay;
   /** 目的地の地点行の表記。 */
@@ -160,7 +165,7 @@ export default function IntegratedRouteDisplay({
   originWalkMeters, destinationWalkMeters,
   originWalkHasSteps, destinationWalkHasSteps,
   originWalkHasSteepSlope, destinationWalkHasSteepSlope, blockedBy,
-  originPlace, destinationPlace,
+  prioritizeSpeed, originPlace, destinationPlace,
 }: IntegratedRouteDisplayProps) {
   if (type === "none" && blockedBy !== undefined) {
     const place = ROUTE_PLACE_ROLE_LABEL[blockedBy.field];
@@ -169,8 +174,11 @@ export default function IntegratedRouteDisplay({
       <h2 className="mb-2 text-xl font-bold">バス停が遠すぎます</h2>
       <p>{`${place}は最寄りのバス停から徒歩${distance}離れています。`}</p>
       <p className="mt-2">
-        {`バス停から${TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS}m以内の地点を選んでください。`}
+        {`バス停から${blockedBy.limitMeters}m以内の地点を選んでください。`}
       </p>
+      {prioritizeSpeed === true && <p className="mt-2">
+        歩く距離を減らすには、優先条件を「なるべく歩きたくない、時間がかかってもいい」に変えてください。
+      </p>}
     </section>;
   }
 

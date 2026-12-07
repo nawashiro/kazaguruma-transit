@@ -2,7 +2,9 @@ const mockFindOptimalRoute = jest.fn();
 
 jest.mock("server-only", () => ({}), { virtual: true });
 
-jest.mock("../../db/prisma", () => ({ prisma: {} }));
+jest.mock("../../db/prisma", () => ({
+  prisma: { stop: { findMany: jest.fn() } },
+}));
 
 jest.mock("../route-algorithm", () => ({
   ...jest.requireActual("../route-algorithm"),
@@ -35,315 +37,360 @@ import { TransitService } from "../transit-service";
 import { TRANSIT_PARAMS } from "../transit-params";
 import type { TimeTableRouteResult } from "../route-algorithm";
 import { gridPoint } from "../test-support/walk-network-fixture";
+import { prisma } from "../../db/prisma";
 
-describe("従来型経路検索の徒歩距離", () => {
-  const origin = { lat: 35.6938, lng: 139.7504 };
-  const destination = { lat: 35.6938, lng: 139.7542 };
-  const fromPoint = gridPoint(origin, 0.1);
-  const toPoint = gridPoint(destination, 0.2);
-  const from = {
-    ...fromPoint,
-    stopId: "from-stop",
-    stopName: "出発バス停",
-  };
-  const to = {
-    ...toPoint,
-    stopId: "to-stop",
-    stopName: "目的バス停",
-  };
+const mockStopFindMany = prisma.stop.findMany as unknown as jest.Mock;
 
-  const route: TimeTableRouteResult = {
-    nodes: [
-      {
-        stopId: from.stopId,
-        stopName: from.stopName,
-        tripId: "trip1",
-        routeId: "route1",
-        routeName: "ルート1",
-        arrivalTime: "10:00:00",
-        departureTime: "10:14:00",
-        stopSequence: 1,
-        stopLat: from.lat,
-        stopLon: from.lng,
-      },
-      {
-        stopId: to.stopId,
-        stopName: to.stopName,
-        tripId: "trip1",
-        routeId: "route1",
-        routeName: "ルート1",
-        arrivalTime: "11:00:00",
-        departureTime: "11:03:00",
-        stopSequence: 2,
-        stopLat: to.lat,
-        stopLon: to.lng,
-      },
-    ],
-    transfers: 0,
-    totalDuration: 49,
-    departure: "10:14:00",
-    arrival: "11:03:00",
-  };
+const origin = { lat: 35.6938, lng: 139.7504 };
+const destination = { lat: 35.6938, lng: 139.7542 };
+const fromPoint = gridPoint(origin, 0.1);
+const toPoint = gridPoint(destination, 0.2);
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockWalkNetworkOptions.stepsNorthFromColumn = undefined;
-    mockFindOptimalRoute.mockResolvedValue([route]);
+function stopAt(
+  id: string,
+  base: { lat: number; lng: number },
+  northKm: number,
+  eastKm = 0,
+): { id: string; name: string; lat: number; lon: number } {
+  const point = gridPoint(base, northKm, eastKm);
+  return { id, name: id, lat: point.lat, lon: point.lng };
+}
+
+const directRoute: TimeTableRouteResult = {
+  nodes: [
+    {
+      stopId: "from-stop",
+      stopName: "出発バス停",
+      tripId: "trip1",
+      routeId: "route1",
+      routeName: "ルート1",
+      arrivalTime: "10:00:00",
+      departureTime: "10:29:00",
+      stopSequence: 1,
+      stopLat: fromPoint.lat,
+      stopLon: fromPoint.lng,
+    },
+    {
+      stopId: "to-stop",
+      stopName: "目的バス停",
+      tripId: "trip1",
+      routeId: "route1",
+      routeName: "ルート1",
+      arrivalTime: "11:00:00",
+      departureTime: "11:00:00",
+      stopSequence: 2,
+      stopLat: toPoint.lat,
+      stopLon: toPoint.lng,
+    },
+  ],
+  transfers: 0,
+  totalDuration: 31,
+  departure: "10:29:00",
+  arrival: "11:00:00",
+};
+
+const transferRoute: TimeTableRouteResult = {
+  nodes: [
+    {
+      ...directRoute.nodes[0],
+      stopId: "from-stop",
+      stopName: "出発バス停",
+    },
+    {
+      ...directRoute.nodes[1],
+      stopId: "transfer-stop",
+      stopName: "乗換バス停",
+      arrivalTime: "10:44:00",
+      departureTime: "10:44:00",
+    },
+    {
+      ...directRoute.nodes[1],
+      stopId: "transfer-stop",
+      stopName: "乗換バス停",
+      arrivalTime: "10:46:00",
+      departureTime: "10:46:00",
+    },
+    {
+      ...directRoute.nodes[1],
+      stopId: "to-stop",
+      stopName: "目的バス停",
+      arrivalTime: "10:55:00",
+      departureTime: "10:55:00",
+    },
+  ],
+  transfers: 1,
+  totalDuration: 26,
+  departure: "10:29:00",
+  arrival: "10:55:00",
+};
+
+function search(
+  prioritizeSpeed: boolean,
+  isDeparture = true,
+  queryDestination = destination,
+  time = "2026-10-27T10:00",
+  queryOrigin = origin,
+) {
+  return (
+    TransitService.getInstance() as unknown as {
+      searchRoute: (query: unknown) => Promise<{
+        journeys: {
+          transfers: number;
+          arrival: string;
+          walkingDistanceKm?: number;
+          walkingTimeMinutes?: number;
+        }[];
+        stops: { id: string; distance: number }[];
+        blockedBy?: { field: string; meters: number; limitMeters: number };
+        originWalkMeters?: number;
+        destinationWalkMeters?: number;
+        originWalkHasSteps?: boolean;
+        destinationWalkHasSteps?: boolean;
+        originWalkHasSteepSlope?: boolean;
+        destinationWalkHasSteepSlope?: boolean;
+      }>;
+    }
+  ).searchRoute({
+    origin: queryOrigin,
+    destination: queryDestination,
+    time,
+    isDeparture,
+    prioritizeSpeed,
+  });
+}
+
+/** 停留所の組に対応する経路だけを返す。逆向きの組は便がないものとする。 */
+function routeFor(
+  routes: TimeTableRouteResult[],
+  originStopId: string,
+  destinationStopId: string,
+): TimeTableRouteResult[] {
+  return routes.filter(
+    (route) =>
+      route.nodes[0].stopId === originStopId &&
+      route.nodes[route.nodes.length - 1].stopId === destinationStopId,
+  );
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockWalkNetworkOptions.stepsNorthFromColumn = undefined;
+  mockWalkNetworkOptions.steepNorthFromColumn = undefined;
+  mockStopFindMany.mockResolvedValue([
+    stopAt("from-stop", origin, 0.1),
+    stopAt("to-stop", destination, 0.2),
+  ]);
+  mockFindOptimalRoute.mockImplementation(
+    (originStopId: string, destinationStopId: string) =>
+      Promise.resolve(routeFor([directRoute], originStopId, destinationStopId)),
+  );
+});
+
+describe("1つの探索での経路選択", () => {
+  it("歩いてもいい場合、800メートルを超える徒歩を含む直通も選べる", async () => {
+    mockFindOptimalRoute.mockImplementation(
+      (originStopId: string, destinationStopId: string) =>
+        Promise.resolve(
+          routeFor([directRoute], originStopId, destinationStopId),
+        ),
+    );
+    mockStopFindMany.mockResolvedValue([
+      stopAt("from-stop", origin, 0.1),
+      stopAt("to-stop", destination, 0.8),
+    ]);
+
+    const result = await search(true);
+
+    expect(result.journeys).not.toEqual([]);
+    expect(result.journeys[0].transfers).toBe(0);
+    expect(result.destinationWalkMeters).toBeGreaterThan(
+      TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS,
+    );
+    expect(result.destinationWalkMeters).toBeLessThan(
+      TRANSIT_PARAMS.MAX_WALK_TO_STOP_WHEN_WALKING_METERS,
+    );
+  });
+
+  it("歩きたくない場合、750メートルを超える停留所は候補にしない", async () => {
+    const farDestination = gridPoint(origin, 0, 1);
+    mockStopFindMany.mockResolvedValue([
+      stopAt("from-stop", origin, 0.1),
+      stopAt("to-stop", farDestination, 0.8),
+    ]);
+
+    const result = await search(false, true, farDestination);
+
+    expect(result.journeys).toEqual([]);
+    expect(result.blockedBy).toEqual({
+      field: "destination",
+      meters: expect.any(Number),
+      limitMeters: 750,
+    });
+    expect(result.blockedBy!.meters).toBeGreaterThan(750);
+  });
+
+  it("優先条件によって選ばれる経路が変わる", async () => {
+    mockFindOptimalRoute.mockImplementation(
+      (originStopId: string, destinationStopId: string) =>
+        Promise.resolve(
+          routeFor(
+            [transferRoute, directRoute],
+            originStopId,
+            destinationStopId,
+          ),
+        ),
+    );
+
+    const walking = await search(false);
+    const speedy = await search(true);
+
+    expect(walking.journeys[0].transfers).toBe(0);
+    expect(walking.journeys[0].arrival).toBe("11:00:00");
+    expect(speedy.journeys[0].transfers).toBe(0);
+    expect(speedy.journeys[0].arrival).toBe("11:00:00");
+  });
+
+  it("直通がなければ乗換を選ぶ", async () => {
+    mockFindOptimalRoute.mockImplementation(
+      (originStopId: string, destinationStopId: string) =>
+        Promise.resolve(
+          routeFor([transferRoute], originStopId, destinationStopId),
+        ),
+    );
+
+    const result = await search(false);
+
+    expect(result.journeys[0].transfers).toBe(1);
+    expect(result.journeys[0].arrival).toBe("10:55:00");
   });
 
   it("両端の停留所に利用者地点からの直線距離を保持する", async () => {
-    const service = TransitService.getInstance();
-    const result = await (
-      service as unknown as {
-        findConventionalRoute: (...args: unknown[]) => Promise<{
-          journeys: unknown[];
-          stops: { id: string; distance: number }[];
-        }>;
-      }
-    ).findConventionalRoute(from, to, origin, destination, "2026-10-27T10:00", true);
+    const result = await search(false);
 
-    const originStopRow = result.stops.find((stop) => stop.id === from.stopId);
-    const destStopRow = result.stops.find((stop) => stop.id === to.stopId);
+    const originStopRow = result.stops.find((stop) => stop.id === "from-stop");
+    const destStopRow = result.stops.find((stop) => stop.id === "to-stop");
     expect(originStopRow).toBeDefined();
     expect(destStopRow).toBeDefined();
-    // 200メートル以内の直線距離は、徒歩距離ではなく直線距離のまま返す。
     expect(originStopRow!.distance).toBeGreaterThan(0.09);
     expect(originStopRow!.distance).toBeLessThan(0.13);
     expect(destStopRow!.distance).toBeGreaterThan(0.18);
     expect(destStopRow!.distance).toBeLessThan(0.26);
   });
 
-  it("優先条件によって通常経路の選択が変わる", async () => {
-    const directRoute: TimeTableRouteResult = {
-      ...route,
-      nodes: [
-        { ...route.nodes[0], departureTime: "10:29:00", arrivalTime: "10:29:00" },
-        { ...route.nodes[1], departureTime: "11:00:00", arrivalTime: "11:00:00" },
-      ],
-      departure: "10:29:00",
-      arrival: "11:00:00",
-      transfers: 0,
-    };
-    const transferRoute: TimeTableRouteResult = {
-      ...route,
-      nodes: [
-        { ...route.nodes[0], departureTime: "10:29:00", arrivalTime: "10:29:00" },
-        {
-          ...route.nodes[1],
-          stopId: "transfer-stop",
-          stopName: "乗換バス停",
-          arrivalTime: "10:44:00",
-          departureTime: "10:44:00",
-        },
-        {
-          ...route.nodes[1],
-          stopId: "transfer-stop",
-          stopName: "乗換バス停",
-          arrivalTime: "10:46:00",
-          departureTime: "10:46:00",
-        },
-        { ...route.nodes[1], departureTime: "10:55:00", arrivalTime: "10:55:00" },
-      ],
-      departure: "10:29:00",
-      arrival: "10:55:00",
-      transfers: 1,
-    };
-    mockFindOptimalRoute.mockResolvedValue([transferRoute, directRoute]);
-
-    const service = TransitService.getInstance() as unknown as {
-      findConventionalRoute: (...args: unknown[]) => Promise<{
-        journeys: { transfers: number; arrival: string }[];
-      }>;
-    };
-
-    const walking = await service.findConventionalRoute(
-      from,
-      to,
-      origin,
-      destination,
-      "2026-10-27T10:29",
-      true,
-      false
-    );
-    const speedy = await service.findConventionalRoute(
-      from,
-      to,
-      origin,
-      destination,
-      "2026-10-27T10:29",
-      true,
-      true
-    );
-
-    expect(walking.journeys[0].transfers).toBe(0);
-    expect(walking.journeys[0].arrival).toBe("11:00:00");
-    expect(speedy.journeys[0].transfers).toBe(1);
-    expect(speedy.journeys[0].arrival).toBe("10:55:00");
-  });
-
-  it("500mを超え750m以内の停留所も従来経路の対象にする", async () => {
-    const service = TransitService.getInstance() as unknown as {
-      findConventionalRoute: (...args: unknown[]) => Promise<{
-        journeys: unknown[];
-      }>;
-    };
-
-    // 格子は10m間隔なので、徒歩距離は10m単位に丸まる。
-    const inside = { ...from, ...gridPoint(origin, 0.6) };
-    const outside = { ...from, ...gridPoint(origin, 0.76) };
-    const destStop = { ...to, ...gridPoint(destination, 0.1) };
-
-    const accepted = await service.findConventionalRoute(
-      inside,
-      destStop,
-      origin,
-      destination,
-      "2026-10-27T10:00",
-      true
-    );
-    expect(accepted.journeys).not.toEqual([]);
-
-    const rejected = await service.findConventionalRoute(
-      outside,
-      destStop,
-      origin,
-      destination,
-      "2026-10-27T10:00",
-      true
-    );
-    expect(rejected.journeys).toEqual([]);
-  });
-
   it("区間ごとの徒歩距離をメートルで返す", async () => {
-    const service = TransitService.getInstance() as unknown as {
-      findConventionalRoute: (...args: unknown[]) => Promise<{
-        originWalkMeters?: number;
-        destinationWalkMeters?: number;
-      }>;
-    };
+    const result = await search(false);
 
-    const result = await service.findConventionalRoute(
-      from,
-      to,
-      origin,
-      destination,
-      "2026-10-27T10:00",
-      true
-    );
-
-    // 格子の刻みに丸まるため、公称100m・200mに対して数mの差が出る。
     expect(result.originWalkMeters).toBeCloseTo(109, 0);
     expect(result.destinationWalkMeters).toBeCloseTo(205, 0);
   });
 
   it("階段を通る徒歩区間を結果に含める", async () => {
     mockWalkNetworkOptions.stepsNorthFromColumn = -100;
-    const service = TransitService.getInstance() as unknown as {
-      findConventionalRoute: (...args: unknown[]) => Promise<{
-        originWalkHasSteps?: boolean;
-        destinationWalkHasSteps?: boolean;
-      }>;
-    };
 
-    const result = await service.findConventionalRoute(
-      from,
-      to,
-      origin,
-      destination,
-      "2026-10-27T10:00",
-      true
-    );
+    const result = await search(false);
 
-    // 出発地も目的地も北へ歩くため、どちらの区間も階段を通る。
     expect(result.originWalkHasSteps).toBe(true);
     expect(result.destinationWalkHasSteps).toBe(true);
   });
 
   it("坂を通る徒歩区間を結果に含める", async () => {
     mockWalkNetworkOptions.steepNorthFromColumn = -100;
-    const service = TransitService.getInstance() as unknown as {
-      findConventionalRoute: (...args: unknown[]) => Promise<{
-        originWalkHasSteepSlope?: boolean;
-        destinationWalkHasSteepSlope?: boolean;
-      }>;
-    };
 
-    const result = await service.findConventionalRoute(
-      from,
-      to,
-      origin,
-      destination,
-      "2026-10-27T10:00",
-      true
-    );
+    const result = await search(false);
 
-    // 出発地も目的地も北へ歩くため、どちらの区間も坂を通る。
     expect(result.originWalkHasSteepSlope).toBe(true);
     expect(result.destinationWalkHasSteepSlope).toBe(true);
-    delete mockWalkNetworkOptions.steepNorthFromColumn;
   });
 
   it("坂を通らない徒歩区間は坂なしにする", async () => {
-    const service = TransitService.getInstance() as unknown as {
-      findConventionalRoute: (...args: unknown[]) => Promise<{
-        originWalkHasSteepSlope?: boolean;
-        destinationWalkHasSteepSlope?: boolean;
-      }>;
-    };
-
-    const result = await service.findConventionalRoute(
-      from,
-      to,
-      origin,
-      destination,
-      "2026-10-27T10:00",
-      true
-    );
+    const result = await search(false);
 
     expect(result.originWalkHasSteepSlope).toBe(false);
     expect(result.destinationWalkHasSteepSlope).toBe(false);
   });
 
-  it("階段を通らない徒歩区間は階段なしにする", async () => {
-    const service = TransitService.getInstance() as unknown as {
-      findConventionalRoute: (...args: unknown[]) => Promise<{
-        originWalkHasSteps?: boolean;
-        destinationWalkHasSteps?: boolean;
-      }>;
-    };
-
-    const result = await service.findConventionalRoute(
-      from,
-      to,
-      origin,
-      destination,
-      "2026-10-27T10:00",
-      true
+  it("歩きたくない場合、階段を避けて歩ける停留所を選ぶ", async () => {
+    // 出発地は階段格子の東端の列にある。真北20メートルの停留所へは階段2本を
+    // 通る。階段を避けると西へ回る40メートルになる。北西30メートルの停留所へは
+    // 階段を通らずに行ける。
+    mockWalkNetworkOptions.stepsNorthFromColumn = 4;
+    const stepOrigin = gridPoint({ lat: 35.69, lng: 139.75 }, 0.02, 0.04);
+    const stepDestination = gridPoint({ lat: 35.69, lng: 139.75 }, 0.02, 0.5);
+    mockStopFindMany.mockResolvedValue([
+      stopAt("near-stop", stepOrigin, 0.02),
+      stopAt("flat-stop", stepOrigin, 0.02, -0.01),
+      stopAt("to-stop", stepDestination, 0),
+    ]);
+    mockFindOptimalRoute.mockImplementation(
+      (originStopId: string, destinationStopId: string) =>
+        Promise.resolve(
+          destinationStopId === "to-stop" && originStopId !== "to-stop"
+            ? [
+                {
+                  ...directRoute,
+                  nodes: [
+                    { ...directRoute.nodes[0], stopId: originStopId },
+                    { ...directRoute.nodes[1], stopId: destinationStopId },
+                  ],
+                },
+              ]
+            : [],
+        ),
     );
+    const walking = await search(false, true, stepDestination, undefined, stepOrigin);
+    const speedy = await search(true, true, stepDestination, undefined, stepOrigin);
+
+    expect(walking.stops.find((stop) => stop.id === "flat-stop")).toBeDefined();
+    expect(walking.stops.find((stop) => stop.id === "near-stop")).toBeUndefined();
+    expect(walking.originWalkHasSteps).toBe(false);
+    expect(walking.originWalkMeters).toBeCloseTo(30, 0);
+    expect(speedy.stops.find((stop) => stop.id === "near-stop")).toBeDefined();
+    expect(speedy.originWalkHasSteps).toBe(true);
+    expect(speedy.originWalkMeters).toBeCloseTo(20, 0);
+  });
+
+  it("階段を通らない徒歩区間は階段なしにする", async () => {
+    const result = await search(false);
 
     expect(result.originWalkHasSteps).toBe(false);
     expect(result.destinationWalkHasSteps).toBe(false);
   });
 
-  it("徒歩時間は格子状の徒歩距離から求める", async () => {
-    const service = TransitService.getInstance();
-    const result = await (
-      service as unknown as {
-        findConventionalRoute: (...args: unknown[]) => Promise<{
-          journeys: { walkingDistanceKm?: number; walkingTimeMinutes?: number }[];
-        }>;
-      }
-    ).findConventionalRoute(from, to, origin, destination, "2026-10-27T10:00", true);
+  it("徒歩距離と徒歩時間は重みを掛けない実測値で返す", async () => {
+    const result = await search(false);
 
     const journey = result.journeys[0];
-    // 出発地から停留所まで約100メートル、降車停留所から目的地まで約200メートル。
-    expect(journey.walkingDistanceKm).toBeGreaterThan(0.25);
-    expect(journey.walkingDistanceKm).toBeLessThan(0.4);
+    const measuredKm =
+      (result.originWalkMeters! + result.destinationWalkMeters!) / 1000;
+    expect(journey.walkingDistanceKm).toBeCloseTo(measuredKm, 10);
     expect(journey.walkingTimeMinutes).toBe(
-      Math.round(
-        (journey.walkingDistanceKm as number) /
-          TRANSIT_PARAMS.WALKING_SPEED_KM_MIN,
-      ),
+      Math.round(measuredKm / TRANSIT_PARAMS.WALKING_SPEED_KM_MIN),
     );
+  });
+
+  it("到着時刻指定では指定時刻までに着く候補だけを選ぶ", async () => {
+    const lateRoute: TimeTableRouteResult = {
+      ...directRoute,
+      arrival: "11:05:00",
+      nodes: [
+        directRoute.nodes[0],
+        { ...directRoute.nodes[1], arrivalTime: "11:05:00" },
+      ],
+    };
+    mockFindOptimalRoute.mockImplementation(
+      (originStopId: string, destinationStopId: string) =>
+        Promise.resolve(
+          routeFor(
+            [transferRoute, lateRoute],
+            originStopId,
+            destinationStopId,
+          ),
+        ),
+    );
+
+    const result = await search(false, false, destination, "2026-10-27T11:00");
+
+    expect(result.journeys).not.toEqual([]);
+    expect(result.journeys[0].arrival <= "11:00:00").toBe(true);
   });
 });

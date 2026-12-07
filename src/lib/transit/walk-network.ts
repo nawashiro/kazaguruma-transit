@@ -101,8 +101,8 @@ const EARTH_RADIUS_KM = 6371;
 const SNAP_CELL_DEGREES = 0.001;
 
 /**
- * 階段1本ぶんの探索上の重み（キロメートル）。同じ距離の経路があれば階段を
- * 通らない方を選ぶために足す。表示する距離には含めない。
+ * 階段1本ぶんの探索上の重み（キロメートル）の既定値。同じ距離の経路が
+ * あれば階段を通らない方を選ぶために足す。表示する距離には含めない。
  */
 const STEPS_PENALTY_KM = 1e-6;
 
@@ -489,6 +489,11 @@ export interface WalkSearchOptions {
   limitKm?: number;
   /** 経路を復元するために直前のノードを記録する。 */
   trackPrevious?: boolean;
+  /**
+   * 階段1本を何キロメートルの迂回と等しいと見るか。大きいほど長い迂回を
+   * してでも階段を避ける。省略時は同じ長さのタイブレークに必要な最小値。
+   */
+  stepPenaltyKm?: number;
 }
 
 export interface WalkSearchResult {
@@ -522,9 +527,9 @@ interface RelaxedSearch {
  * 接続区間を初期距離に含めるため、返る距離は利用者の地点からの距離になる。
  * 種の距離が同じノードで競合するときは、先に現れた種を残す。
  *
- * 経路の選択は階段1本につき`STEPS_PENALTY_KM`を足した費用で行う。距離が
- * 同じなら階段を通らない経路が選ばれる。返す`distances`は実際の距離なので、
- * ペナルティは表示へ流れない。打ち切りも実際の距離で判定する。
+ * 経路の選択は階段1本につき`options.stepPenaltyKm`（省略時は既定値）を
+ * 足した費用で行う。返す`distances`は実際の距離なので、ペナルティは表示へ
+ * 流れない。打ち切りも実際の距離で判定する。
  */
 function relaxFromSources(
   graph: WalkGraph,
@@ -533,6 +538,7 @@ function relaxFromSources(
 ): RelaxedSearch {
   const nodeCount = graph.latitude.length;
   const limitKm = options.limitKm ?? Number.POSITIVE_INFINITY;
+  const stepPenaltyKm = options.stepPenaltyKm ?? STEPS_PENALTY_KM;
   const distances = new Float64Array(nodeCount).fill(Number.POSITIVE_INFINITY);
   const costs = new Float64Array(nodeCount).fill(Number.POSITIVE_INFINITY);
   const owners = new Int32Array(nodeCount).fill(-1);
@@ -564,7 +570,7 @@ function relaxFromSources(
       const target = graph.targets[edge];
       const nextDistance = distances[node] + graph.weights[edge];
       const nextCost =
-        cost + graph.weights[edge] + STEPS_PENALTY_KM * graph.steps[edge];
+        cost + graph.weights[edge] + stepPenaltyKm * graph.steps[edge];
       if (nextDistance > limitKm) {
         continue;
       }
@@ -656,12 +662,19 @@ export interface PreparedWalk {
  * 起点から1回だけ探索し、複数の到着点までの距離を読めるようにする。
  * 停留所79件の距離を求めるのに、停留所ごとの探索をしないため。
  */
-export function prepareWalkSearch(graph: WalkGraph, from: LatLng): PreparedWalk {
+export function prepareWalkSearch(
+  graph: WalkGraph,
+  from: LatLng,
+  options: Pick<WalkSearchOptions, "stepPenaltyKm"> = {},
+): PreparedWalk {
   const snap = snapToNetwork(graph, from);
   return {
     from,
     snap,
-    search: searchFrom(graph, snap.node, { trackPrevious: true }),
+    search: searchFrom(graph, snap.node, {
+      trackPrevious: true,
+      ...options,
+    }),
   };
 }
 

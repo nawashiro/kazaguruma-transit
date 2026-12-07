@@ -3,13 +3,62 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import type { Location } from "@/types/core";
 import Button from "@/components/ui/Button";
-import { hasWalkWarning } from "@/lib/transit/walk-access-level";
+import {
+  OUTSIDE_SERVICE_AREA_WARNING,
+  WALK_TOO_FAR_WARNING,
+  isOutsideServiceArea,
+  walkAccessLevel,
+} from "@/lib/transit/walk-access-level";
 import { WalkWarning } from "./WalkDistance";
 
 export interface LocationSelectionProps {
   selectedLocation?: Location | null;
   onEdit?: () => void;
   validationError?: string;
+}
+
+function tooFarWarning(location: Location): string | null {
+  if (isOutsideServiceArea(location)) {
+    return null;
+  }
+  if (location.walkMeters === undefined) {
+    return null;
+  }
+  return walkAccessLevel(location.walkMeters) === "tooFar"
+    ? WALK_TOO_FAR_WARNING
+    : null;
+}
+
+/**
+ * 確定済みの地点に出す警告。範囲外と遠さは同じ地点へ同時に出さないため、
+ * ここで1つに絞ってから描く。
+ */
+function SelectedLocationWarnings({ location }: { location: Location }) {
+  if (isOutsideServiceArea(location)) {
+    return (
+      <>
+        <span className="badge badge-lg whitespace-nowrap badge-neutral">
+          {OUTSIDE_SERVICE_AREA_WARNING.badge}
+        </span>
+        <span role="alert" className="mt-1 block text-base">
+          {OUTSIDE_SERVICE_AREA_WARNING.description}
+        </span>
+      </>
+    );
+  }
+
+  const warning = tooFarWarning(location);
+  if (warning === null) {
+    return <WalkWarning walkMeters={location.walkMeters} />;
+  }
+  return (
+    <>
+      <WalkWarning walkMeters={location.walkMeters} />
+      <span role="alert" className="mt-1 block text-base font-medium">
+        {warning}
+      </span>
+    </>
+  );
 }
 
 export default function LocationFieldset({
@@ -35,11 +84,15 @@ export default function LocationFieldset({
         {selectedLocation ? (
           <>
             <p data-selected-location tabIndex={-1} data-testid={testId} className="min-w-0 break-words text-base focus-visible:outline-2 focus-visible:outline-offset-2">
-              {selectedLocation.address || `緯度: ${selectedLocation.lat.toFixed(6)}, 経度: ${selectedLocation.lng.toFixed(6)}`}
-              {hasWalkWarning(selectedLocation.walkMeters) && (
-                <span className="ml-2 inline-block">
-                  <WalkWarning walkMeters={selectedLocation.walkMeters} />
-                </span>
+              {selectedLocation.address?.trim() ? (
+                <>
+                  {selectedLocation.address}
+                  <span className="ml-2 inline-block">
+                    <SelectedLocationWarnings location={selectedLocation} />
+                  </span>
+                </>
+              ) : (
+                <SelectedLocationWarnings location={selectedLocation} />
               )}
             </p>
             <p className="min-w-0 text-base"><Button onClick={onEdit}>なおす</Button></p>

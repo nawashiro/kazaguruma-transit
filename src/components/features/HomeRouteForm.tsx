@@ -21,6 +21,10 @@ import { SITE_DESCRIPTION } from "@/lib/site/site-description";
 import type { RouteDestinationCategory } from "@/types/route-destinations";
 import { logger } from "@/utils/logger";
 import { markSearchStart, track } from "@/lib/analytics/tracking";
+import { isUnsearchablePlace } from "@/lib/transit/walk-access-level";
+
+const UNSEARCHABLE_MESSAGE =
+  "経路を検索できない地点があります。地点を選び直してください。";
 
 /**
  * 施設詳細は徒歩距離を目的地のJSONへ載せて渡す。載っていないときは距離を
@@ -99,7 +103,15 @@ export default function HomeRouteForm({
     }
   };
 
+  const unsearchable =
+    (selectedOrigin !== null && isUnsearchablePlace(selectedOrigin)) ||
+    (selectedDestination !== null && isUnsearchablePlace(selectedDestination));
+
   const validateSearch = (event: FormEvent<HTMLFormElement>) => {
+    if (unsearchable) {
+      event.preventDefault();
+      return;
+    }
     if (!selectedOrigin || !selectedDestination) {
       event.preventDefault();
       track("validation_failed", {
@@ -149,7 +161,12 @@ export default function HomeRouteForm({
               </label>
             ))}
           </fieldset>
-          <Button type="submit" testId="search-route">経路を検索</Button>
+          {unsearchable && (
+            <p role="alert" className="text-base font-medium">
+              {UNSEARCHABLE_MESSAGE}
+            </p>
+          )}
+          <Button type="submit" testId="search-route" disabled={unsearchable}>経路を検索</Button>
         </form>
         <SiteNotice />
         <p className="ruby-text text-base"><a href="https://kazaguruma.bus-go.com/sp/sp-busgo.php" target="_blank" rel="noopener noreferrer" className="link">最新の運行情報はこちら【千代田区公式】</a></p>

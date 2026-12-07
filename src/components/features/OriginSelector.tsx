@@ -37,7 +37,9 @@ export default function OriginSelector({ onOriginSelected, selectedLocation, onE
       const location: Location = { lat: position.coords.latitude, lng: position.coords.longitude };
       try {
         const result = await reverseGeocoding(location.lat, location.lng);
-        if (result.location?.address) location.address = result.location.address;
+        const resolved = result.location;
+        if (resolved?.address) location.address = resolved.address;
+        if (resolved?.walkMeters !== undefined) location.walkMeters = resolved.walkMeters;
       } finally {
         setLoading(false);
       }

@@ -37,7 +37,9 @@ export default function OriginSelector({ onOriginSelected, selectedLocation, onE
       const location: Location = { lat: position.coords.latitude, lng: position.coords.longitude };
       try {
         const result = await reverseGeocoding(location.lat, location.lng);
-        if (result.location?.address) location.address = result.location.address;
+        const resolved = result.location;
+        if (resolved?.address) location.address = resolved.address;
+        if (resolved?.walkMeters !== undefined) location.walkMeters = resolved.walkMeters;
       } finally {
         setLoading(false);
       }
@@ -51,7 +53,13 @@ export default function OriginSelector({ onOriginSelected, selectedLocation, onE
   };
 
   return (
-    <LocationFieldset label="出発地" selectedLocation={selectedLocation} onEdit={onEdit} testId="selected-origin">
+    <LocationFieldset
+      label="出発地"
+      selectedLocation={selectedLocation}
+      onEdit={onEdit}
+      testId="selected-origin"
+      unknownAddressLabel="現在地（住所を特定できません）"
+    >
       <form onSubmit={async event => { event.preventDefault(); await search(); }} className="space-y-4 min-w-0">
         <InputField label="出発地" placeholder="千代田区役所" value={query}
           onChange={event => setQuery(event.target.value)} disabled={loading} testId="address-input" required

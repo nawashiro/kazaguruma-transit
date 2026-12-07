@@ -72,6 +72,38 @@ jest.mock("../OriginSelector", () => function OriginSelector({
         type="button"
         onClick={() =>
           onOriginSelected({
+            lat: 35.6865,
+            lng: 139.7589,
+            address: "遠い出発地",
+            walkMeters: 939,
+          })
+        }
+      >
+        遠い出発地を選ぶ
+      </button>
+      <button
+        type="button"
+        onClick={() => onOriginSelected({ lat: 35.66, lng: 139.7, address: "" })}
+      >
+        範囲外の出発地を選ぶ
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          onOriginSelected({
+            lat: 35.694,
+            lng: 139.753,
+            address: "近い出発地",
+            walkMeters: 320,
+          })
+        }
+      >
+        近い出発地を選ぶ
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          onOriginSelected({
             lat: 35.6826,
             lng: 139.7424,
             address: "隼町",
@@ -218,6 +250,7 @@ describe("HomeRouteForm", () => {
     const confirmed = screen.getByTestId("selected-destination");
     expect(confirmed).toHaveTextContent("皇居三の丸尚蔵館");
     expect(confirmed).toHaveAttribute("data-walk-meters", "963");
+    expect(screen.getByRole("button", { name: "経路を検索" })).toBeDisabled();
   });
 
   it("徒歩距離のない目的地でも確定済みとして扱う", () => {
@@ -367,3 +400,82 @@ describe("HomeRouteForm", () => {
 function destinationParam(): string {
   return "destination_0f05_id";
 }
+
+describe("経路検索できない地点", () => {
+  function submitBlocked(): boolean {
+    return fireEvent.submit(searchForm()) === false;
+  }
+
+  it("遠すぎる出発地では経路検索を送らず、理由を示す", () => {
+    render(<HomeRouteForm routeDestinations={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "目的地を選ぶ" }));
+    fireEvent.click(screen.getByRole("button", { name: "遠い出発地を選ぶ" }));
+
+    expect(submitBlocked()).toBe(true);
+    expect(markSearchStartMock).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "経路を検索" })).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "経路を検索できない地点があります。地点を選び直してください。",
+    );
+  });
+
+  it("範囲外の出発地でも経路検索を送らない", () => {
+    render(<HomeRouteForm routeDestinations={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "目的地を選ぶ" }));
+    fireEvent.click(screen.getByRole("button", { name: "範囲外の出発地を選ぶ" }));
+
+    expect(submitBlocked()).toBe(true);
+    expect(markSearchStartMock).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "経路を検索" })).toBeDisabled();
+  });
+
+  it("963mの目的地では経路検索を送らない", () => {
+    render(
+      <HomeRouteForm
+        routeDestinations={[]}
+        initialDestination={{
+          lat: 35.6865,
+          lng: 139.7589,
+          address: "皇居三の丸尚蔵館",
+          walkMeters: 963,
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "出発地を選ぶ" }));
+
+    expect(submitBlocked()).toBe(true);
+    expect(markSearchStartMock).not.toHaveBeenCalled();
+  });
+
+  it("地点を選び直すと経路検索を送れるようになる", () => {
+    render(<HomeRouteForm routeDestinations={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "目的地を選ぶ" }));
+    fireEvent.click(screen.getByRole("button", { name: "遠い出発地を選ぶ" }));
+    expect(screen.getByRole("button", { name: "経路を検索" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "近い出発地を選ぶ" }));
+
+    expect(screen.getByRole("button", { name: "経路を検索" })).toBeEnabled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(fireEvent.submit(searchForm())).toBe(true);
+    expect(markSearchStartMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("750mちょうどの地点は経路検索を送れる", () => {
+    render(
+      <HomeRouteForm
+        routeDestinations={[]}
+        initialDestination={{
+          lat: 35.6865,
+          lng: 139.7589,
+          address: "境界の目的地",
+          walkMeters: 750,
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "出発地を選ぶ" }));
+
+    expect(screen.getByRole("button", { name: "経路を検索" })).toBeEnabled();
+    expect(fireEvent.submit(searchForm())).toBe(true);
+  });
+});

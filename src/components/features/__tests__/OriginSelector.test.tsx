@@ -118,8 +118,34 @@ describe("OriginSelector", () => {
     mockFetch.mockRejectedValueOnce(new Error("offline"));
     render(<Selector />);
     fireEvent.click(screen.getByRole("button", { name: "端末のGPSを許可する" }));
-    expect(await screen.findByTestId("selected-origin")).toHaveTextContent(/35\.68.*139\.76/);
+    const selected = await screen.findByTestId("selected-origin");
+    expect(selected).toHaveTextContent("現在地（住所を特定できません）");
+    expect(selected).not.toHaveTextContent(/35\.68/);
+    expect(selected).not.toHaveTextContent(/139\.76/);
+    expect(selected).toHaveTextContent("千代田区の範囲外");
     expect(screen.getByRole("button", { name: "なおす" })).toBeInTheDocument();
+  });
+
+  it("逆引きの住所と徒歩距離を確定した出発地へ引き継ぐ", async () => {
+    mockGeolocation.getCurrentPosition.mockImplementation(success => success({ coords: { latitude: 35.68, longitude: 139.76 } }));
+    mockFetch.mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, location: { lat: 35.68, lng: 139.76, address: "GPS住所", walkMeters: 537 } }) });
+    render(<Selector />);
+    fireEvent.click(screen.getByRole("button", { name: "端末のGPSを許可する" }));
+    const selected = await screen.findByTestId("selected-origin");
+    expect(selected).toHaveTextContent("GPS住所");
+    expect(selected).toHaveTextContent("バス停から遠い");
+    expect(selected).not.toHaveTextContent("千代田区の範囲外");
+    expect(selected).not.toHaveTextContent("537m");
+  });
+
+  it("逆引きで遠すぎる距離が返れば遠すぎの警告文を出す", async () => {
+    mockGeolocation.getCurrentPosition.mockImplementation(success => success({ coords: { latitude: 35.68, longitude: 139.76 } }));
+    mockFetch.mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, location: { lat: 35.68, lng: 139.76, address: "GPS住所", walkMeters: 939 } }) });
+    render(<Selector />);
+    fireEvent.click(screen.getByRole("button", { name: "端末のGPSを許可する" }));
+    const selected = await screen.findByTestId("selected-origin");
+    expect(selected).toHaveTextContent("バス停から遠すぎ");
+    expect(selected).toHaveTextContent("ここから行くには遠すぎます！");
   });
 
   it("GPS拒否後も名前検索と入力内容を利用できる", async () => {

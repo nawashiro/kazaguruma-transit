@@ -8,7 +8,7 @@
 ## 2. 確定済み地点の表示と警告
 
 - [x] 2.1 `src/components/features/LocationFieldset.tsx` で、住所が無いときの表記から緯度と経度を外す。範囲外の地点には「千代田区の範囲外」のバッジと警告文を、遠すぎる地点には「バス停から遠すぎ」のバッジと「ここから行くには遠すぎます！」を、バッジの直下に `role="alert"` で出す。`src/components/features/__tests__/LocationFieldset.test.tsx` に、963mで警告文が出ること、537mで出ないこと、住所も距離も無い地点で範囲外の警告が出て遠さの警告が出ないこと、緯度と経度を出さないことを追加して通す。
-- [x] 2.2 `src/components/features/OriginSelector.tsx` のGPS取得で、逆引きの応答から住所と徒歩距離の両方を写す。住所が無ければ「現在地（住所を特定できません）」を地点の表記にする。`src/components/features/__tests__/OriginSelector.test.tsx` の「逆引きだけが失敗しても取得済み座標を確定する」を、住所ではなく「現在地（住所を特定できません）」と範囲外の警告を確かめる形へ書き換え、距離を引き継ぐ場合のテストを足す。
+- [x] 2.2 `src/components/features/OriginSelector.tsx` のGPS取得で、逆引きの応答から住所と徒歩距離の両方を写す。住所が無ければ住所を表示せず、範囲外の警告だけで示す。`src/components/features/__tests__/OriginSelector.test.tsx` の「逆引きだけが失敗しても取得済み座標を確定する」を、住所も緯度と経度も出さず範囲外の警告が出ることを確かめる形へ書き換え、距離を引き継ぐ場合のテストを足す。
 - [x] 2.3 `src/components/features/LocationSuggestions.tsx` で、施設一覧から選んだ地点に施設の徒歩距離を写す。`src/components/features/__tests__/LocationSuggestions.test.tsx` に、535mの施設を選ぶと確定した地点が徒歩距離535を持つことを追加して通す。徒歩距離を持たない施設を選んでも範囲外の警告が出ないことを併せて確かめる。
 
 ## 3. 経路検索できない地点での抑止

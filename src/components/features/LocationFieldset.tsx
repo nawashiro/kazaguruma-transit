@@ -15,14 +15,7 @@ export interface LocationSelectionProps {
   selectedLocation?: Location | null;
   onEdit?: () => void;
   validationError?: string;
-  /**
-   * 住所を持たない地点の表記。地点そのものに文言を持たせると、住所の不在を
-   * 範囲外の印として使えなくなるため、表示の都合として受け取る。
-   */
-  unknownAddressLabel?: string;
 }
-
-const DEFAULT_UNKNOWN_ADDRESS_LABEL = "住所を特定できません";
 
 function tooFarWarning(location: Location): string | null {
   if (isOutsideServiceArea(location)) {
@@ -69,7 +62,7 @@ function SelectedLocationWarnings({ location }: { location: Location }) {
 }
 
 export default function LocationFieldset({
-  label, selectedLocation, onEdit, children, testId, unknownAddressLabel,
+  label, selectedLocation, onEdit, children, testId,
 }: LocationSelectionProps & { label: string; children: ReactNode; testId: string }) {
   const fieldset = useRef<HTMLFieldSetElement>(null);
   const previous = useRef(selectedLocation);
@@ -91,10 +84,16 @@ export default function LocationFieldset({
         {selectedLocation ? (
           <>
             <p data-selected-location tabIndex={-1} data-testid={testId} className="min-w-0 break-words text-base focus-visible:outline-2 focus-visible:outline-offset-2">
-              {selectedLocation.address || unknownAddressLabel || DEFAULT_UNKNOWN_ADDRESS_LABEL}
-              <span className="ml-2 inline-block">
+              {selectedLocation.address?.trim() ? (
+                <>
+                  {selectedLocation.address}
+                  <span className="ml-2 inline-block">
+                    <SelectedLocationWarnings location={selectedLocation} />
+                  </span>
+                </>
+              ) : (
                 <SelectedLocationWarnings location={selectedLocation} />
-              </span>
+              )}
             </p>
             <p className="min-w-0 text-base"><Button onClick={onEdit}>なおす</Button></p>
           </>

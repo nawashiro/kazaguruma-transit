@@ -151,9 +151,12 @@ describe("確定済み地点の警告", () => {
     expect(confirmed).not.toHaveTextContent("経度");
   });
 
-  it("住所を知らせられない地点には、その旨の表記を出す", () => {
+  it("住所が無い地点は、その旨の文言を出さずバッジだけで示す", () => {
     renderSelected({ lat: 35.66, lng: 139.7 }, "出発地");
 
-    expect(screen.getByTestId("selected")).toHaveTextContent("住所を特定できません");
+    const confirmed = screen.getByTestId("selected");
+    expect(confirmed).toHaveTextContent("千代田区の範囲外");
+    expect(confirmed).not.toHaveTextContent("住所を特定できません");
+    expect(confirmed).not.toHaveTextContent("現在地");
   });
 });

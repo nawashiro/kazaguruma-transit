@@ -53,13 +53,7 @@ export default function OriginSelector({ onOriginSelected, selectedLocation, onE
   };
 
   return (
-    <LocationFieldset
-      label="出発地"
-      selectedLocation={selectedLocation}
-      onEdit={onEdit}
-      testId="selected-origin"
-      unknownAddressLabel="現在地（住所を特定できません）"
-    >
+    <LocationFieldset label="出発地" selectedLocation={selectedLocation} onEdit={onEdit} testId="selected-origin">
       <form onSubmit={async event => { event.preventDefault(); await search(); }} className="space-y-4 min-w-0">
         <InputField label="出発地" placeholder="千代田区役所" value={query}
           onChange={event => setQuery(event.target.value)} disabled={loading} testId="address-input" required

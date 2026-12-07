@@ -119,10 +119,10 @@ describe("OriginSelector", () => {
     render(<Selector />);
     fireEvent.click(screen.getByRole("button", { name: "端末のGPSを許可する" }));
     const selected = await screen.findByTestId("selected-origin");
-    expect(selected).toHaveTextContent("現在地（住所を特定できません）");
+    expect(selected).toHaveTextContent("千代田区の範囲外");
+    expect(selected).not.toHaveTextContent("住所を特定できません");
     expect(selected).not.toHaveTextContent(/35\.68/);
     expect(selected).not.toHaveTextContent(/139\.76/);
-    expect(selected).toHaveTextContent("千代田区の範囲外");
     expect(screen.getByRole("button", { name: "なおす" })).toBeInTheDocument();
   });
 

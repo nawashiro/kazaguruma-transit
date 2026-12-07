@@ -1,8 +1,5 @@
 /** @jest-environment node */
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import sharp from "sharp";
 
 import type { LocationAccessSheetRequest } from "../location-access-request";
@@ -13,7 +10,6 @@ import {
   locationSheetMapInput,
   renderLocationAccessSheet,
 } from "../location-sheet";
-import { resolvePrintFontDirectory } from "../font-paths";
 import {
   colourSpaces,
   imagePlacements,
@@ -25,22 +21,14 @@ import {
   textTopPt,
 } from "../test-support/pdf-inspect";
 import { LOCATION_SHEET_BODY_SIZE } from "../location-sheet";
+import {
+  printFontsAvailable,
+  printFontsDirectory,
+} from "../test-support/print-fonts";
 
-const directory = resolvePrintFontDirectory(
-  { DATA_STATE_DIR: process.env.DATA_STATE_DIR },
-  process.cwd(),
-);
+const directory = printFontsDirectory();
 
-function fontsAvailable(): boolean {
-  try {
-    readFileSync(join(directory, "BIZUDGothic-Regular.ttf"));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-const describeIfFonts = fontsAvailable() ? describe : describe.skip;
+const describeIfFonts = printFontsAvailable(directory) ? describe : describe.skip;
 
 const tileFetcher = () => ({
   tile: async () =>

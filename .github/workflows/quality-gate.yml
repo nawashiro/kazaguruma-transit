@@ -66,6 +66,9 @@ jobs:
       - name: Prepare OSM artifacts
         run: DATA_STATE_DIR=.jest/state npx tsx scripts/prepare-data.ts
 
+      - name: Prepare print fonts
+        run: DATA_STATE_DIR=.jest/state npx tsx scripts/prepare-print-fonts.ts
+
       - name: Run Jest unit suites
         run: npm run test:unit:ci
 

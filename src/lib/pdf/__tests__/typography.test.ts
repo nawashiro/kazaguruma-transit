@@ -1,12 +1,8 @@
 /** @jest-environment node */
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import PDFDocument from "pdfkit";
 
 import { loadPrintFonts } from "../font-set";
-import { resolvePrintFontDirectory } from "../font-paths";
 import { GLYPH_PLACEHOLDER } from "../icons";
 import {
   SHEET_BODY_SIZE,
@@ -15,25 +11,19 @@ import {
 } from "../route-sheet";
 import { paragraph, paragraphHeight, toFonts } from "../typography";
 import { extractText, textBottomPt } from "../test-support/pdf-inspect";
+import {
+  printFontsAvailable,
+  printFontsDirectory,
+} from "../test-support/print-fonts";
 import { SHEET_HEIGHT } from "../route-sheet";
 
-const directory = resolvePrintFontDirectory(
-  { DATA_STATE_DIR: process.env.DATA_STATE_DIR },
-  process.cwd(),
-);
+const directory = printFontsDirectory();
 
-function fontsAvailable(): boolean {
-  try {
-    readFileSync(join(directory, "BIZUDGothic-Bold.ttf"));
-    return true;
-  } catch {
-    return false;
-  }
-}
+const describeIfFonts = printFontsAvailable(directory) ? describe : describe.skip;
 
-const describeIfFonts = fontsAvailable() ? describe : describe.skip;
-
-const fonts = fontsAvailable() ? toFonts(loadPrintFonts(directory)) : undefined;
+const fonts = printFontsAvailable(directory)
+  ? toFonts(loadPrintFonts(directory))
+  : undefined;
 const WIDTH = SHEET_WIDTH - SHEET_MARGIN * 2;
 
 /** 段落を組み、PDFの内容と組んだ後の高さを返す。 */

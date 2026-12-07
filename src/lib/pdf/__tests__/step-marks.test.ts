@@ -1,27 +1,15 @@
 /** @jest-environment node */
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { loadPrintFonts } from "../font-set";
-import { resolvePrintFontDirectory } from "../font-paths";
 import { STEP_BOX, STEP_DIGIT_HEIGHT, stepMarkPath } from "../step-marks";
+import {
+  printFontsAvailable,
+  printFontsDirectory,
+} from "../test-support/print-fonts";
 
-const directory = resolvePrintFontDirectory(
-  { DATA_STATE_DIR: process.env.DATA_STATE_DIR },
-  process.cwd(),
-);
+const directory = printFontsDirectory();
 
-function fontsAvailable(): boolean {
-  try {
-    readFileSync(join(directory, "BIZUDGothic-Bold.ttf"));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-const describeIfFonts = fontsAvailable() ? describe : describe.skip;
+const describeIfFonts = printFontsAvailable(directory) ? describe : describe.skip;
 
 /** パス文字列の座標を読む。`M`・`L`・`Q`・`C`の数字をすべて拾う。 */
 function coordinates(data: string): Array<[number, number]> {
@@ -46,7 +34,11 @@ function boundsOf(data: string): { minX: number; minY: number; maxX: number; max
 }
 
 describeIfFonts("stepMarkPath", () => {
-  const fonts = loadPrintFonts(directory);
+  let fonts: ReturnType<typeof loadPrintFonts>;
+
+  beforeAll(() => {
+    fonts = loadPrintFonts(directory);
+  });
 
   it("1と4の輪郭を24×24の箱の内側に置く", () => {
     for (const step of [1, 4]) {
@@ -91,7 +83,11 @@ describeIfFonts("stepMarkPath", () => {
 });
 
 describeIfFonts("stepMarkPathの受け付ける番号", () => {
-  const fonts = loadPrintFonts(directory);
+  let fonts: ReturnType<typeof loadPrintFonts>;
+
+  beforeAll(() => {
+    fonts = loadPrintFonts(directory);
+  });
 
   it("1以上の整数を受け付ける", () => {
     expect(stepMarkPath(fonts.primaryBold, 1)).toContain("M");

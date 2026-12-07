@@ -1,12 +1,8 @@
 /** @jest-environment node */
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import sharp from "sharp";
 
 import { renderRouteSheet, truncateMemo } from "../route-sheet";
-import { resolvePrintFontDirectory } from "../font-paths";
 import {
   altTexts,
   catalogEntry,
@@ -25,22 +21,14 @@ import {
 } from "../test-support/pdf-inspect";
 import { SHEET_BODY_SIZE, SHEET_HEIGHT, SHEET_MARGIN } from "../route-sheet";
 import type { GeneratePdfRequest } from "../request";
+import {
+  printFontsAvailable,
+  printFontsDirectory,
+} from "../test-support/print-fonts";
 
-const directory = resolvePrintFontDirectory(
-  { DATA_STATE_DIR: process.env.DATA_STATE_DIR },
-  process.cwd(),
-);
+const directory = printFontsDirectory();
 
-function fontsAvailable(): boolean {
-  try {
-    readFileSync(join(directory, "BIZUDGothic-Regular.ttf"));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-const describeIfFonts = fontsAvailable() ? describe : describe.skip;
+const describeIfFonts = printFontsAvailable(directory) ? describe : describe.skip;
 
 const base: GeneratePdfRequest = {
   originStop: {

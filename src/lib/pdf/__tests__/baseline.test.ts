@@ -1,32 +1,19 @@
 /** @jest-environment node */
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { drawRunsOnBaseline } from "../baseline";
 import { loadPrintFonts } from "../font-set";
-import { resolvePrintFontDirectory } from "../font-paths";
 import { splitRuns } from "../text-runs";
 import { extractText } from "../test-support/pdf-inspect";
+import {
+  printFontsAvailable,
+  printFontsDirectory,
+} from "../test-support/print-fonts";
 
 import PDFDocument from "pdfkit";
 
-const directory = resolvePrintFontDirectory(
-  { DATA_STATE_DIR: process.env.DATA_STATE_DIR },
-  process.cwd(),
-);
+const directory = printFontsDirectory();
 
-function available(): boolean {
-  try {
-    readFileSync(join(directory, "BIZUDGothic-Regular.ttf"));
-    readFileSync(join(directory, "NotoSansCJKjp-Regular.otf"));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-const describeIfFonts = available() ? describe : describe.skip;
+const describeIfFonts = printFontsAvailable(directory) ? describe : describe.skip;
 
 /** 文書を作り、バイト列を返す。 */
 async function renderDocument(): Promise<Buffer> {

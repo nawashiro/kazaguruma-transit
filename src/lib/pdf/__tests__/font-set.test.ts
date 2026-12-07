@@ -1,28 +1,16 @@
 /** @jest-environment node */
 
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { loadPrintFonts, PRINT_FONT_LABELS } from "../font-set";
-import { resolvePrintFontDirectory } from "../font-paths";
+import { loadPrintFonts } from "../font-set";
+import {
+  printFontsAvailable,
+  printFontsDirectory,
+} from "../test-support/print-fonts";
 
-const directory = resolvePrintFontDirectory(
-  { DATA_STATE_DIR: process.env.DATA_STATE_DIR },
-  process.cwd(),
-);
+const directory = printFontsDirectory();
 
-function available(): boolean {
-  try {
-    for (const label of PRINT_FONT_LABELS) {
-      readFileSync(join(directory, label.fileName));
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-const describeIfFonts = available() ? describe : describe.skip;
+const describeIfFonts = printFontsAvailable(directory) ? describe : describe.skip;
 
 describeIfFonts("loadPrintFonts", () => {
   it("3本を読み、主書体と副書体を分けて返す", () => {

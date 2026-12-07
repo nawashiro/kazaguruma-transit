@@ -153,6 +153,16 @@ interface TransferInfo {
   walkingTimeMinutes: number;
 }
 
+/** 0時からの経過秒。小数を含む。 */
+function secondsSinceMidnight(date: Date): number {
+  return (
+    date.getHours() * 3600 +
+    date.getMinutes() * 60 +
+    date.getSeconds() +
+    date.getMilliseconds() / 1000
+  );
+}
+
 /** 乗り換えの待ち時間の合計（分）。乗り換えがなければ0。 */
 function transferWaitMinutesOf(route: TimeTableRouteResult): number {
   if (route.transfers === 0 || route.nodes.length < 4) {
@@ -735,6 +745,9 @@ export class TransitService {
             walkTimeToFirstStop,
             walkTimeFromLastStop,
           );
+          const boardingReadyTime = new Date(
+            userRequestedTime.getTime() + walkTimeToFirstStop * 60 * 1000,
+          );
 
           const routes = await router.findOptimalRoute(
             originStop.id,
@@ -794,7 +807,7 @@ export class TransitService {
               firstWaitMinutes: Math.max(
                 0,
                 (parseGtfsTime(route.departure) -
-                  parseGtfsTime(this.formatTime(routeSearchTime))) /
+                  secondsSinceMidnight(boardingReadyTime)) /
                   60,
               ),
               transferWaitMinutes: transferWaitMinutesOf(route),

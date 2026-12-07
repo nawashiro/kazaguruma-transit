@@ -43,10 +43,3 @@ export function calculateRouteCost(
     input.rideMinutes
   );
 }
-
-/** 優先条件ごとの、候補に含める徒歩距離の上限（メートル）。 */
-export function walkLimitMetersFor(prioritizeSpeed: boolean): number {
-  return prioritizeSpeed
-    ? TRANSIT_PARAMS.MAX_WALK_TO_STOP_WHEN_WALKING_METERS
-    : TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS;
-}

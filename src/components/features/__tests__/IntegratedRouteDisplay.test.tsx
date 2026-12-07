@@ -704,7 +704,7 @@ describe("IntegratedRouteDisplay", () => {
     expect(screen.queryByText("ルートが見つかりません")).not.toBeInTheDocument();
   });
 
-  it("案内文の距離は検索に使った上限から取る", () => {
+  it("案内文の距離は渡された上限をそのまま示す", () => {
     render(
       <IntegratedRouteDisplay
         originStop={mockOriginStop}
@@ -721,7 +721,7 @@ describe("IntegratedRouteDisplay", () => {
     ).toBeInTheDocument();
   });
 
-  it("歩いてもいいで上限を超えたときは、歩く距離を減らす別の優先条件を案内する", () => {
+  it("上限を超えたときは別の優先条件を案内しない", () => {
     render(
       <IntegratedRouteDisplay
         originStop={mockOriginStop}
@@ -729,17 +729,14 @@ describe("IntegratedRouteDisplay", () => {
         routes={[]}
         type="none"
         {...coordinateProps}
-        blockedBy={{ field: "destination", meters: 1600, limitMeters: 1500 }}
-        prioritizeSpeed
+        blockedBy={{ field: "destination", meters: 1600, limitMeters: 750 }}
       />,
     );
 
-    expect(
-      screen.getByText(/歩く距離を減らすには、優先条件を「なるべく歩きたくない、時間がかかってもいい」に変えてください。/),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/優先条件を/)).not.toBeInTheDocument();
   });
 
-  it("歩きたくないで上限を超えたときは、別の優先条件を案内しない", () => {
+  it("上限を超えても地点を選び直す案内だけを出す", () => {
     render(
       <IntegratedRouteDisplay
         originStop={mockOriginStop}

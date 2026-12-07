@@ -187,28 +187,29 @@ beforeEach(() => {
 });
 
 describe("1つの探索での経路選択", () => {
-  it("歩いてもいい場合、800メートルを超える徒歩を含む直通も選べる", async () => {
+  it("歩いてもいい場合も800メートルの徒歩を含む直通は選ばない", async () => {
     mockFindOptimalRoute.mockImplementation(
       (originStopId: string, destinationStopId: string) =>
         Promise.resolve(
           routeFor([directRoute], originStopId, destinationStopId),
         ),
     );
+    // 停留所は原点の近くだけに置き、目的地は最寄り停留所から800メートル離す。
+    // 0.95キロメートル北の目的地に対して、手前の停留所は850メートル離れる。
+    const farDestination = gridPoint(origin, 0.95);
     mockStopFindMany.mockResolvedValue([
       stopAt("from-stop", origin, 0.1),
-      stopAt("to-stop", destination, 0.8),
+      stopAt("to-stop", origin, 0.15),
     ]);
 
-    const result = await search(true);
+    const result = await search(true, true, farDestination);
 
-    expect(result.journeys).not.toEqual([]);
-    expect(result.journeys[0].transfers).toBe(0);
-    expect(result.destinationWalkMeters).toBeGreaterThan(
-      TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS,
-    );
-    expect(result.destinationWalkMeters).toBeLessThan(
-      TRANSIT_PARAMS.MAX_WALK_TO_STOP_WHEN_WALKING_METERS,
-    );
+    expect(result.journeys).toEqual([]);
+    expect(result.blockedBy?.field).toBe("destination");
+    expect(result.blockedBy?.limitMeters).toBe(750);
+    expect(result.blockedBy!.meters).toBeGreaterThan(750);
+    expect(result.blockedBy!.meters).toBeLessThan(1500);
+    expect(mockFindOptimalRoute).not.toHaveBeenCalled();
   });
 
   it("歩きたくない場合、750メートルを超える停留所は候補にしない", async () => {

@@ -38,7 +38,7 @@ import {
   selectBestRouteCandidate,
   type RouteCandidateMetrics,
 } from "./route-result-ranking";
-import { routePriorityFor, walkLimitMetersFor } from "./route-cost";
+import { routePriorityFor } from "./route-cost";
 
 interface StopLocation {
   lat: number;
@@ -627,7 +627,7 @@ export class TransitService {
         return { journeys: [], stops: [] };
       }
 
-      const limitMeters = walkLimitMetersFor(prioritizeSpeed);
+      const limitMeters = TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS;
       const radiusKm = limitMeters / 1000;
       const stepPenaltyKm =
         TRANSIT_PARAMS.STEPS_PENALTY_METERS[routePriorityFor(prioritizeSpeed)] /

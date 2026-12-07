@@ -1,7 +1,9 @@
 import IntegratedRouteDisplay from "./IntegratedRouteDisplay";
+import DirectWalkNotice from "./DirectWalkNotice";
 import RouteResultCommunity from "./RouteResultCommunity";
 import DestinationFacilitySection from "./DestinationFacilitySection";
 import OsmDestinationSection from "./OsmDestinationSection";
+import { generateGoogleMapDirectionLink } from "@/utils/maps";
 import type { RouteSearchResult } from "@/lib/transit/search-routes";
 
 interface RouteSearchResultsProps {
@@ -16,6 +18,20 @@ export default function RouteSearchResults({ result }: RouteSearchResultsProps) 
           <p>{result.message}</p>
         </div>
       ) : <>
+        {result.routeInfo.directWalkSuggestion !== undefined && (
+          <DirectWalkNotice
+            walkMinutes={result.routeInfo.directWalkSuggestion.walkMinutes}
+            walkMeters={result.routeInfo.directWalkSuggestion.walkMeters}
+            href={generateGoogleMapDirectionLink(
+              result.query.origin.lat,
+              result.query.origin.lng,
+              result.query.destination.lat,
+              result.query.destination.lng,
+            )}
+            hasSteps={result.routeInfo.directWalkHasSteps}
+            hasSteepSlope={result.routeInfo.directWalkHasSteepSlope}
+          />
+        )}
         <IntegratedRouteDisplay
           originStop={result.routeInfo.originStop}
           destinationStop={result.routeInfo.destinationStop}

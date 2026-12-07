@@ -74,6 +74,16 @@ export interface RouteResultViewModel {
   destinationWalkHasSteepSlope?: boolean;
   /** 停留所まで遠すぎて経路を検索できなかった地点。 */
   blockedBy?: RouteBlockedBy;
+  /** 出発地から目的地まで直接歩く距離（メートル）。測れないときは持たない。 */
+  directWalkMeters?: number;
+  /** 出発地から目的地までの直徒歩が階段を通るか。 */
+  directWalkHasSteps?: boolean;
+  /** 出発地から目的地までの直徒歩が勾配8%超の坂を通るか。 */
+  directWalkHasSteepSlope?: boolean;
+  /** 出発地から目的地までの所要時間（分）。待ち時間を含む。経路がないときは持たない。 */
+  durationMinutes?: number;
+  /** 徒歩で直接向かう提案。表示しないときは持たない。 */
+  directWalkSuggestion?: { walkMinutes: number; walkMeters: number };
 }
 
 export interface RouteResultData {
@@ -87,6 +97,9 @@ export interface RouteResultData {
   originWalkHasSteepSlope?: boolean;
   destinationWalkHasSteepSlope?: boolean;
   blockedBy?: RouteBlockedBy;
+  directWalkMeters?: number;
+  directWalkHasSteps?: boolean;
+  directWalkHasSteepSlope?: boolean;
 }
 
 function findStop(stops: NearbyStop[], name: string): NearbyStop | undefined {
@@ -183,6 +196,15 @@ export function createRouteResultViewModel(
             destinationWalkHasSteepSlope: data.destinationWalkHasSteepSlope,
           }),
       ...(data?.blockedBy === undefined ? {} : { blockedBy: data.blockedBy }),
+      ...(data?.directWalkMeters === undefined
+        ? {}
+        : { directWalkMeters: data.directWalkMeters }),
+      ...(data?.directWalkHasSteps === undefined
+        ? {}
+        : { directWalkHasSteps: data.directWalkHasSteps }),
+      ...(data?.directWalkHasSteepSlope === undefined
+        ? {}
+        : { directWalkHasSteepSlope: data.directWalkHasSteepSlope }),
     };
   }
 
@@ -192,6 +214,9 @@ export function createRouteResultViewModel(
   return {
     hasRoute: true,
     routes: createRouteDetails(journey),
+    ...(journey.duration === undefined
+      ? {}
+      : { durationMinutes: journey.duration }),
     type: journey.transfers > 0 ? "transfer" : "direct",
     transfers: journey.transfers || 0,
     message: data?.message,
@@ -216,6 +241,15 @@ export function createRouteResultViewModel(
       ? {}
       : { destinationWalkHasSteepSlope: data.destinationWalkHasSteepSlope }),
     ...(data?.blockedBy === undefined ? {} : { blockedBy: data.blockedBy }),
+    ...(data?.directWalkMeters === undefined
+      ? {}
+      : { directWalkMeters: data.directWalkMeters }),
+    ...(data?.directWalkHasSteps === undefined
+      ? {}
+      : { directWalkHasSteps: data.directWalkHasSteps }),
+    ...(data?.directWalkHasSteepSlope === undefined
+      ? {}
+      : { directWalkHasSteepSlope: data.directWalkHasSteepSlope }),
     originStop: {
       stopId: originStopInfo?.id || "unknown",
       stopName: journey.from,

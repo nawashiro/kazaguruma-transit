@@ -348,3 +348,51 @@ it("OSM要素の出発地は地点行にだけ名前を出し、施設情報の�
     screen.queryByRole("link", { name: /編集する（WheelMapを開きます）/ }),
   ).not.toBeInTheDocument();
 });
+
+it("徒歩の提案を経路図より前に表示する", () => {
+  const routeInfo = {
+    ...createRouteResultViewModel(data, query.origin, query.destination),
+    directWalkSuggestion: { walkMinutes: 23, walkMeters: 740 },
+    directWalkHasSteps: false,
+    directWalkHasSteepSlope: false,
+  };
+  const { container } = render(
+    <RouteSearchResults result={{ status: "success", query, routeInfo }} />,
+  );
+
+  const heading = screen.getByRole("heading", { level: 2, name: /徒歩/ });
+  const routeList = container.querySelector("ol");
+  if (!(routeList instanceof HTMLElement)) {
+    throw new Error("経路図がありません");
+  }
+  expect(
+    heading.compareDocumentPosition(routeList) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.getByRole("button", { name: "PDF" })).toBeInTheDocument();
+  expect(screen.getByText("目的地まで徒歩で約23分・約740mです。")).toBeInTheDocument();
+});
+
+it("徒歩の提案が無ければ表示しない", () => {
+  render(
+    <RouteSearchResults
+      result={{
+        status: "success",
+        query,
+        routeInfo: createRouteResultViewModel(data, query.origin, query.destination),
+      }}
+    />,
+  );
+
+  expect(screen.queryByRole("heading", { level: 2, name: /徒歩/ })).toBeNull();
+});
+
+it("階段を通る徒歩の提案は注記を添える", () => {
+  const routeInfo = {
+    ...createRouteResultViewModel(data, query.origin, query.destination),
+    directWalkSuggestion: { walkMinutes: 23, walkMeters: 740 },
+    directWalkHasSteps: true,
+  };
+  render(<RouteSearchResults result={{ status: "success", query, routeInfo }} />);
+
+  expect(screen.getByText("この道には1つ以上の階段があります。")).toBeInTheDocument();
+});

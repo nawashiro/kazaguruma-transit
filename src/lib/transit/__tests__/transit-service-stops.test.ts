@@ -148,6 +148,9 @@ function search(
         destinationWalkHasSteps?: boolean;
         originWalkHasSteepSlope?: boolean;
         destinationWalkHasSteepSlope?: boolean;
+        directWalkMeters?: number;
+        directWalkHasSteps?: boolean;
+        directWalkHasSteepSlope?: boolean;
       }>;
     }
   ).searchRoute({
@@ -499,5 +502,53 @@ describe("最初の乗車までの待ち時間の測定", () => {
 
     expect(result.journeys).not.toEqual([]);
     expect(result.originWalkMeters).toBeCloseTo(0, 1);
+  });
+});
+
+describe("直徒歩の計測", () => {
+  it("出発地から目的地までの徒歩距離と障害を結果に含める", async () => {
+    const result = await search(false);
+
+    expect(result.directWalkMeters).toBeCloseTo(347, 0);
+    expect(result.directWalkHasSteps).toBe(false);
+    expect(result.directWalkHasSteepSlope).toBe(false);
+  });
+
+  it("直徒歩の経路が階段を通ると結果に含める", async () => {
+    // 北向きのエッジをすべて階段にし、目的地を出発地の真北に置く。
+    mockWalkNetworkOptions.stepsNorthFromColumn = -100;
+    const northDestination = gridPoint(origin, 0.3);
+    mockStopFindMany.mockResolvedValue([
+      stopAt("from-stop", origin, 0.1),
+      stopAt("to-stop", origin, 0.2),
+    ]);
+
+    const result = await search(false, true, northDestination);
+
+    expect(result.directWalkMeters).toBeGreaterThan(300);
+    expect(result.directWalkMeters).toBeLessThan(320);
+    expect(result.directWalkHasSteps).toBe(true);
+  });
+
+  it("直徒歩の経路が坂を通ると結果に含める", async () => {
+    mockWalkNetworkOptions.steepNorthFromColumn = -100;
+    const northDestination = gridPoint(origin, 0.3);
+    mockStopFindMany.mockResolvedValue([
+      stopAt("from-stop", origin, 0.1),
+      stopAt("to-stop", origin, 0.2),
+    ]);
+
+    const result = await search(false, true, northDestination);
+
+    expect(result.directWalkHasSteepSlope).toBe(true);
+  });
+
+  it("徒歩ネットワークへ接続できない目的地では直徒歩を測らずに返す", async () => {
+    const outside = { lat: 35.9, lng: 139.99 };
+
+    const result = await search(false, true, outside);
+
+    expect(result.journeys).toEqual([]);
+    expect(result.directWalkMeters).toBeUndefined();
   });
 });

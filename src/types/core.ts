@@ -197,6 +197,12 @@ export interface RouteResponse {
       meters: number;
       limitMeters: number;
     };
+    /** 出発地から目的地まで直接歩く距離（メートル）。測れないときは持たない。 */
+    directWalkMeters?: number;
+    /** 出発地から目的地までの直徒歩が階段を通るか。 */
+    directWalkHasSteps?: boolean;
+    /** 出発地から目的地までの直徒歩が勾配8%超の坂を通るか。 */
+    directWalkHasSteepSlope?: boolean;
   };
 }
 

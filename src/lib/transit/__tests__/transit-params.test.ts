@@ -33,4 +33,8 @@ describe("TRANSIT_PARAMS", () => {
       TRANSIT_PARAMS.STEPS_PENALTY_METERS.allowWalking,
     );
   });
+
+  test("徒歩の提案を出す節約時間は5分とする", () => {
+    expect(TRANSIT_PARAMS.DIRECT_WALK_MIN_SAVING_MINUTES).toBe(5);
+  });
 });

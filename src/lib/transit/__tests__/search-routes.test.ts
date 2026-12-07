@@ -430,3 +430,83 @@ describe("OSM要素で指定した出発地", () => {
     expect(findFacilityByOsmElement).not.toHaveBeenCalled();
   });
 });
+
+describe("徒歩の提案", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mocked(getGeocodeSearcher).mockReturnValue({ reverse: jest.fn().mockReturnValue("千代田区一ツ橋1丁目1番") } as never);
+    jest.mocked(checkRateLimit).mockResolvedValue({ allowed: true });
+    jest.mocked(TransitService.getInstance).mockReturnValue({ process } as unknown as TransitService);
+    global.fetch = jest.fn();
+  });
+
+  it("経路があれば徒歩の提案を結果に含める", async () => {
+    process.mockResolvedValue({
+      success: true,
+      data: {
+        journeys: [journey],
+        stops: [],
+        directWalkMeters: 700,
+        directWalkHasSteps: false,
+        directWalkHasSteepSlope: false,
+      },
+    });
+
+    const result = await searchRoutes(params, new Headers());
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        status: "success",
+        routeInfo: expect.objectContaining({
+          directWalkMeters: 700,
+        }),
+      }),
+    );
+    if (result.status !== "success") return;
+    expect(result.routeInfo.directWalkSuggestion).toEqual({
+      walkMinutes: 21,
+      walkMeters: 700,
+    });
+  });
+
+  it("バスのほうが早ければ徒歩の提案を含めない", async () => {
+    process.mockResolvedValue({
+      success: true,
+      data: { journeys: [{ ...journey, duration: 18 }], stops: [], directWalkMeters: 590 },
+    });
+
+    const result = await searchRoutes(params, new Headers());
+
+    if (result.status !== "success") throw new Error("expected success");
+    expect(result.routeInfo.directWalkSuggestion).toBeUndefined();
+  });
+
+  it("経路がなければ徒歩の提案を含めない", async () => {
+    process.mockResolvedValue({
+      success: true,
+      data: { journeys: [], stops: [], directWalkMeters: 700 },
+    });
+
+    const result = await searchRoutes(params, new Headers());
+
+    if (result.status !== "success") throw new Error("expected success");
+    expect(result.routeInfo.directWalkSuggestion).toBeUndefined();
+  });
+
+  it("停留所まで遠すぎて検索しなかったときは徒歩の提案を含めない", async () => {
+    process.mockResolvedValue({
+      success: true,
+      data: {
+        journeys: [],
+        stops: [],
+        blockedBy: { field: "destination", meters: 939, limitMeters: 750 },
+        directWalkMeters: 700,
+      },
+    });
+
+    const result = await searchRoutes(params, new Headers());
+
+    if (result.status !== "success") throw new Error("expected success");
+    expect(result.routeInfo.directWalkSuggestion).toBeUndefined();
+  });
+});

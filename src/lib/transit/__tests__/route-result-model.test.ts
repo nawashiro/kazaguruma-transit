@@ -174,3 +174,62 @@ describe("createRouteResultViewModelのblockedBy", () => {
       });
   });
 });
+
+describe("createRouteResultViewModelの直徒歩", () => {
+  it("直徒歩の距離と障害を引き継ぐ", () => {
+    const view = createRouteResultViewModel(
+      data({
+        directWalkMeters: 347.3,
+        directWalkHasSteps: true,
+        directWalkHasSteepSlope: false,
+      }),
+      ORIGIN,
+      DESTINATION,
+    );
+
+    expect(view.directWalkMeters).toBe(347.3);
+    expect(view.directWalkHasSteps).toBe(true);
+    expect(view.directWalkHasSteepSlope).toBe(false);
+  });
+
+  it("直徒歩の値が無ければ欄を作らない", () => {
+    const view = createRouteResultViewModel(data(), ORIGIN, DESTINATION);
+
+    expect(view.directWalkMeters).toBeUndefined();
+    expect(view.directWalkHasSteps).toBeUndefined();
+    expect(view.directWalkHasSteepSlope).toBeUndefined();
+  });
+
+  it("経路が無いときも直徒歩を引き継ぐ", () => {
+    const view = createRouteResultViewModel(
+      {
+        journeys: [],
+        stops: [],
+        blockedBy: { field: "destination", meters: 939, limitMeters: 750 },
+        directWalkMeters: 900,
+      },
+      ORIGIN,
+      DESTINATION,
+    );
+
+    expect(view.directWalkMeters).toBe(900);
+  });
+});
+
+describe("createRouteResultViewModelの所要時間", () => {
+  it("経路の所要時間を引き継ぐ", () => {
+    const view = createRouteResultViewModel(data(), ORIGIN, DESTINATION);
+
+    expect(view.durationMinutes).toBe(49);
+  });
+
+  it("経路がないときは所要時間を持たない", () => {
+    const view = createRouteResultViewModel(
+      { journeys: [], stops: [] },
+      ORIGIN,
+      DESTINATION,
+    );
+
+    expect(view.durationMinutes).toBeUndefined();
+  });
+});

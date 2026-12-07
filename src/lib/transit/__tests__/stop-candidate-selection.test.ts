@@ -188,16 +188,22 @@ describe("徒歩距離によるバス停候補の絞り込み", () => {
     expect(result.blockedBy?.limitMeters).toBe(750);
   });
 
-  it("歩いてもいい場合の上限は1500メートルである", async () => {
-    // 目的地を格子の隅に置き、停留所は原点の近くだけにする。
-    const farDestination = gridPoint(ORIGIN, 1.45, 1.45);
+  it("歩いてもいい場合も750メートルを超えれば経路を返さない", async () => {
+    // 目的地を原点から1.2キロメートル北に置き、停留所は原点の200メートル北だけにする。
+    // 最寄り停留所までの徒歩は1キロメートルで、750メートルを超え1500メートル以内になる。
+    const farDestination = gridPoint(ORIGIN, 1.2);
     findManyMock.mockResolvedValue([stopAt("near-origin-stop", ORIGIN, 0.2)]);
 
     const service = TransitService.getInstance();
     const result = await (
       service as unknown as {
         searchRoute: (query: unknown) => Promise<{
-          blockedBy?: { limitMeters: number; meters: number };
+          journeys: unknown[];
+          blockedBy?: {
+            field: "origin" | "destination";
+            limitMeters: number;
+            meters: number;
+          };
         }>;
       }
     ).searchRoute({
@@ -208,8 +214,11 @@ describe("徒歩距離によるバス停候補の絞り込み", () => {
       prioritizeSpeed: true,
     });
 
-    expect(result.blockedBy?.limitMeters).toBe(1500);
-    expect(result.blockedBy?.meters).toBeGreaterThan(1500);
+    expect(result.journeys).toEqual([]);
+    expect(result.blockedBy?.field).toBe("destination");
+    expect(result.blockedBy?.limitMeters).toBe(750);
+    expect(result.blockedBy?.meters).toBeGreaterThan(750);
+    expect(mockFindOptimalRoute).not.toHaveBeenCalled();
   });
 
   it("上限以内の最寄り停留所があれば、その停留所の組で検索する", async () => {

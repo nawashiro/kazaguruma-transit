@@ -1,6 +1,5 @@
 import {
   calculateRouteCost,
-  walkLimitMetersFor,
   type RouteCostInput,
 } from "../route-cost";
 import { TRANSIT_PARAMS } from "../transit-params";
@@ -108,21 +107,5 @@ describe("calculateRouteCost", () => {
         20,
       10,
     );
-  });
-});
-
-describe("walkLimitMetersFor", () => {
-  it("歩きたくない場合は750メートルを返す", () => {
-    expect(walkLimitMetersFor(false)).toBe(
-      TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS,
-    );
-    expect(walkLimitMetersFor(false)).toBe(750);
-  });
-
-  it("歩いてもいい場合は1500メートルを返す", () => {
-    expect(walkLimitMetersFor(true)).toBe(
-      TRANSIT_PARAMS.MAX_WALK_TO_STOP_WHEN_WALKING_METERS,
-    );
-    expect(walkLimitMetersFor(true)).toBe(1500);
   });
 });

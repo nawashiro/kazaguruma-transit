@@ -148,6 +148,9 @@ function search(
         destinationWalkHasSteps?: boolean;
         originWalkHasSteepSlope?: boolean;
         destinationWalkHasSteepSlope?: boolean;
+        directWalkMeters?: number;
+        directWalkHasSteps?: boolean;
+        directWalkHasSteepSlope?: boolean;
       }>;
     }
   ).searchRoute({
@@ -172,6 +175,33 @@ function routeFor(
   );
 }
 
+/**
+ * 乗車停留所ごとに乗車時刻の違う便を作る。到着は同じ時刻になる。
+ * 徒歩時間の切り上げが候補ごとに違うことを再現するために使う。
+ */
+function departureFrom(
+  stopId: string,
+  departure: string,
+  arrival: string,
+): TimeTableRouteResult {
+  return {
+    ...directRoute,
+    departure,
+    arrival,
+    nodes: [
+      { ...directRoute.nodes[0], stopId, stopName: stopId },
+      { ...directRoute.nodes[1], arrivalTime: arrival },
+    ],
+  };
+}
+
+/** 時刻表探索に渡された探索時刻を、GTFSの時刻表記へ変える。 */
+function toGtfsTime(time: Date): string {
+  return [time.getHours(), time.getMinutes(), time.getSeconds()]
+    .map((value) => String(value).padStart(2, "0"))
+    .join(":");
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockWalkNetworkOptions.stepsNorthFromColumn = undefined;
@@ -187,28 +217,29 @@ beforeEach(() => {
 });
 
 describe("1つの探索での経路選択", () => {
-  it("歩いてもいい場合、800メートルを超える徒歩を含む直通も選べる", async () => {
+  it("歩いてもいい場合も800メートルの徒歩を含む直通は選ばない", async () => {
     mockFindOptimalRoute.mockImplementation(
       (originStopId: string, destinationStopId: string) =>
         Promise.resolve(
           routeFor([directRoute], originStopId, destinationStopId),
         ),
     );
+    // 停留所は原点の近くだけに置き、目的地は最寄り停留所から800メートル離す。
+    // 0.95キロメートル北の目的地に対して、手前の停留所は850メートル離れる。
+    const farDestination = gridPoint(origin, 0.95);
     mockStopFindMany.mockResolvedValue([
       stopAt("from-stop", origin, 0.1),
-      stopAt("to-stop", destination, 0.8),
+      stopAt("to-stop", origin, 0.15),
     ]);
 
-    const result = await search(true);
+    const result = await search(true, true, farDestination);
 
-    expect(result.journeys).not.toEqual([]);
-    expect(result.journeys[0].transfers).toBe(0);
-    expect(result.destinationWalkMeters).toBeGreaterThan(
-      TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS,
-    );
-    expect(result.destinationWalkMeters).toBeLessThan(
-      TRANSIT_PARAMS.MAX_WALK_TO_STOP_WHEN_WALKING_METERS,
-    );
+    expect(result.journeys).toEqual([]);
+    expect(result.blockedBy?.field).toBe("destination");
+    expect(result.blockedBy?.limitMeters).toBe(750);
+    expect(result.blockedBy!.meters).toBeGreaterThan(750);
+    expect(result.blockedBy!.meters).toBeLessThan(1500);
+    expect(mockFindOptimalRoute).not.toHaveBeenCalled();
   });
 
   it("歩きたくない場合、750メートルを超える停留所は候補にしない", async () => {
@@ -392,5 +423,132 @@ describe("1つの探索での経路選択", () => {
 
     expect(result.journeys).not.toEqual([]);
     expect(result.journeys[0].arrival <= "11:00:00").toBe(true);
+  });
+});
+
+describe("最初の乗車までの待ち時間の測定", () => {
+  // 出発地からの徒歩時間の端数が小さい停留所（2.981分、切り上げの捨て分0.019分）と、
+  // 大きい停留所（20.081分、捨て分0.919分）を組にする。到着はどちらも同じ便にする。
+  const nearStop = { id: "near-stop", northKm: 0.04, eastKm: 0.05 };
+  const farStop = { id: "far-stop", northKm: 0.66, eastKm: 0 };
+  const busDeparture = "10:30:00";
+  const busArrival = "11:00:00";
+
+  function useTwoOriginStops(): void {
+    mockStopFindMany.mockResolvedValue([
+      stopAt(nearStop.id, origin, nearStop.northKm, nearStop.eastKm),
+      stopAt(farStop.id, origin, farStop.northKm, farStop.eastKm),
+      stopAt("to-stop", destination, 0.2),
+    ]);
+    mockFindOptimalRoute.mockImplementation(
+      (originStopId: string, destinationStopId: string) =>
+        Promise.resolve(
+          destinationStopId === "to-stop" &&
+            (originStopId === nearStop.id || originStopId === farStop.id)
+            ? [
+                departureFrom(
+                  originStopId,
+                  busDeparture,
+                  busArrival,
+                ),
+              ]
+            : [],
+        ),
+    );
+  }
+
+  it("同じ便に乗る候補が並ぶとき、切り上げの端数が大きい遠い停留所を選ばない", async () => {
+    useTwoOriginStops();
+
+    const result = await search(true);
+
+    expect(result.journeys).not.toEqual([]);
+    expect(result.originWalkMeters).toBeCloseTo(99, 0);
+  });
+
+  it("便を探す時刻は切り上げたままにする", async () => {
+    useTwoOriginStops();
+
+    await search(true);
+
+    const searchTimes = mockFindOptimalRoute.mock.calls.map((call) =>
+      toGtfsTime(call[2] as Date),
+    );
+    // 近い停留所の徒歩は2.981分なので、探索は10時03分から始まる。
+    // 切り上げをやめると10時02分台の便まで拾ってしまう。
+    expect(searchTimes).toContain("10:03:00");
+    expect(searchTimes.some((time) => time < "10:03:00")).toBe(false);
+  });
+
+  it("切り上げの端数がゼロの候補では待ちが現行と同じ値になる", async () => {
+    // 出発地と停留所が同じ地点なら徒歩0分で、切り上げても端数は出ない。
+    // 同じ便に乗る遠い停留所の候補が並んでも、待ちで負けないので近い方が残る。
+    mockStopFindMany.mockResolvedValue([
+      stopAt("origin-stop", origin, 0),
+      stopAt(farStop.id, origin, farStop.northKm, farStop.eastKm),
+      stopAt("to-stop", destination, 0.2),
+    ]);
+    mockFindOptimalRoute.mockImplementation(
+      (originStopId: string, destinationStopId: string) =>
+        Promise.resolve(
+          destinationStopId === "to-stop" &&
+            (originStopId === "origin-stop" || originStopId === farStop.id)
+            ? [departureFrom(originStopId, busDeparture, busArrival)]
+            : [],
+        ),
+    );
+
+    const result = await search(true);
+
+    expect(result.journeys).not.toEqual([]);
+    expect(result.originWalkMeters).toBeCloseTo(0, 1);
+  });
+});
+
+describe("直徒歩の計測", () => {
+  it("出発地から目的地までの徒歩距離と障害を結果に含める", async () => {
+    const result = await search(false);
+
+    expect(result.directWalkMeters).toBeCloseTo(347, 0);
+    expect(result.directWalkHasSteps).toBe(false);
+    expect(result.directWalkHasSteepSlope).toBe(false);
+  });
+
+  it("直徒歩の経路が階段を通ると結果に含める", async () => {
+    // 北向きのエッジをすべて階段にし、目的地を出発地の真北に置く。
+    mockWalkNetworkOptions.stepsNorthFromColumn = -100;
+    const northDestination = gridPoint(origin, 0.3);
+    mockStopFindMany.mockResolvedValue([
+      stopAt("from-stop", origin, 0.1),
+      stopAt("to-stop", origin, 0.2),
+    ]);
+
+    const result = await search(false, true, northDestination);
+
+    expect(result.directWalkMeters).toBeGreaterThan(300);
+    expect(result.directWalkMeters).toBeLessThan(320);
+    expect(result.directWalkHasSteps).toBe(true);
+  });
+
+  it("直徒歩の経路が坂を通ると結果に含める", async () => {
+    mockWalkNetworkOptions.steepNorthFromColumn = -100;
+    const northDestination = gridPoint(origin, 0.3);
+    mockStopFindMany.mockResolvedValue([
+      stopAt("from-stop", origin, 0.1),
+      stopAt("to-stop", origin, 0.2),
+    ]);
+
+    const result = await search(false, true, northDestination);
+
+    expect(result.directWalkHasSteepSlope).toBe(true);
+  });
+
+  it("徒歩ネットワークへ接続できない目的地では直徒歩を測らずに返す", async () => {
+    const outside = { lat: 35.9, lng: 139.99 };
+
+    const result = await search(false, true, outside);
+
+    expect(result.journeys).toEqual([]);
+    expect(result.directWalkMeters).toBeUndefined();
   });
 });

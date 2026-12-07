@@ -38,7 +38,7 @@ import {
   selectBestRouteCandidate,
   type RouteCandidateMetrics,
 } from "./route-result-ranking";
-import { routePriorityFor, walkLimitMetersFor } from "./route-cost";
+import { routePriorityFor } from "./route-cost";
 
 interface StopLocation {
   lat: number;
@@ -74,6 +74,42 @@ interface RouteSearchOutcome {
   originWalkHasSteepSlope?: boolean;
   /** 降車停留所から目的地までの徒歩経路が勾配8%超の坂を通るか。 */
   destinationWalkHasSteepSlope?: boolean;
+  /** 出発地から目的地まで直接歩く距離（メートル）。測れないときは持たない。 */
+  directWalkMeters?: number;
+  /** 出発地から目的地までの直徒歩が階段を通るか。 */
+  directWalkHasSteps?: boolean;
+  /** 出発地から目的地までの直徒歩が勾配8%超の坂を通るか。 */
+  directWalkHasSteepSlope?: boolean;
+}
+
+interface DirectWalkMeasurement {
+  meters: number;
+  hasSteps: boolean;
+  hasSteepSlope: boolean;
+}
+
+/**
+ * 出発地から目的地までの直徒歩を、乗車停留所までの探索を使い回して測る。
+ * 徒歩ネットワークへ接続できないときは`null`を返し、経路の結果を壊さない。
+ */
+function measureDirectWalk(
+  graph: ReturnType<typeof getWalkNetwork>,
+  originWalk: ReturnType<typeof prepareWalkSearch>,
+  destination: { lat: number; lng: number },
+): DirectWalkMeasurement | null {
+  try {
+    const leg = walkLeg(graph, originWalk, destination, { path: false });
+    if (leg === null) {
+      return null;
+    }
+    return {
+      meters: leg.distanceKm * 1000,
+      hasSteps: leg.containsSteps,
+      hasSteepSlope: leg.containsSteepSlope,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -151,6 +187,16 @@ interface TransferInfo {
   };
   distanceMeters: number;
   walkingTimeMinutes: number;
+}
+
+/** 0時からの経過秒。小数を含む。 */
+function secondsSinceMidnight(date: Date): number {
+  return (
+    date.getHours() * 3600 +
+    date.getMinutes() * 60 +
+    date.getSeconds() +
+    date.getMilliseconds() / 1000
+  );
 }
 
 /** 乗り換えの待ち時間の合計（分）。乗り換えがなければ0。 */
@@ -593,6 +639,15 @@ export class TransitService {
                 destinationWalkHasSteepSlope:
                   result.destinationWalkHasSteepSlope,
               }),
+          ...(result.directWalkMeters === undefined
+            ? {}
+            : { directWalkMeters: result.directWalkMeters }),
+          ...(result.directWalkHasSteps === undefined
+            ? {}
+            : { directWalkHasSteps: result.directWalkHasSteps }),
+          ...(result.directWalkHasSteepSlope === undefined
+            ? {}
+            : { directWalkHasSteepSlope: result.directWalkHasSteepSlope }),
         },
       };
     } catch (error) {
@@ -627,7 +682,7 @@ export class TransitService {
         return { journeys: [], stops: [] };
       }
 
-      const limitMeters = walkLimitMetersFor(prioritizeSpeed);
+      const limitMeters = TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS;
       const radiusKm = limitMeters / 1000;
       const stepPenaltyKm =
         TRANSIT_PARAMS.STEPS_PENALTY_METERS[routePriorityFor(prioritizeSpeed)] /
@@ -675,6 +730,7 @@ export class TransitService {
 
       const userRequestedTime = time ? new Date(time) : new Date();
       const originWalk = prepareWalkSearch(graph, origin, { stepPenaltyKm });
+      const directWalk = measureDirectWalk(graph, originWalk, destination);
       const destinationWalks = new Map<string, WalkRoute>();
       for (const stop of destinationStops) {
         const fromStop = prepareWalkSearch(
@@ -735,6 +791,9 @@ export class TransitService {
             walkTimeToFirstStop,
             walkTimeFromLastStop,
           );
+          const boardingReadyTime = new Date(
+            userRequestedTime.getTime() + walkTimeToFirstStop * 60 * 1000,
+          );
 
           const routes = await router.findOptimalRoute(
             originStop.id,
@@ -794,7 +853,7 @@ export class TransitService {
               firstWaitMinutes: Math.max(
                 0,
                 (parseGtfsTime(route.departure) -
-                  parseGtfsTime(this.formatTime(routeSearchTime))) /
+                  secondsSinceMidnight(boardingReadyTime)) /
                   60,
               ),
               transferWaitMinutes: transferWaitMinutesOf(route),
@@ -845,6 +904,13 @@ export class TransitService {
         destinationWalkHasSteps: best.destinationWalkHasSteps,
         originWalkHasSteepSlope: best.originWalkHasSteepSlope,
         destinationWalkHasSteepSlope: best.destinationWalkHasSteepSlope,
+        ...(directWalk === null
+          ? {}
+          : {
+              directWalkMeters: directWalk.meters,
+              directWalkHasSteps: directWalk.hasSteps,
+              directWalkHasSteepSlope: directWalk.hasSteepSlope,
+            }),
       };
     } catch (error) {
       logger.error("[TransitService] 経路検索エラー:", error);

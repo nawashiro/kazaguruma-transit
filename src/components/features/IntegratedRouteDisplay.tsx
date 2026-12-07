@@ -43,8 +43,6 @@ interface IntegratedRouteDisplayProps {
     meters: number;
     limitMeters: number;
   };
-  /** この検索で使った優先条件。 */
-  prioritizeSpeed?: boolean;
   /** 出発地の地点行の表記。 */
   originPlace?: RoutePlaceDisplay;
   /** 目的地の地点行の表記。 */
@@ -165,7 +163,7 @@ export default function IntegratedRouteDisplay({
   originWalkMeters, destinationWalkMeters,
   originWalkHasSteps, destinationWalkHasSteps,
   originWalkHasSteepSlope, destinationWalkHasSteepSlope, blockedBy,
-  prioritizeSpeed, originPlace, destinationPlace,
+  originPlace, destinationPlace,
 }: IntegratedRouteDisplayProps) {
   if (type === "none" && blockedBy !== undefined) {
     const place = ROUTE_PLACE_ROLE_LABEL[blockedBy.field];
@@ -176,9 +174,6 @@ export default function IntegratedRouteDisplay({
       <p className="mt-2">
         {`バス停から${blockedBy.limitMeters}m以内の地点を選んでください。`}
       </p>
-      {prioritizeSpeed === true && <p className="mt-2">
-        歩く距離を減らすには、優先条件を「なるべく歩きたくない、時間がかかってもいい」に変えてください。
-      </p>}
     </section>;
   }
 

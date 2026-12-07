@@ -16,6 +16,10 @@ import { resolveDestinationFacility } from "@/lib/location/destination-facility-
 import { resolveOsmPlace } from "@/lib/location/osm-place-resolver";
 import { findFacilityByOsmElement } from "@/lib/location/facility-osm-lookup";
 import { createRouteResultViewModel, type RouteResultData, type RouteResultViewModel } from "./route-result-model";
+import {
+  directWalkSuggestion,
+  type DirectWalkSuggestion,
+} from "./direct-walk";
 import { resolveRoutePlace } from "./route-place-resolver";
 import type { RouteDestinationFacility } from "@/types/route-facility";
 import type { Location } from "@/types/core";
@@ -161,6 +165,22 @@ function resolveDestinationRequest(
   return { status: "resolved", point: request.destination };
 }
 
+/**
+ * 徒歩の提案は経路があるときだけ出す。経路なしと停留所まで遠すぎる検索では
+ * 直徒歩を測っていても提案にしない。
+ */
+function directWalkPartOf(
+  data: RouteResultData | undefined,
+): { directWalkSuggestion?: DirectWalkSuggestion } {
+  if (data?.journeys[0] === undefined) return {};
+  if (data.directWalkMeters === undefined) return {};
+  const suggestion = directWalkSuggestion({
+    walkMeters: data.directWalkMeters,
+    transitMinutes: data.journeys[0].duration,
+  });
+  return suggestion === null ? {} : { directWalkSuggestion: suggestion };
+}
+
 export async function searchRoutes(
   searchParams: URLSearchParams,
   headers: Pick<Headers, "get">,
@@ -202,6 +222,7 @@ export async function searchRoutes(
           parsed.query.origin,
           parsed.query.destination,
         ),
+        ...directWalkPartOf(response.data as RouteResultData | undefined),
         originPlace: resolveRoutePlace(
           "origin",
           parsed.query.origin,

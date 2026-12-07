@@ -11,7 +11,6 @@ const flatWalk: RouteCostInput = {
   transferWaitMinutes: 0,
   boardings: 1,
   rideMinutes: 34,
-  stepLegs: 0,
 };
 
 describe("calculateRouteCost", () => {
@@ -29,6 +28,19 @@ describe("calculateRouteCost", () => {
 
     expect(calculateRouteCost(withSlope, "avoidWalking")).toBeCloseTo(
       calculateRouteCost(flatWalk, "avoidWalking"),
+      10,
+    );
+  });
+
+  it("階段を通る徒歩区間を渡しても費用に使わない", () => {
+    const withSteps = { ...flatWalk, containsSteps: true } as RouteCostInput;
+
+    expect(calculateRouteCost(withSteps, "avoidWalking")).toBeCloseTo(
+      calculateRouteCost(flatWalk, "avoidWalking"),
+      10,
+    );
+    expect(calculateRouteCost(withSteps, "allowWalking")).toBeCloseTo(
+      calculateRouteCost(flatWalk, "allowWalking"),
       10,
     );
   });
@@ -74,57 +86,6 @@ describe("calculateRouteCost", () => {
     ).toBeLessThan(0.1);
   });
 
-  it("歩きたくない場合、階段1本は徒歩200メートルと同じ費用になる", () => {
-    const walk200m = {
-      ...flatWalk,
-      walkMeters: 200,
-      rideMinutes: 0,
-    };
-    const oneStepLeg = {
-      ...flatWalk,
-      walkMeters: 0,
-      rideMinutes: 0,
-      stepLegs: 1,
-    };
-
-    expect(calculateRouteCost(oneStepLeg, "avoidWalking")).toBeCloseTo(
-      calculateRouteCost(walk200m, "avoidWalking"),
-      10,
-    );
-  });
-
-  it("歩いてもいい場合、階段1本は徒歩50メートルと同じ費用になる", () => {
-    const walk50m = {
-      ...flatWalk,
-      walkMeters: 50,
-      rideMinutes: 0,
-    };
-    const oneStepLeg = {
-      ...flatWalk,
-      walkMeters: 0,
-      rideMinutes: 0,
-      stepLegs: 1,
-    };
-
-    expect(calculateRouteCost(oneStepLeg, "allowWalking")).toBeCloseTo(
-      calculateRouteCost(walk50m, "allowWalking"),
-      10,
-    );
-  });
-
-  it("歩きたくない場合の階段1本の費用は歩いてもいい場合より大きい", () => {
-    const oneStepLeg = {
-      ...flatWalk,
-      walkMeters: 0,
-      rideMinutes: 0,
-      stepLegs: 1,
-    };
-
-    expect(calculateRouteCost(oneStepLeg, "avoidWalking")).toBeGreaterThan(
-      calculateRouteCost(oneStepLeg, "allowWalking"),
-    );
-  });
-
   it("優先条件が違うと同じ徒歩距離でも費用が変わる", () => {
     expect(calculateRouteCost(flatWalk, "avoidWalking")).toBeGreaterThan(
       calculateRouteCost(flatWalk, "allowWalking"),
@@ -145,16 +106,6 @@ describe("calculateRouteCost", () => {
         weights.waitPerMinute * 5 +
         weights.transfer +
         20,
-      10,
-    );
-  });
-
-  it("階段を通る徒歩区間の数を重みに掛ける", () => {
-    const withSteps = { ...flatWalk, stepLegs: 1 };
-    const weights = TRANSIT_PARAMS.ROUTE_COST_WEIGHTS.avoidWalking;
-
-    expect(calculateRouteCost(withSteps, "avoidWalking")).toBeCloseTo(
-      calculateRouteCost(flatWalk, "avoidWalking") + weights.steps,
       10,
     );
   });

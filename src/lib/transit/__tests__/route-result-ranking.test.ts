@@ -23,7 +23,6 @@ function candidate(
     firstWaitMinutes: 0,
     transferWaitMinutes: 0,
     rideMinutes: 31,
-    stepLegs: 0,
     ...metrics,
   };
 }
@@ -49,7 +48,6 @@ function costOf(
       transferWaitMinutes: item.transferWaitMinutes,
       boardings: item.transfers + 1,
       rideMinutes: item.rideMinutes,
-      stepLegs: item.stepLegs,
     },
     routePriorityFor(options.prioritizeSpeed),
   );

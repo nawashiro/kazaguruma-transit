@@ -38,7 +38,7 @@ import {
   selectBestRouteCandidate,
   type RouteCandidateMetrics,
 } from "./route-result-ranking";
-import { walkLimitMetersFor } from "./route-cost";
+import { routePriorityFor, walkLimitMetersFor } from "./route-cost";
 
 interface StopLocation {
   lat: number;
@@ -629,12 +629,16 @@ export class TransitService {
 
       const limitMeters = walkLimitMetersFor(prioritizeSpeed);
       const radiusKm = limitMeters / 1000;
+      const stepPenaltyKm =
+        TRANSIT_PARAMS.STEPS_PENALTY_METERS[routePriorityFor(prioritizeSpeed)] /
+        1000;
       const originSelection = selectNearbyStopsWithNearest(
         stops,
         origin.lat,
         origin.lng,
         radiusKm,
         graph,
+        { stepPenaltyKm },
       );
       const destinationSelection = selectNearbyStopsWithNearest(
         stops,
@@ -642,6 +646,7 @@ export class TransitService {
         destination.lng,
         radiusKm,
         graph,
+        { stepPenaltyKm },
       );
       if (
         !Number.isFinite(originSelection.nearestMeters) ||
@@ -669,13 +674,17 @@ export class TransitService {
       }
 
       const userRequestedTime = time ? new Date(time) : new Date();
-      const originWalk = prepareWalkSearch(graph, origin);
+      const originWalk = prepareWalkSearch(graph, origin, { stepPenaltyKm });
       const destinationWalks = new Map<string, WalkRoute>();
       for (const stop of destinationStops) {
-        const fromStop = prepareWalkSearch(graph, {
-          lat: stop.lat ?? 0,
-          lng: stop.lng ?? 0,
-        });
+        const fromStop = prepareWalkSearch(
+          graph,
+          {
+            lat: stop.lat ?? 0,
+            lng: stop.lng ?? 0,
+          },
+          { stepPenaltyKm },
+        );
         const leg = walkLeg(graph, fromStop, destination);
         if (leg !== null) {
           destinationWalks.set(stop.id, leg);
@@ -790,9 +799,6 @@ export class TransitService {
               ),
               transferWaitMinutes: transferWaitMinutesOf(route),
               rideMinutes: rideMinutesOf(route),
-              stepLegs:
-                Number(toFirstStop.containsSteps) +
-                Number(fromLastStop.containsSteps),
             });
           }
         }

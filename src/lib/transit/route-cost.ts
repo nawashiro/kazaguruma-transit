@@ -14,8 +14,6 @@ export interface RouteCostInput {
   boardings: number;
   /** バスの乗車時間の合計（分）。 */
   rideMinutes: number;
-  /** 階段を通る徒歩区間の数。 */
-  stepLegs: number;
 }
 
 /** 優先条件に対応する重み。費用の式は変えず、値だけを切り替える。 */
@@ -30,7 +28,7 @@ export function routePriorityFor(prioritizeSpeed: boolean): RoutePriority {
 
 /**
  * 経路の費用を分相当で返す。乗車1分を1とし、徒歩は100メートル単位、
- * 乗り換えと階段は1回単位で数える。坂は費用に含めない。
+ * 乗り換えは1回単位で数える。階段と坂は費用に含めない。
  */
 export function calculateRouteCost(
   input: RouteCostInput,
@@ -42,8 +40,7 @@ export function calculateRouteCost(
     weights.waitPerMinute *
       (input.firstWaitMinutes + input.transferWaitMinutes) +
     weights.transfer * Math.max(0, input.boardings - 1) +
-    input.rideMinutes +
-    weights.steps * input.stepLegs
+    input.rideMinutes
   );
 }
 

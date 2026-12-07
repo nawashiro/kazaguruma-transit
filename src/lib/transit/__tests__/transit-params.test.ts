@@ -30,22 +30,13 @@ describe("TRANSIT_PARAMS", () => {
     }
   });
 
-  test("階段1本の重みは優先条件で切り替わる", () => {
-    const avoid = TRANSIT_PARAMS.ROUTE_COST_WEIGHTS.avoidWalking;
-    const allow = TRANSIT_PARAMS.ROUTE_COST_WEIGHTS.allowWalking;
-    expect(avoid.steps).not.toBe(allow.steps);
-  });
-
-  test("歩きたくない場合の階段1本の重みは歩いてもいい場合より大きい", () => {
-    const avoid = TRANSIT_PARAMS.ROUTE_COST_WEIGHTS.avoidWalking;
-    const allow = TRANSIT_PARAMS.ROUTE_COST_WEIGHTS.allowWalking;
-    expect(avoid.steps).toBeGreaterThan(allow.steps);
-  });
-
-  test("階段1本の重みは徒歩の重みを掛けた距離相当になる", () => {
-    const avoid = TRANSIT_PARAMS.ROUTE_COST_WEIGHTS.avoidWalking;
-    const allow = TRANSIT_PARAMS.ROUTE_COST_WEIGHTS.allowWalking;
-    expect(avoid.steps).toBeCloseTo((avoid.walkPer100m * 200) / 100, 10);
-    expect(allow.steps).toBeCloseTo((allow.walkPer100m * 50) / 100, 10);
+  test("階段1本のペナルティは歩きたくない側で大きい", () => {
+    expect(TRANSIT_PARAMS.STEPS_PENALTY_METERS.avoidWalking).toBe(
+      40,
+    );
+    expect(TRANSIT_PARAMS.STEPS_PENALTY_METERS.allowWalking).toBe(8);
+    expect(TRANSIT_PARAMS.STEPS_PENALTY_METERS.avoidWalking).toBeGreaterThan(
+      TRANSIT_PARAMS.STEPS_PENALTY_METERS.allowWalking,
+    );
   });
 });

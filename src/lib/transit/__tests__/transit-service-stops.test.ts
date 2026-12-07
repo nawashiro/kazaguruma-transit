@@ -129,6 +129,7 @@ function search(
   isDeparture = true,
   queryDestination = destination,
   time = "2026-10-27T10:00",
+  queryOrigin = origin,
 ) {
   return (
     TransitService.getInstance() as unknown as {
@@ -150,7 +151,7 @@ function search(
       }>;
     }
   ).searchRoute({
-    origin,
+    origin: queryOrigin,
     destination: queryDestination,
     time,
     isDeparture,
@@ -306,6 +307,46 @@ describe("1つの探索での経路選択", () => {
 
     expect(result.originWalkHasSteepSlope).toBe(false);
     expect(result.destinationWalkHasSteepSlope).toBe(false);
+  });
+
+  it("歩きたくない場合、階段を避けて歩ける停留所を選ぶ", async () => {
+    // 出発地は階段格子の東端の列にある。真北20メートルの停留所へは階段2本を
+    // 通る。階段を避けると西へ回る40メートルになる。北西30メートルの停留所へは
+    // 階段を通らずに行ける。
+    mockWalkNetworkOptions.stepsNorthFromColumn = 4;
+    const stepOrigin = gridPoint({ lat: 35.69, lng: 139.75 }, 0.02, 0.04);
+    const stepDestination = gridPoint({ lat: 35.69, lng: 139.75 }, 0.02, 0.5);
+    mockStopFindMany.mockResolvedValue([
+      stopAt("near-stop", stepOrigin, 0.02),
+      stopAt("flat-stop", stepOrigin, 0.02, -0.01),
+      stopAt("to-stop", stepDestination, 0),
+    ]);
+    mockFindOptimalRoute.mockImplementation(
+      (originStopId: string, destinationStopId: string) =>
+        Promise.resolve(
+          destinationStopId === "to-stop" && originStopId !== "to-stop"
+            ? [
+                {
+                  ...directRoute,
+                  nodes: [
+                    { ...directRoute.nodes[0], stopId: originStopId },
+                    { ...directRoute.nodes[1], stopId: destinationStopId },
+                  ],
+                },
+              ]
+            : [],
+        ),
+    );
+    const walking = await search(false, true, stepDestination, undefined, stepOrigin);
+    const speedy = await search(true, true, stepDestination, undefined, stepOrigin);
+
+    expect(walking.stops.find((stop) => stop.id === "flat-stop")).toBeDefined();
+    expect(walking.stops.find((stop) => stop.id === "near-stop")).toBeUndefined();
+    expect(walking.originWalkHasSteps).toBe(false);
+    expect(walking.originWalkMeters).toBeCloseTo(30, 0);
+    expect(speedy.stops.find((stop) => stop.id === "near-stop")).toBeDefined();
+    expect(speedy.originWalkHasSteps).toBe(true);
+    expect(speedy.originWalkMeters).toBeCloseTo(20, 0);
   });
 
   it("階段を通らない徒歩区間は階段なしにする", async () => {

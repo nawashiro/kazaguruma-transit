@@ -8,6 +8,7 @@ import {
   type PreparedWalk,
   type WalkGraph,
   type WalkRoute,
+  type WalkSearchOptions,
 } from "./walk-network";
 
 const EARTH_RADIUS_KM = 6371;
@@ -71,13 +72,24 @@ export function selectNearbyStops(
   lng: number,
   radiusKm: number = TRANSIT_PARAMS.MAX_WALK_TO_STOP_METERS / 1000,
   graph: WalkGraph = getWalkNetwork(),
+  walkOptions: Pick<WalkSearchOptions, "stepPenaltyKm"> = {},
 ): NearbyStop[] {
-  return selectNearbyStopsWithNearest(stops, lat, lng, radiusKm, graph).nearby;
+  return selectNearbyStopsWithNearest(
+    stops,
+    lat,
+    lng,
+    radiusKm,
+    graph,
+    walkOptions,
+  ).nearby;
 }
 
 /**
  * 半径以内の停留所と、半径の外も含めた最寄り停留所までの徒歩距離を、1回の
  * 徒歩探索でまとめて返す。上限を超えた地点の案内に使う。
+ *
+ * `walkOptions`は起点から停留所までの徒歩経路の選び方で、階段の回避の強さを
+ * 決める。省略時は同距離のタイブレークだけを行う。
  */
 export function selectNearbyStopsWithNearest(
   stops: readonly StopPosition[],
@@ -85,11 +97,12 @@ export function selectNearbyStopsWithNearest(
   lng: number,
   radiusKm: number,
   graph: WalkGraph,
+  walkOptions: Pick<WalkSearchOptions, "stepPenaltyKm"> = {},
 ): NearbyStopSelection {
   const origin = { lat, lng };
   let prepared: PreparedWalk;
   try {
-    prepared = prepareWalkSearch(graph, origin);
+    prepared = prepareWalkSearch(graph, origin, walkOptions);
   } catch {
     return { nearby: [], nearestMeters: Number.POSITIVE_INFINITY };
   }

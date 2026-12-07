@@ -18,8 +18,6 @@ export interface RouteCandidateMetrics {
   transferWaitMinutes: number;
   /** バスの乗車時間の合計（分）。 */
   rideMinutes: number;
-  /** 階段を通る徒歩区間の数。 */
-  stepLegs: number;
 }
 
 export interface RouteSelectionOptions {
@@ -46,7 +44,6 @@ export function routeCandidateCost(
     transferWaitMinutes: candidate.transferWaitMinutes,
     boardings: candidate.transfers + 1,
     rideMinutes: candidate.rideMinutes,
-    stepLegs: candidate.stepLegs,
   };
   return calculateRouteCost(input, routePriorityFor(options.prioritizeSpeed));
 }

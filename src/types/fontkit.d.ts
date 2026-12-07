@@ -1,10 +1,30 @@
 declare module "fontkit" {
+  export type PathCommand =
+    | { command: "moveTo"; args: number[] }
+    | { command: "lineTo"; args: number[] }
+    | { command: "quadraticCurveTo"; args: number[] }
+    | { command: "bezierCurveTo"; args: number[] }
+    | { command: "closePath" };
+
+  export interface FontPath {
+    readonly commands: PathCommand[];
+    readonly bbox: {
+      readonly minX: number;
+      readonly minY: number;
+      readonly maxX: number;
+      readonly maxY: number;
+    };
+  }
+
   export interface FontLayout {
     advanceWidth: number;
+    glyphs: FontGlyph[];
   }
 
   export interface FontGlyph {
     id: number;
+    readonly advanceWidth: number;
+    readonly path: FontPath;
   }
 
   export interface Font {

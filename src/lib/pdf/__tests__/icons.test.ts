@@ -11,9 +11,11 @@ import {
   MARKER_ICON_SIZE,
   drawIcon,
   drawMarkerGlyph,
+  drawStepMark,
   iconFor,
   iconSvg,
   markerGlyphSvg,
+  stepMarkerSvg,
 } from "../icons";
 
 describe("iconSvg", () => {
@@ -148,6 +150,53 @@ describe("drawMarkerGlyph", () => {
     expect(content).toContain("1 1 1 scn");
     expect(content).toContain("0.06666666666666667 0.06666666666666667 0.06666666666666667 SCN");
     expect(content).toContain("B");
+  });
+});
+
+describe("stepMarkerSvg", () => {
+  it("数字の輪郭を、丸の中心へ同じ比率で置く", () => {
+    const svg = stepMarkerSvg([100, 200], "M1 1L2 2Z", MARKER_DIAMETER, MARKER_ICON_SIZE);
+
+    expect(svg).toContain('transform="translate(100.00 200.00)"');
+    expect(svg).toContain(`translate(${-MARKER_ICON_SIZE / 2} ${-MARKER_ICON_SIZE / 2})`);
+    expect(svg).toContain(`scale(${MARKER_ICON_SIZE / 24})`);
+    expect(svg).toContain('d="M1 1L2 2Z"');
+  });
+
+  it("外側の円を、渡した直径で描く", () => {
+    const svg = stepMarkerSvg([0, 0], "M1 1Z", MARKER_DIAMETER, MARKER_ICON_SIZE);
+
+    expect(svg).toContain(`r="${MARKER_DIAMETER / 2}"`);
+  });
+
+  it("黒地に白の数字で描く", () => {
+    const svg = stepMarkerSvg([0, 0], "M1 1Z", MARKER_DIAMETER, MARKER_ICON_SIZE);
+
+    expect(svg).toContain('fill="#111111"');
+    expect(svg).toContain('fill="#ffffff"');
+  });
+});
+
+describe("drawStepMark", () => {
+  it("黒い丸を塗り、白い数字をその上に塗る", async () => {
+    const content = await drawOnDocument((doc) => {
+      drawStepMark(doc, "M1 1L2 2Z", { x: 30, y: 30, size: HEADING_MARKER_SIZE });
+    });
+
+    expect(content).toContain("0.06666666666666667 0.06666666666666667 0.06666666666666667 scn");
+    expect(content).toContain("1 1 1 scn");
+    expect(content).toContain("f");
+  });
+
+  it("数字を丸の中心へ拡大して置く", async () => {
+    const content = await drawOnDocument((doc) => {
+      drawStepMark(doc, "M1 1Z", { x: 30, y: 30, size: HEADING_MARKER_SIZE });
+    });
+
+    const scale = HEADING_MARKER_SIZE / 24;
+
+    expect(content).toContain(`1 0 0 1 ${30 - HEADING_MARKER_SIZE / 2} ${30 - HEADING_MARKER_SIZE / 2} cm`);
+    expect(content).toContain(`${scale.toFixed(6).replace(/0+$/, "")} 0 0 ${scale.toFixed(6).replace(/0+$/, "")} 0 0 cm`);
   });
 });
 

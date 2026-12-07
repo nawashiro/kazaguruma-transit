@@ -32,6 +32,7 @@ import {
   type GeneratePdfRequest,
 } from "./request";
 import { GLYPH_PLACEHOLDER } from "./icons";
+import { stepMarkPath } from "./step-marks";
 import { structureApi } from "./structure";
 import {
   drawWarning,
@@ -741,9 +742,20 @@ interface MapSection {
   readonly path: readonly LngLat[];
   readonly start: LngLat;
   readonly end: LngLat;
-  readonly startKind: "place" | "stop";
-  readonly endKind: "place" | "stop";
+  readonly startStep: number;
+  readonly endStep: number;
   readonly headingHeight: number;
+}
+
+/** 2ページ目に描く徒歩の区間1つ分。番号はこの並びの順に振る。 */
+interface MapLeg {
+  readonly startRole: string;
+  readonly startName: string;
+  readonly start: LngLat;
+  readonly endRole: string;
+  readonly endName: string;
+  readonly end: LngLat;
+  readonly path: readonly LngLat[];
 }
 
 interface MapPlan {
@@ -778,7 +790,7 @@ function planMapPage(
   const destinationStopLng =
     request.destinationStop.stop_lon ?? request.destinationStop.lng;
 
-  const sections: MapSection[] = [];
+  const legs: MapLeg[] = [];
 
   if (
     request.originLat !== undefined &&
@@ -786,20 +798,15 @@ function planMapPage(
     originStopLat !== undefined &&
     originStopLng !== undefined
   ) {
-    const start: LngLat = [request.originLng, request.originLat];
-    const end: LngLat = [Number(originStopLng), Number(originStopLat)];
     const path = request.walkPaths?.originToStop ?? [];
-    sections.push({
-      heading: `${GLYPH_PLACEHOLDER}${originName} から ${GLYPH_PLACEHOLDER}${request.originStop.stopName}`,
-      glyphs: [{ kind: "place" }, { kind: "stop" }],
-      alt: `出発地 ${originName} から乗車停留所 ${request.originStop.stopName} までの徒歩経路の地図。始点は地点の印、終点は停留所の印で示す。`,
-      points: [start, end, ...path],
+    legs.push({
+      startRole: "出発地",
+      startName: originName,
+      start: [request.originLng, request.originLat],
+      endRole: "乗車停留所",
+      endName: request.originStop.stopName,
+      end: [Number(originStopLng), Number(originStopLat)],
       path,
-      start,
-      end,
-      startKind: "place",
-      endKind: "stop",
-      headingHeight: 0,
     });
   }
 
@@ -809,25 +816,34 @@ function planMapPage(
     destinationStopLat !== undefined &&
     destinationStopLng !== undefined
   ) {
-    const start: LngLat = [
-      Number(destinationStopLng),
-      Number(destinationStopLat),
-    ];
-    const end: LngLat = [request.destLng, request.destLat];
     const path = request.walkPaths?.stopToDestination ?? [];
-    sections.push({
-      heading: `${GLYPH_PLACEHOLDER}${request.destinationStop.stopName} から ${GLYPH_PLACEHOLDER}${destinationName}`,
-      glyphs: [{ kind: "stop" }, { kind: "place" }],
-      alt: `降車停留所 ${request.destinationStop.stopName} から目的地 ${destinationName} までの徒歩経路の地図。始点は停留所の印、終点は地点の印で示す。`,
-      points: [start, end, ...path],
+    legs.push({
+      startRole: "降車停留所",
+      startName: request.destinationStop.stopName,
+      start: [Number(destinationStopLng), Number(destinationStopLat)],
+      endRole: "目的地",
+      endName: destinationName,
+      end: [request.destLng, request.destLat],
       path,
-      start,
-      end,
-      startKind: "stop",
-      endKind: "place",
-      headingHeight: 0,
     });
   }
+
+  const sections: MapSection[] = legs.map((leg, index) => {
+    const startStep = index * 2 + 1;
+    const endStep = startStep + 1;
+    return {
+      heading: `${GLYPH_PLACEHOLDER}${leg.startName} から ${GLYPH_PLACEHOLDER}${leg.endName}`,
+      glyphs: [{ step: startStep }, { step: endStep }],
+      alt: `${leg.startRole} ${leg.startName} の番号${startStep}から、${leg.endRole} ${leg.endName} の番号${endStep}までの徒歩経路の地図。`,
+      points: [leg.start, leg.end, ...leg.path],
+      path: leg.path,
+      start: leg.start,
+      end: leg.end,
+      startStep,
+      endStep,
+      headingHeight: 0,
+    };
+  });
 
   const measured = sections.map((section) => ({
     ...section,
@@ -955,8 +971,14 @@ export async function renderRouteSheet(
           start: section.start,
           end: section.end,
           tiles: options.tiles,
-          startKind: section.startKind,
-          endKind: section.endKind,
+          startMark: {
+            step: section.startStep,
+            path: stepMarkPath(fonts.bold, section.startStep),
+          },
+          endMark: {
+            step: section.endStep,
+            path: stepMarkPath(fonts.bold, section.endStep),
+          },
         }),
       );
     }

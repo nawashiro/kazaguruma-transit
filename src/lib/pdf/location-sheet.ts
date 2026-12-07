@@ -225,8 +225,8 @@ export async function renderLocationAccessSheet(
     start: mapInput.start,
     end: mapInput.end,
     tiles: options.tiles,
-    startKind: mapInput.startKind,
-    endKind: mapInput.endKind,
+    startMark: mapInput.startMark,
+    endMark: mapInput.endMark,
   });
 
   const doc = new PDFDocument({
@@ -364,8 +364,8 @@ export interface LocationSheetMapInput {
   readonly start: LngLat;
   readonly end: LngLat;
   readonly path: LngLat[];
-  readonly startKind: "stop";
-  readonly endKind: "place";
+  readonly startMark: { readonly kind: "stop" };
+  readonly endMark: { readonly kind: "place" };
 }
 
 /** 要求から、地図に渡す両端の地点と折れ線を組み立てる。 */
@@ -376,7 +376,7 @@ export function locationSheetMapInput(
     start: [request.stop.lon, request.stop.lat],
     end: [request.facility.lng, request.facility.lat],
     path: request.path ?? [],
-    startKind: "stop",
-    endKind: "place",
+    startMark: { kind: "stop" },
+    endMark: { kind: "place" },
   };
 }

@@ -5,6 +5,7 @@ import {
   MARKER_DIAMETER,
   MARKER_ICON_SIZE,
   markerGlyphSvg,
+  stepMarkerSvg,
   type MapEndpointKind,
 } from "./icons";
 
@@ -34,10 +35,14 @@ const LINE_HALO_WIDTH = 21;
 
 export type { MapEndpointKind };
 
-export interface MapEndpoint {
-  readonly kind: MapEndpointKind;
-  readonly position: LngLat;
-}
+/**
+ * 地図の端に置く印。地点の種類を形で示すか、行く順番の番号で示すかを選ぶ。
+ * 番号の`path`は`stepMarkPath`が返す数字の輪郭。地図の描画が書体を持たない
+ * ため、輪郭は呼び出し側が作って渡す。
+ */
+export type MapMark =
+  | { readonly kind: MapEndpointKind }
+  | { readonly step: number; readonly path: string };
 
 export interface TileSource {
   tile(zoom: number, x: number, y: number): Promise<Buffer>;
@@ -50,16 +55,15 @@ export interface RenderPrintMapOptions {
   readonly start: LngLat;
   readonly end: LngLat;
   readonly tiles: TileSource;
-  /** 始点と終点の種類。省略時は両端を地点として描く。 */
-  readonly startKind?: MapEndpointKind;
-  readonly endKind?: MapEndpointKind;
+  /** 始点と終点の印。省略時は両端を地点として描く。 */
+  readonly startMark?: MapMark;
+  readonly endMark?: MapMark;
 }
 
-function markerSvg(
-  center: readonly [number, number],
-  kind: MapEndpointKind,
-): string {
-  return markerGlyphSvg(center, kind, MARKER_DIAMETER, MARKER_ICON_SIZE);
+function markSvg(center: readonly [number, number], mark: MapMark): string {
+  return "kind" in mark
+    ? markerGlyphSvg(center, mark.kind, MARKER_DIAMETER, MARKER_ICON_SIZE)
+    : stepMarkerSvg(center, mark.path, MARKER_DIAMETER, MARKER_ICON_SIZE);
 }
 
 function polylineSvg(
@@ -175,8 +179,8 @@ export async function renderPrintMap(
         : polylineSvg(pathPoints, { color: "#ffffff", width: LINE_HALO_WIDTH }) +
           polylineSvg(pathPoints, { color: "#111111", width: LINE_WIDTH })
     }
-    ${markerSvg(endPoint, options.endKind ?? "place")}
-    ${markerSvg(startPoint, options.startKind ?? "place")}
+    ${markSvg(endPoint, options.endMark ?? { kind: "place" })}
+    ${markSvg(startPoint, options.startMark ?? { kind: "place" })}
   </svg>`;
 
   return sharp(base)
@@ -196,8 +200,8 @@ export async function drawPrintMap(options: {
   readonly end: LngLat;
   readonly tiles: TileSource;
   readonly size: { width: number; height: number };
-  readonly startKind?: MapEndpointKind;
-  readonly endKind?: MapEndpointKind;
+  readonly startMark?: MapMark;
+  readonly endMark?: MapMark;
 }): Promise<Buffer> {
   const viewport = mapViewport(options.points, options.size);
   return renderPrintMap({
@@ -206,7 +210,7 @@ export async function drawPrintMap(options: {
     start: options.start,
     end: options.end,
     tiles: options.tiles,
-    startKind: options.startKind,
-    endKind: options.endKind,
+    startMark: options.startMark,
+    endMark: options.endMark,
   });
 }

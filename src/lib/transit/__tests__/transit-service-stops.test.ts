@@ -424,6 +424,52 @@ describe("1つの探索での経路選択", () => {
     expect(result.journeys).not.toEqual([]);
     expect(result.journeys[0].arrival <= "11:00:00").toBe(true);
   });
+
+  it("到着時刻指定では、同費用なら到着の遅い便を選ぶ", async () => {
+    const earlyRoute: TimeTableRouteResult = {
+      ...directRoute,
+      totalDuration: 11,
+      departure: "10:29:00",
+      arrival: "10:40:00",
+      nodes: [
+        { ...directRoute.nodes[0], departureTime: "10:29:00" },
+        {
+          ...directRoute.nodes[1],
+          arrivalTime: "10:40:00",
+          departureTime: "10:40:00",
+        },
+      ],
+    };
+    const onTimeRoute: TimeTableRouteResult = {
+      ...directRoute,
+      totalDuration: 11,
+      departure: "10:44:00",
+      arrival: "10:55:00",
+      nodes: [
+        { ...directRoute.nodes[0], departureTime: "10:44:00" },
+        {
+          ...directRoute.nodes[1],
+          arrivalTime: "10:55:00",
+          departureTime: "10:55:00",
+        },
+      ],
+    };
+    mockFindOptimalRoute.mockImplementation(
+      (originStopId: string, destinationStopId: string) =>
+        Promise.resolve(
+          routeFor(
+            [earlyRoute, onTimeRoute],
+            originStopId,
+            destinationStopId,
+          ),
+        ),
+    );
+
+    const result = await search(false, false, destination, "2026-10-27T11:00");
+
+    expect(result.journeys).not.toEqual([]);
+    expect(result.journeys[0].arrival).toBe("10:55:00");
+  });
 });
 
 describe("最初の乗車までの待ち時間の測定", () => {

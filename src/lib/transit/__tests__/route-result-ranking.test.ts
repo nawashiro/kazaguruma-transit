@@ -189,6 +189,26 @@ describe("到着時刻指定の比較", () => {
     ).toBeUndefined();
   });
 
+  test("費用が同じなら、指定時刻までに着く遅い便を選ぶ", () => {
+    const early = candidate("early", {
+      departure: "15:35:00",
+      arrival: "15:50:00",
+      rideMinutes: 15,
+    });
+    const onTime = candidate("on-time", {
+      departure: "17:45:00",
+      arrival: "18:00:00",
+      rideMinutes: 15,
+    });
+
+    expect(
+      chosen([early, onTime], {
+        ...arrivalMode,
+        arrivalLimit: "18:00:00",
+      })?.id,
+    ).toBe("on-time");
+  });
+
   test("到着時刻指定では最初の待ち分を費用に入れない", () => {
     const quick = candidate("quick", { rideMinutes: 30 });
     const waiting = candidate("waiting", {

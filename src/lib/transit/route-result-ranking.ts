@@ -49,8 +49,9 @@ export function routeCandidateCost(
 }
 
 /**
- * 費用、到着の早さ、徒歩距離の短さの順に比べる。そこまで同じなら、出発
- * 時刻指定では出発の早い経路、到着時刻指定では出発の遅い経路を選ぶ。
+ * 費用、到着時刻、徒歩距離の短さの順に比べる。到着時刻は、出発時刻指定
+ * では早い方、到着時刻指定では遅い方を選ぶ。そこまで同じなら、出発時刻
+ * 指定では出発の早い経路、到着時刻指定では出発の遅い経路を選ぶ。
  */
 function isBetter<Candidate extends RouteCandidateMetrics>(
   candidate: Candidate,
@@ -65,7 +66,9 @@ function isBetter<Candidate extends RouteCandidateMetrics>(
   const candidateArrival = parseGtfsTime(candidate.arrival);
   const bestArrival = parseGtfsTime(best.arrival);
   if (candidateArrival !== bestArrival) {
-    return candidateArrival < bestArrival;
+    return options.isDeparture
+      ? candidateArrival < bestArrival
+      : candidateArrival > bestArrival;
   }
   if (candidate.totalWalkingDistance !== best.totalWalkingDistance) {
     return candidate.totalWalkingDistance < best.totalWalkingDistance;

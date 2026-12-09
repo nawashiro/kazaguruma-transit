@@ -574,6 +574,7 @@ export default async function LocationDetailPage({
     <div className="py-8">
       <PageHeader
         title={result.location.name}
+        titleRuby={false}
         breadcrumbs={locationBreadcrumbs(categories, result.location.name)}
       />
       <LocationCategoryLinks categories={categories} />

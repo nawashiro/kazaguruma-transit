@@ -662,6 +662,19 @@ describe("/locations/location-detail/[id] public server page", () => {
     expectPageLinksToBeNamedAndSafe(container);
   });
 
+  it("shows the facility name in a heading outside the ruby target", async () => {
+    await renderLocationDetailPage(completeLocation);
+
+    const heading = screen.getByRole("heading", {
+      level: 1,
+      name: completeLocation.name,
+    });
+
+    expect(heading).toHaveTextContent(completeLocation.name);
+    expect(heading).not.toHaveClass("ruby-text");
+    expect(heading.closest(".ruby-text")).toBeNull();
+  });
+
   it("generates metadata from the resolved location name without exposing the raw route ID", async () => {
     const loadedData = configureSuccessfulLocation(completeLocation);
     const generateMetadata = getGenerateMetadata();

@@ -78,6 +78,32 @@ describe("PageHeader", () => {
     expect(screen.getByText("説明")).toHaveClass("ruby-text");
   });
 
+  it("見出しのルビを外す指定では、見出しだけが対象外になり説明と補足はルビを保つ", () => {
+    render(
+      <PageHeader
+        title="千代田区役所"
+        description="説明"
+        eyebrow="補足"
+        titleRuby={false}
+        breadcrumbs={[
+          { label: "場所一覧", href: "/locations" },
+          { label: "千代田区役所" },
+        ]}
+      />,
+    );
+
+    const heading = screen.getByRole("heading", {
+      level: 1,
+      name: "千代田区役所",
+    });
+
+    expect(heading).toHaveTextContent("千代田区役所");
+    expect(heading).not.toHaveClass("ruby-text");
+    expect(heading.closest(".ruby-text")).toBeNull();
+    expect(screen.getByText("説明")).toHaveClass("ruby-text");
+    expect(screen.getByText("補足")).toHaveClass("ruby-text");
+  });
+
   it("パンくずを持たないときはnavを表示しない", () => {
     render(<PageHeader title="ページタイトル" />);
 

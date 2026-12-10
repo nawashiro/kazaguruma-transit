@@ -81,13 +81,6 @@ export interface NostrServiceConfig {
   defaultTimeout: number;
 }
 
-export interface StreamEventsOptions {
-  onEvent: (events: Event[], event: Event) => void;
-  onEose?: (events: Event[]) => void;
-  timeoutMs?: number;
-  relayUrls?: string[];
-}
-
 export class NostrService {
   private ndk: NDK;
   private relays: string[];
@@ -330,137 +323,6 @@ export class NostrService {
     return events.filter((event) => !isModeratorRequestEvent(event));
   }
 
-  streamEventsOnEvent(
-    filters: Filter[],
-    { onEvent, onEose, timeoutMs, relayUrls }: StreamEventsOptions
-  ): () => void {
-    if (filters.length === 0) {
-      onEose?.([]);
-      return () => {};
-    }
-
-    const collected: Event[] = [];
-    let closed = false;
-    let eoseCount = 0;
-    const timeoutRef: { id?: ReturnType<typeof setTimeout> } = {};
-    const subscriptions: Array<{ stop: () => void }> = [];
-    const relaySet = relayUrls && relayUrls.length > 0
-      ? NDKRelaySet.fromRelayUrls(relayUrls, this.ndk)
-      : undefined;
-
-    const closeSubscriptions = () => {
-      subscriptions.forEach((subscription) => subscription.stop());
-    };
-
-    const finalize = () => {
-      if (closed) return;
-      closed = true;
-      if (timeoutRef.id) {
-        clearTimeout(timeoutRef.id);
-      }
-      closeSubscriptions();
-      onEose?.(dedupeAndSortEvents(collected));
-    };
-
-    timeoutRef.id = setTimeout(() => {
-      finalize();
-    }, timeoutMs ?? this.config.defaultTimeout);
-
-    const startSubscriptions = () => {
-      if (closed) return;
-      for (const filter of filters) {
-        const subscription = this.ndk.subscribe(
-          filter,
-          {
-            closeOnEose: true,
-            onEvent: (event) => {
-              if (closed) return;
-
-              const rawEvent = this.toRawEvent(event);
-              const updated = mergeEvent(collected, rawEvent);
-              if (updated === collected) return;
-
-              collected.length = 0;
-              collected.push(...updated);
-              onEvent([...collected], rawEvent);
-            },
-            onEose: () => {
-              if (closed) return;
-              eoseCount += 1;
-              if (eoseCount >= filters.length) {
-                finalize();
-              }
-            },
-          },
-          relaySet ?? true
-        );
-        subscriptions.push(subscription);
-        if (closed) subscription.stop();
-      }
-    };
-
-    this.ensureConnected()
-      .then(startSubscriptions)
-      .catch((error) => {
-        logger.error("Failed to connect before streaming:", error);
-        finalize();
-      });
-
-    return () => {
-      finalize();
-    };
-  }
-
-  async subscribeToEvents(
-    filters: Filter[],
-    onEvent: (event: Event) => void,
-    onEose?: () => void
-  ): Promise<() => void> {
-    if (filters.length === 0) {
-      onEose?.();
-      return () => {};
-    }
-
-    try {
-      await this.ensureConnected();
-    } catch (error) {
-      logger.error("Failed to connect before subscribeToEvents:", error);
-      onEose?.();
-      return () => {};
-    }
-
-    let closed = false;
-    let eoseCount = 0;
-    const subscriptions: Array<{ stop: () => void }> = [];
-    for (const filter of filters) {
-      const subscription = this.ndk.subscribe(
-        filter,
-        {
-          closeOnEose: true,
-          onEvent: (event) => {
-            if (!closed) onEvent(this.toRawEvent(event));
-          },
-          onEose: () => {
-            if (closed) return;
-            eoseCount += 1;
-            if (eoseCount >= filters.length) {
-              onEose?.();
-            }
-          },
-        },
-        true
-      );
-      subscriptions.push(subscription);
-      if (closed) subscription.stop();
-    }
-
-    return () => {
-      if (closed) return;
-      closed = true;
-      subscriptions.forEach((subscription) => subscription.stop());
-    };
-  }
-
   async publishEvent(
     event: Omit<Event, "id" | "sig" | "pubkey">,
     secretKey: Uint8Array
@@ -559,24 +421,6 @@ export class NostrService {
     return Array.from(eventsByDTag.values())[0];
   }
 
-  streamDiscussionMeta(
-    pubkey: string,
-    dTag: string,
-    options: StreamEventsOptions
-  ): () => void {
-    return this.streamEventsOnEvent(
-      [
-        {
-          kinds: [34550],
-          authors: [pubkey],
-          "#d": [dTag],
-          limit: 1,
-        },
-      ],
-      options
-    );
-  }
-
   async getDiscussionPosts(
     discussionId: string,
     busStopTags?: string[]
@@ -607,95 +451,6 @@ export class NostrService {
 
     const events = await this.getEventsOnEose(filters);
     return events.filter((event) => !isModeratorRequestEvent(event));
-  }
-
-  async getApprovalsOnEose(discussionId: string): Promise<Event[]> {
-    const normalizedDiscussionId = normalizeDiscussionIdForRead(discussionId);
-    if (!normalizedDiscussionId) {
-      return [];
-    }
-
-    return this.getEventsOnEose([
-      {
-        kinds: [4550],
-        "#a": [normalizedDiscussionId],
-      },
-    ]);
-  }
-
-  async getApprovals(discussionId: string): Promise<Event[]> {
-    return this.getApprovalsOnEose(discussionId);
-  }
-
-  streamApprovals(
-    discussionId: string,
-    options: StreamEventsOptions
-  ): () => void {
-    const normalizedDiscussionId = normalizeDiscussionIdForRead(discussionId);
-    if (!normalizedDiscussionId) {
-      options.onEose?.([]);
-      return () => {};
-    }
-
-    return this.streamEventsOnEvent(
-      [
-        {
-          kinds: [4550],
-          "#a": [normalizedDiscussionId],
-        },
-      ],
-      options
-    );
-  }
-
-  async getApprovalsForPosts(
-    postIds: string[],
-    discussionId: string
-  ): Promise<Event[]> {
-    if (postIds.length === 0) {
-      return [];
-    }
-
-    const normalizedDiscussionId = normalizeDiscussionIdForRead(discussionId);
-    if (!normalizedDiscussionId) {
-      return [];
-    }
-
-    return this.getEventsOnEose([
-      {
-        kinds: [4550],
-        "#a": [normalizedDiscussionId],
-        "#e": postIds,
-      },
-    ]);
-  }
-
-  streamApprovalsForPosts(
-    postIds: string[],
-    discussionId: string,
-    options: StreamEventsOptions
-  ): () => void {
-    if (postIds.length === 0) {
-      options.onEose?.([]);
-      return () => {};
-    }
-
-    const normalizedDiscussionId = normalizeDiscussionIdForRead(discussionId);
-    if (!normalizedDiscussionId) {
-      options.onEose?.([]);
-      return () => {};
-    }
-
-    return this.streamEventsOnEvent(
-      [
-        {
-          kinds: [4550],
-          "#a": [normalizedDiscussionId],
-          "#e": postIds,
-        },
-      ],
-      options
-    );
   }
 
   async getEvaluations(
@@ -1078,39 +833,6 @@ export class NostrService {
     return Array.from(eventsByRef.values());
   }
 
-  streamReferencedUserDiscussions(
-    references: string[],
-    options: StreamEventsOptions
-  ): () => void {
-    if (references.length === 0) {
-      options.onEose?.([]);
-      return () => {};
-    }
-
-    const filters: Filter[] = [];
-
-    for (const ref of references) {
-      const parts = ref.split(":");
-      if (parts.length === 3 && parts[0] === "34550") {
-        const [, pubkey, dTag] = parts;
-        filters.push({
-          kinds: [34550],
-          authors: [pubkey],
-          "#d": [dTag],
-          limit: 1,
-        });
-      }
-    }
-
-    if (filters.length === 0) {
-      options.onEose?.([]);
-      return () => {};
-    }
-
-    return this.streamEventsOnEvent(filters, options);
-  }
-
-  // spec_v2.md要件: NIP-72承認システムでの承認済みユーザー会話取得
   async getApprovedUserDiscussions(
     adminPubkey: string,
     options: { limit?: number; until?: number } = {}

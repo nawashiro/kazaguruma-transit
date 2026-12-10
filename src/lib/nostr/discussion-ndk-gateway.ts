@@ -5,7 +5,6 @@ import {
   type ReadEventsOptions,
   type NostrService,
   type NostrServiceConfig,
-  type StreamEventsOptions,
 } from "@/lib/nostr/nostr-service";
 
 export interface NostrEventDraft {
@@ -20,15 +19,6 @@ export interface NostrEventDTO extends NostrEventDraft {
   id: string;
   pubkey: string;
   sig: string;
-}
-
-export interface NdkSubscription {
-  close: () => void;
-}
-
-export interface NdkSubscribeHandlers {
-  onEvent: (events: NostrEventDTO[], event: NostrEventDTO) => void;
-  onEose?: (events: NostrEventDTO[]) => void;
 }
 
 export interface NdkEventFilter {
@@ -82,10 +72,6 @@ export interface DiscussionNdkGateway {
     params: ModeratorUpdateDraftParams
   ) => NostrEventDraft;
   createModeratorDecisionDraft: (params: ModeratorDecisionDraftParams) => NostrEventDraft;
-  subscribe: (
-    filters: NdkEventFilter[],
-    handlers: NdkSubscribeHandlers
-  ) => NdkSubscription;
   sign: (event: NostrEventDraft) => Promise<NostrEventDTO>;
   publish: (event: NostrEventDTO) => Promise<boolean>;
 }
@@ -160,10 +146,6 @@ export class UnconfiguredDiscussionNdkGateway implements DiscussionNdkGateway {
     return this.createModeratorUpdateDraft({ discussionEvent: params.discussionEvent, moderatorPubkeys, actorPubkey: params.actorPubkey, createdAt: params.createdAt });
   }
 
-  subscribe(): NdkSubscription {
-    return { close: () => undefined };
-  }
-
   async sign(event: NostrEventDraft): Promise<NostrEventDTO> {
     void event;
     throw new Error("NDK signer is not configured");
@@ -174,17 +156,6 @@ export class UnconfiguredDiscussionNdkGateway implements DiscussionNdkGateway {
     return false;
   }
 }
-
-const toLegacyStreamOptions = (
-  handlers: NdkSubscribeHandlers
-): StreamEventsOptions => ({
-  onEvent: (events, event) =>
-    handlers.onEvent(
-      events as unknown as NostrEventDTO[],
-      event as unknown as NostrEventDTO
-    ),
-  onEose: (events) => handlers.onEose?.(events as unknown as NostrEventDTO[]),
-});
 
 export class LegacyNostrServiceDiscussionNdkGateway
   implements DiscussionNdkGateway
@@ -257,17 +228,6 @@ export class LegacyNostrServiceDiscussionNdkGateway
     const current = params.discussionEvent.tags.filter((tag) => tag[0] === "p" && tag[3] === "moderator").map((tag) => tag[1]);
     const moderatorPubkeys = params.decision === "approved" ? [...current, params.applicantPubkey] : current.filter((key) => key !== params.applicantPubkey);
     return this.createModeratorUpdateDraft({ discussionEvent: params.discussionEvent, moderatorPubkeys, actorPubkey: params.actorPubkey, createdAt: params.createdAt });
-  }
-
-  subscribe(
-    filters: NdkEventFilter[],
-    handlers: NdkSubscribeHandlers
-  ): NdkSubscription {
-    const close = this.service.streamEventsOnEvent(
-      filters as Parameters<NostrService["streamEventsOnEvent"]>[0],
-      toLegacyStreamOptions(handlers)
-    );
-    return { close };
   }
 
   async sign(event: NostrEventDraft): Promise<NostrEventDTO> {

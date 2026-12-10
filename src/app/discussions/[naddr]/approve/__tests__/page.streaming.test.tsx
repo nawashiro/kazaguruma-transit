@@ -45,8 +45,6 @@ jest.mock("@/lib/nostr/naddr-utils", () => ({
 
 jest.mock("@/lib/nostr/nostr-service", () => {
   const serviceMock = {
-    streamEventsOnEvent: jest.fn(),
-    streamApprovals: jest.fn(),
   };
   return {
     createNostrService: () => serviceMock,
@@ -241,8 +239,6 @@ describe("PostApprovalPage streaming", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(discussionReadExecutorMock.executeNostrRead).not.toHaveBeenCalled();
-    expect(serviceMock.streamEventsOnEvent).not.toHaveBeenCalled();
-    expect(serviceMock.streamApprovals).not.toHaveBeenCalled();
   });
 
   it("shows detail loading before finalizing empty or permission states", () => {

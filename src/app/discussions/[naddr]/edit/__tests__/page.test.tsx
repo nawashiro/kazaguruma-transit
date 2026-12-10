@@ -75,32 +75,6 @@ jest.mock("@/lib/nostr/nostr-service", () => ({
   },
   getNostrServiceConfigKey: () => "test-config",
   createNostrService: () => ({
-    streamEventsOnEvent: (
-      filters: Array<{ kinds?: number[]; "#t"?: string[] }>,
-      handlers: { onEose?: (events: unknown[]) => void },
-    ) => {
-      const kinds = filters[0]?.kinds ?? [];
-      if (kinds.includes(34550)) {
-        handlers.onEose?.([
-          {
-            id: "discussion-event",
-            pubkey: "f".repeat(64),
-            kind: 34550,
-            created_at: 1,
-            tags: [
-              ["d", "test-discussion"],
-              ["name", "Test Discussion"],
-              ["description", "Test Description"],
-            ],
-            content: "Test Description",
-            sig: "s".repeat(128),
-          },
-        ]);
-      } else {
-        handlers.onEose?.([]);
-      }
-      return () => undefined;
-    },
     publishSignedEvent: jest.requireMock("@/lib/nostr/nostr-service").__mock
       .publishSignedEvent,
   }),

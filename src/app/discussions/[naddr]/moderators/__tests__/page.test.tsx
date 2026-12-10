@@ -92,7 +92,6 @@ jest.mock("@/lib/config/discussion-config", () => ({
 }));
 jest.mock("@/lib/nostr/nostr-service", () => {
   const serviceMock = {
-    streamEventsOnEvent: jest.fn(),
     publishSignedEvent: jest.fn(),
   };
   return { createNostrService: () => serviceMock, __mock: serviceMock };
@@ -223,7 +222,6 @@ describe("ModeratorsPage direct moderator management", () => {
       }),
     );
     expect(await screen.findByRole("button", { name: "許可を選択" })).toBeInTheDocument();
-    expect(serviceMock.streamEventsOnEvent).not.toHaveBeenCalled();
   });
 
   it("shows the detail loading boundary before any moderator state is finalized", () => {

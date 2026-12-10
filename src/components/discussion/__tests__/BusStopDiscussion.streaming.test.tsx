@@ -95,9 +95,6 @@ jest.mock("@/components/discussion/PostPreview", () => ({
 }));
 
 const serviceMock = {
-  streamEventsOnEvent: jest.fn(() => () => {}),
-  streamApprovals: jest.fn(() => () => {}),
-  streamApprovalsForPosts: jest.fn(() => () => {}),
   getDiscussionPosts: jest.fn(),
   getEvaluationsForPosts: jest.fn().mockResolvedValue([]),
   getEvaluations: jest.fn().mockResolvedValue([]),

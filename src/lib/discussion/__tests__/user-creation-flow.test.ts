@@ -24,8 +24,6 @@ jest.mock('@/utils/logger', () => ({
 // Mock nostr service
 jest.mock('@/lib/nostr/nostr-service', () => ({
   createNostrService: jest.fn(() => ({
-    createDiscussionEvent: jest.fn(),
-    createDiscussionRequestEvent: jest.fn(),
     publishSignedEvent: jest.fn(),
   })),
 }));

@@ -108,12 +108,6 @@ describe("NostrService event retrieval", () => {
     relays: [{ url: "wss://example", read: true, write: false }],
     defaultTimeout: 2000,
   };
-  const discussionPointer = {
-    kind: 34550,
-    pubkey:
-      "c98215056966766d3aafb43471cc72d59a9dfd2885aad27a33da31685f7cfef8",
-    identifier: "-989250",
-  };
 
   beforeEach(() => {
     jest.useFakeTimers();

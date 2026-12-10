@@ -20,7 +20,6 @@ jest.mock("@/lib/config/discussion-config", () => ({
 }));
 
 const serviceMock = {
-  getDiscussionPosts: jest.fn(),
   getEvaluationsForPosts: jest.fn(),
   getEventsWithCompletion: jest.fn().mockResolvedValue({
     events: [],
@@ -75,7 +74,6 @@ describe("BusStopMemo streaming", () => {
     await waitFor(() =>
       expect(serviceMock.getEventsWithCompletion).toHaveBeenCalled()
     );
-    expect(serviceMock.getDiscussionPosts).not.toHaveBeenCalled();
   });
 
   it("does not show the provisional approval warning when no post is associated with a stop", async () => {

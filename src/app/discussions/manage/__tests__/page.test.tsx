@@ -136,24 +136,7 @@ jest.mock("@/lib/config/discussion-config", () => ({
 
 jest.mock("@/lib/nostr/nostr-service", () => {
   const service = {
-    getDiscussions: jest.fn().mockResolvedValue([
-      {
-        id: "discussion-event",
-        pubkey: "author",
-        created_at: 1,
-        kind: 34550,
-        tags: [
-          ["d", "discussion-d-tag"],
-          ["name", "Title"],
-          ["p", "moderator", "", "moderator"],
-        ],
-        content: "desc",
-        sig: "sig",
-      },
-    ]),
-    getDiscussionPosts: jest.fn().mockResolvedValue([]),
     getApprovals: jest.fn().mockResolvedValue([]),
-    getReferencedUserDiscussions: jest.fn().mockResolvedValue([]),
     getEventsWithCompletion: jest.fn((filters: Array<{ kinds?: number[] }>) => ({
       events: filters[0]?.kinds?.includes(34550)
         ? [{

@@ -137,13 +137,9 @@ jest.mock("@/lib/config/discussion-config", () => ({
 jest.mock("@/components/discussion/DiscussionListTabLayout", () => ({
   DiscussionListTabLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
-jest.mock(
-  "../../../components/discussion/DiscussionManagementProvider",
-  () => ({
-    useDiscussionManagement: () => mockUseDiscussionManagement(),
-  }),
-  { virtual: true },
-);
+jest.mock("@/components/discussion/DiscussionManagementProvider", () => ({
+  useDiscussionManagement: () => mockUseDiscussionManagement(),
+}));
 jest.mock("@/lib/nostr/nostr-read-executor", () => ({
   executeNostrRead: mockExecuteNostrRead,
 }));

@@ -66,6 +66,7 @@ type ManagementReadInput = {
     dedupWindowMs: number;
   };
   onSnapshotCommit?: (snapshot: ManagementSnapshot) => void;
+  isCurrent?: () => boolean;
 };
 
 type ManagementCoordinatorModule = {
@@ -308,6 +309,19 @@ describe("readDiscussionManagement", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockPhaseTrace.length = 0;
+  });
+
+  it("isCurrent が偽のときは snapshot を返さず、commit もしない", async () => {
+    executeNostrRead.mockResolvedValue(result([]));
+    const commit = jest.fn<void, [ManagementSnapshot]>();
+
+    const readResult = await readManagement({
+      ...baseInput(commit),
+      isCurrent: () => false,
+    });
+
+    expect(readResult.snapshot).toBeNull();
+    expect(commit).not.toHaveBeenCalled();
   });
 
   it("reads list metadata, listing content, approval, q references, and referenced metadata in order", async () => {

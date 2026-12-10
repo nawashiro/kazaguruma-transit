@@ -10,6 +10,7 @@ import {
   processDiscussionCreationFlow,
 } from '../user-creation-flow';
 import { naddrEncode } from '@/lib/nostr/naddr-utils';
+import { nip19 } from '@nostr-dev-kit/ndk';
 import { appConfig } from '@/lib/config/app-config';
 
 jest.mock('@/utils/logger', () => ({
@@ -170,15 +171,18 @@ describe('User Discussion Creation Flow', () => {
 
     test('should include moderator tags', () => {
       const result = createDiscussionCreationEvent(
-        validCreationForm,
+        {
+          ...validCreationForm,
+          moderators: [nip19.npubEncode(adminPubkey)],
+        },
         validUserPubkey
       );
-      
-      const moderatorTags = result.tags!.filter(tag => 
+
+      const moderatorTags = result.tags!.filter(tag =>
         tag[0] === 'p' && tag[3] === 'moderator'
       );
-      
-      expect(moderatorTags).toHaveLength(validCreationForm.moderators.length);
+
+      expect(moderatorTags).toEqual([['p', adminPubkey, '', 'moderator']]);
     });
 
     test('should use provided dTag', () => {
@@ -510,8 +514,8 @@ describe('User Discussion Creation Flow', () => {
       expect(subjectTag).toBeUndefined();
     });
 
-    test('should include friendly guidance messages as per spec', () => {
-      const result = processDiscussionCreationFlow({
+    test('should include friendly guidance messages as per spec', async () => {
+      const result = await processDiscussionCreationFlow({
         formData: validCreationForm,
         userPubkey: validUserPubkey,
         adminPubkey,
@@ -519,14 +523,13 @@ describe('User Discussion Creation Flow', () => {
         publishEvent: jest.fn().mockResolvedValue(true),
       });
 
-      // Should include the 3-step guidance from spec_v2.md
-      result.then(res => {
-        if (res.success) {
-          expect(res.successMessage).toContain('URLを共有すれば、仲間を呼び込めます');
-          expect(res.successMessage).toContain('10個程度の書き込み');
-          expect(res.successMessage).toContain('会話一覧への掲載は「基本情報」タブから行えます');
-        }
-      });
+      expect(result.success).toBe(true);
+      if (!result.success) {
+        return;
+      }
+      expect(result.successMessage).toContain('URLを共有すれば、仲間を呼び込めます');
+      expect(result.successMessage).toContain('10個程度の書き込み');
+      expect(result.successMessage).toContain('会話一覧への掲載は「基本情報」タブから行えます');
     });
   });
 });

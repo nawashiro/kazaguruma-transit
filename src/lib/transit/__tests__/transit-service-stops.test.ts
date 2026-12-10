@@ -281,6 +281,45 @@ describe("1つの探索での経路選択", () => {
     expect(speedy.journeys[0].arrival).toBe("11:00:00");
   });
 
+  it("優先条件によって直通と乗換を選び分ける", async () => {
+    const fastTransfer: TimeTableRouteResult = {
+      ...transferRoute,
+      departure: "10:03:00",
+      arrival: "10:08:00",
+      totalDuration: 5,
+      nodes: [
+        { ...transferRoute.nodes[0], arrivalTime: "10:03:00", departureTime: "10:03:00" },
+        { ...transferRoute.nodes[1], arrivalTime: "10:05:00", departureTime: "10:05:00" },
+        { ...transferRoute.nodes[2], arrivalTime: "10:06:00", departureTime: "10:06:00" },
+        { ...transferRoute.nodes[3], arrivalTime: "10:08:00", departureTime: "10:08:00" },
+      ],
+    };
+    const lateDirect: TimeTableRouteResult = {
+      ...directRoute,
+      departure: "10:03:00",
+      arrival: "11:00:00",
+      totalDuration: 57,
+      nodes: [
+        { ...directRoute.nodes[0], departureTime: "10:03:00" },
+        { ...directRoute.nodes[1], arrivalTime: "11:00:00" },
+      ],
+    };
+    mockFindOptimalRoute.mockImplementation(
+      (originStopId: string, destinationStopId: string) =>
+        Promise.resolve(
+          routeFor([fastTransfer, lateDirect], originStopId, destinationStopId),
+        ),
+    );
+
+    const walking = await search(false);
+    const speedy = await search(true);
+
+    expect(walking.journeys[0].transfers).toBe(0);
+    expect(walking.journeys[0].arrival).toBe("11:00:00");
+    expect(speedy.journeys[0].transfers).toBe(1);
+    expect(speedy.journeys[0].arrival).toBe("10:08:00");
+  });
+
   it("直通がなければ乗換を選ぶ", async () => {
     mockFindOptimalRoute.mockImplementation(
       (originStopId: string, destinationStopId: string) =>

@@ -894,6 +894,14 @@ describe("walkRouteの坂", () => {
     expect((route as NonNullable<typeof route>).containsSteepSlope).toBe(false);
   });
 
+  it("坂に接する地点から出発しても、経路が坂を通らなければ偽になる", () => {
+    const graph = buildWalkGraph(steepBranchArtifact());
+    // ノード4は坂の枝（4-6）に接するが、北の経路（4-5）は坂を通らない。
+    const route = walkRoute(graph, at(0.03), at(0.04));
+
+    expect((route as NonNullable<typeof route>).containsSteepSlope).toBe(false);
+  });
+
   it("両端が同じノードに接続するときは偽になる", () => {
     const graph = buildWalkGraph(steepArtifact());
     const route = walkRoute(graph, at(0), at(0.0005));
@@ -923,6 +931,14 @@ describe("walkRouteの階段", () => {
     const from = { lat: at(0.02).lat, lng: at(0.02).lng - 0.003 / KM_PER_LNG_DEGREE };
     const to = { lat: at(0.02).lat, lng: at(0.02).lng + 0.003 / KM_PER_LNG_DEGREE };
     const route = walkRoute(graph, from, to);
+
+    expect((route as NonNullable<typeof route>).containsSteps).toBe(false);
+  });
+
+  it("階段に接する地点から出発しても、経路が階段を通らなければ偽になる", () => {
+    const graph = buildWalkGraph(stepsArtifact());
+    // ノード4は階段の枝（4-6）に接するが、北の経路（4-5）は階段を通らない。
+    const route = walkRoute(graph, at(0.03), at(0.04));
 
     expect((route as NonNullable<typeof route>).containsSteps).toBe(false);
   });
@@ -1012,6 +1028,28 @@ describe("loadWalkNetwork", () => {
       }),
     );
     expect(withoutEnvelope.status).toBe("error");
+  });
+
+  it("版が正しくても封筒の項目が欠けていれば拒否する", () => {
+    for (const key of ["generatedAt", "osmExtractAt", "inputsDigest"] as const) {
+      const artifact: Record<string, unknown> = {
+        ...testWalkEnvelope(),
+        nodes: [[1, 35695000, 139755000]],
+        edges: [],
+        steps: [],
+        steep: [],
+      };
+      delete artifact[key];
+
+      const loaded = loadWalkNetwork("data/walk-network.json", () =>
+        JSON.stringify(artifact),
+      );
+
+      expect(loaded.status).toBe("error");
+      if (loaded.status === "error") {
+        expect(loaded.error.message).toContain(key);
+      }
+    }
   });
 
   it("必須の配列がないときは失敗を返す", () => {

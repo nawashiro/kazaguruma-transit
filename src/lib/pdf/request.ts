@@ -150,6 +150,9 @@ export function shiftSheetTime(
  * 時と分を漢字で結び、分が0でも時だけに略さない。読めない表記はそのまま返す。
  */
 export function formatSheetTime(time: string | undefined): string | undefined {
+  if (time === undefined) {
+    return undefined;
+  }
   const minutes = timeToMinutes(time);
-  return minutes === undefined ? time : `${Math.floor(minutes / 60)}時${minutes % 60}分`;
+  return minutes === undefined ? "時刻不明" : `${Math.floor(minutes / 60)}時${minutes % 60}分`;
 }

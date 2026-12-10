@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import ModeratorsPage from "../page";
 import type { DiscussionDetailModel } from "@/components/discussion/DiscussionDetailProvider";
@@ -27,6 +27,7 @@ const mockUseDiscussionMeta = jest.fn();
 const mockUseDiscussionDetail = jest.fn();
 const mockModeratorManagementSection = jest.fn();
 const mockModeratorAuthUser = { pubkey: "creator", isLoggedIn: true };
+const mockSignEvent = jest.fn();
 const mockRouterPush = jest.fn();
 
 jest.mock("next/navigation", () => ({
@@ -43,7 +44,7 @@ jest.mock(
 jest.mock("@/lib/auth/auth-context", () => ({
   useAuth: () => ({
     user: mockModeratorAuthUser,
-    signEvent: jest.fn(),
+    signEvent: (...args: unknown[]) => mockSignEvent(...args),
   }),
 }));
 jest.mock("@/components/discussion/DiscussionTabLayout", () => ({
@@ -97,12 +98,14 @@ jest.mock("@/lib/nostr/nostr-service", () => {
   return { createNostrService: () => serviceMock, __mock: serviceMock };
 });
 const { __mock: serviceMock } = jest.requireMock("@/lib/nostr/nostr-service");
-jest.mock("@/lib/nostr/discussion-ndk-gateway", () => ({
-  createDiscussionNdkGateway: () => ({
+jest.mock("@/lib/nostr/discussion-ndk-gateway", () => {
+  const gatewayMock = {
     queryWithCompletion: jest.fn(),
     createModeratorUpdateDraft: jest.fn(),
-  }),
-}));
+  };
+  return { createDiscussionNdkGateway: () => gatewayMock, __mock: gatewayMock };
+});
+const { __mock: gatewayMock } = jest.requireMock("@/lib/nostr/discussion-ndk-gateway");
 jest.mock("@/lib/nostr/nostr-read-executor", () => {
   const executeNostrRead = jest.fn();
   return { executeNostrRead, __mock: { executeNostrRead } };
@@ -172,6 +175,22 @@ describe("ModeratorsPage direct moderator management", () => {
     mockModeratorAuthUser.pubkey = "creator";
     mockModeratorAuthUser.isLoggedIn = true;
     mockReload.mockReset();
+    mockSignEvent.mockReset();
+    mockSignEvent.mockResolvedValue({
+      id: "signed-event",
+      kind: 34550,
+      pubkey: "creator",
+      created_at: 30,
+      tags: [],
+      content: "",
+      sig: "signature",
+    });
+    gatewayMock.createModeratorUpdateDraft.mockReturnValue({
+      kind: 34550,
+      content: "",
+      tags: [],
+      created_at: 30,
+    });
     discussionReadExecutorMock.executeNostrRead.mockResolvedValue({
       events: [moderatorRequestEvent],
       completionReason: "eose",
@@ -444,5 +463,63 @@ describe("ModeratorsPage direct moderator management", () => {
     view.rerender(<ModeratorsPage />);
     await screen.findByRole("button", { name: "許可を選択" });
     expect(serviceMock.publishSignedEvent).not.toHaveBeenCalled();
+  });
+
+  it("変更を確定すると公開し、再読み込みする", async () => {
+    serviceMock.publishSignedEvent.mockResolvedValue(true);
+
+    render(<ModeratorsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "許可を選択" }));
+    fireEvent.click(screen.getByRole("button", { name: "変更を確定" }));
+
+    await waitFor(() =>
+      expect(serviceMock.publishSignedEvent).toHaveBeenCalledTimes(1),
+    );
+    await waitFor(() => expect(mockReload).toHaveBeenCalled());
+  });
+
+  it("確定の公開に失敗したときはエラーを示し、再読み込みしない", async () => {
+    serviceMock.publishSignedEvent.mockResolvedValue(false);
+
+    render(<ModeratorsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "許可を選択" }));
+    fireEvent.click(screen.getByRole("button", { name: "変更を確定" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "モデレーター変更の確定に失敗しました。",
+    );
+    expect(mockReload).not.toHaveBeenCalled();
+  });
+
+  it("申請を送信すると公開し、理由欄を空にする", async () => {
+    mockModeratorAuthUser.pubkey = "new-applicant";
+    serviceMock.publishSignedEvent.mockResolvedValue(true);
+
+    render(<ModeratorsPage />);
+    const reason = await screen.findByPlaceholderText("申請理由（任意）");
+    fireEvent.change(reason, { target: { value: "お願いします" } });
+    fireEvent.click(screen.getByRole("button", { name: "申請する" }));
+
+    await waitFor(() =>
+      expect(serviceMock.publishSignedEvent).toHaveBeenCalledTimes(1),
+    );
+    await waitFor(() =>
+      expect(screen.getByPlaceholderText("申請理由（任意）")).toHaveValue(""),
+    );
+  });
+
+  it("申請の送信に失敗したときはエラーを示す", async () => {
+    mockModeratorAuthUser.pubkey = "new-applicant";
+    serviceMock.publishSignedEvent.mockResolvedValue(false);
+
+    render(<ModeratorsPage />);
+    fireEvent.change(await screen.findByPlaceholderText("申請理由（任意）"), {
+      target: { value: "お願いします" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "申請する" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "モデレーター申請の送信に失敗しました。",
+    );
   });
 });

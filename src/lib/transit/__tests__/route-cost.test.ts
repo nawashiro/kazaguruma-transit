@@ -1,5 +1,6 @@
 import {
   calculateRouteCost,
+  routePriorityFor,
   type RouteCostInput,
 } from "../route-cost";
 import { TRANSIT_PARAMS } from "../transit-params";
@@ -107,5 +108,10 @@ describe("calculateRouteCost", () => {
         20,
       10,
     );
+  });
+
+  it("はやさ優先を、歩いてもよい重みへ読み替える", () => {
+    expect(routePriorityFor(true)).toBe("allowWalking");
+    expect(routePriorityFor(false)).toBe("avoidWalking");
   });
 });

@@ -171,9 +171,50 @@ describeIfFonts("renderRouteSheet", () => {
   it("文書の題名に出発地と目的地を入れる", async () => {
     const pdf = await render(base);
     const raw = pdf.toString("latin1");
+    const reference = /\/Title\s+(\d+)\s+0\s+R/.exec(raw);
+    const objectBody = reference === null
+      ? raw
+      : raw.slice(
+          raw.indexOf(`${reference[1]} 0 obj`),
+          raw.indexOf("endobj", raw.indexOf(`${reference[1]} 0 obj`)),
+        );
+    const literal = /\(([^)]*)\)/.exec(objectBody);
+    const hex = /<([0-9A-Fa-f]+)>/.exec(objectBody);
 
-    expect(raw).toMatch(/\/Title/);
-    expect(raw).toContain("Title");
+    const decode = (bytes: number[]): string => {
+      const codeUnits: number[] = [];
+      const start = bytes[0] === 0xfe && bytes[1] === 0xff ? 2 : 0;
+      const wide = start === 2;
+      if (wide) {
+        for (let index = start; index + 1 < bytes.length; index += 2) {
+          codeUnits.push((bytes[index] << 8) | bytes[index + 1]);
+        }
+      } else {
+        codeUnits.push(...bytes);
+      }
+      return String.fromCharCode(...codeUnits);
+    };
+
+    let title: string | null = null;
+    if (literal !== null) {
+      title = decode(
+        Array.from(literal[1], (character) => character.charCodeAt(0) & 0xff),
+      );
+    } else if (hex !== null) {
+      const bytes: number[] = [];
+      for (let index = 0; index + 2 <= hex[1].length; index += 2) {
+        bytes.push(Number.parseInt(hex[1].slice(index, index + 2), 16));
+      }
+      title = decode(bytes);
+    }
+
+    expect(title).not.toBeNull();
+    // 地点名が渡されないときは座標を地点表記にする。両端が題名に入ることを見る。
+    expect(title).toContain("35.690100");
+    expect(title).toContain("139.749900");
+    expect(title).toContain("35.699900");
+    expect(title).toContain("139.760100");
+    expect(title).toMatch(/→/);
   });
 
   it("タグ付きPDFとして構造の根を持つ", async () => {
@@ -815,6 +856,8 @@ describeIfFonts("経路のない紙面", () => {
 
     expect(pageCount(pdf)).toBe(1);
     expect(sheetText(pdf)).toContain("ルートが見つかりませんでした");
+    expect(sheetText(pdf)).not.toContain("乗換");
+    expect(sheetText(pdf)).not.toContain("所要");
     expect(altTexts(pdf)).toEqual([]);
   });
 });

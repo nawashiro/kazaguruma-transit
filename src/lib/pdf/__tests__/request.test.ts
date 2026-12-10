@@ -40,7 +40,8 @@ describe("formatSheetTime", () => {
     expect(formatSheetTime(undefined)).toBeUndefined();
   });
 
-  it("読めない表記はそのまま返す", () => {
+  it("読めない表記は時刻不明にする", () => {
+    expect(formatSheetTime("abc")).toBe("時刻不明");
     expect(formatSheetTime("時刻不明")).toBe("時刻不明");
   });
 });

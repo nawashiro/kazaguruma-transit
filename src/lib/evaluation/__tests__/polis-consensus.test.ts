@@ -59,6 +59,37 @@ describe('PolisConsensus', () => {
     expect(Object.keys(result.groupAwareConsensus).length).toBeGreaterThan(0);
   });
 
+  test('一致した投票でも、合意値とp値が範囲に収まる', () => {
+    const participants = ['u1', 'u2', 'u3', 'u4', 'u5'];
+    const topics = ['t1', 't2', 't3', 't4'];
+    const votes: VoteData[] = [];
+
+    participants.forEach((pid) => {
+      topics.forEach((tid) => {
+        votes.push({ pid, tid, vote: 1 });
+      });
+    });
+
+    const result = new PolisConsensus(votes).runAnalysis();
+
+    const consensus = Object.values(result.groupAwareConsensus);
+    expect(consensus.length).toBeGreaterThan(0);
+    for (const value of consensus) {
+      expect(value).toBeGreaterThan(0.5);
+      expect(value).toBeLessThanOrEqual(1);
+    }
+
+    const comments = Object.values(result.groupRepresentativeComments).flat();
+    for (const comment of comments) {
+      expect(comment.pValue).toBeGreaterThanOrEqual(0);
+      expect(comment.pValue).toBeLessThanOrEqual(1);
+      expect(comment.adjustedPValue).toBeGreaterThanOrEqual(0);
+      expect(comment.adjustedPValue).toBeLessThanOrEqual(1);
+      expect(Number.isFinite(comment.reppnessScore)).toBe(true);
+      expect(Number.isFinite(comment.zScore)).toBe(true);
+    }
+  });
+
   test('should handle sparse data with SVD fallback', () => {
     const votes: VoteData[] = [];
     

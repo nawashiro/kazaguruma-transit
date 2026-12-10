@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { isDeepStrictEqual } from "node:util";
 import PageHeader from "@/components/layouts/PageHeader";
 import LocationCategoryNavigation from "@/components/features/LocationCategoryNavigation";
 import LocationSortControls from "@/components/features/LocationSortControls";
@@ -133,15 +134,19 @@ function decodeCategoryId(categoryId: unknown): string {
   return decodedCategoryId;
 }
 
-function hasDuplicateLocationIds(categories: LocationCategoryWithArea[]): boolean {
-  const locationIds = new Set<string>();
+function hasConflictingLocationIds(categories: LocationCategoryWithArea[]): boolean {
+  const seen = new Map<string, LocationWithArea>();
 
   for (const category of categories) {
     for (const location of category.locations) {
-      if (locationIds.has(location.id)) {
+      const existing = seen.get(location.id);
+      if (existing === undefined) {
+        seen.set(location.id, location);
+        continue;
+      }
+      if (!isDeepStrictEqual(existing, location)) {
         return true;
       }
-      locationIds.add(location.id);
     }
   }
 
@@ -181,7 +186,7 @@ function isSuccessfulLocationData(
     return false;
   }
 
-  return !hasDuplicateCategoryIds(categories) && !hasDuplicateLocationIds(categories);
+  return !hasDuplicateCategoryIds(categories) && !hasConflictingLocationIds(categories);
 }
 
 async function getOriginQueryValue(

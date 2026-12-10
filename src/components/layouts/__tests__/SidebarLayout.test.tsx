@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { LocationWithArea } from "@/lib/location/location-page-data";
 import SidebarLayout from "../SidebarLayout";
 
@@ -83,6 +83,33 @@ describe("SidebarLayout", () => {
     expect(menuButton).toHaveAttribute("aria-controls", "drawer");
     expect(menuButton).toHaveAttribute("aria-expanded", "false");
     expect((menuButton as HTMLButtonElement).tabIndex).toBeGreaterThanOrEqual(0);
+  });
+
+  it("メニューボタンでdrawerを開き、チェックを外すと閉じる", () => {
+    render(
+      <SidebarLayout
+        koFiUsername={null}
+        koFiContent={{
+          heading: "開発者を支援する",
+          message: "支援をお願いします。",
+        }}
+      >
+        <div>ページ本文</div>
+      </SidebarLayout>,
+    );
+
+    const menuButton = screen.getByRole("button", { name: "メニュー" });
+    const drawerToggle = screen.getByRole("checkbox", {
+      name: "ナビゲーションメニュー",
+    }) as HTMLInputElement;
+
+    fireEvent.click(menuButton);
+    expect(menuButton).toHaveAttribute("aria-expanded", "true");
+    expect(drawerToggle.checked).toBe(true);
+
+    fireEvent.click(drawerToggle);
+    expect(menuButton).toHaveAttribute("aria-expanded", "false");
+    expect(drawerToggle.checked).toBe(false);
   });
 
   it("drawerを閉じる面は読み上げ名を隠し、操作の説明をメニューボタン側に持たせる", () => {

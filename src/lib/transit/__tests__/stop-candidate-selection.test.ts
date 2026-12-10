@@ -188,6 +188,76 @@ describe("徒歩距離によるバス停候補の絞り込み", () => {
     expect(result.blockedBy?.limitMeters).toBe(750);
   });
 
+  it("出発地だけが上限を超えるときは出発地をblockedByで返す", async () => {
+    findManyMock.mockResolvedValue([
+      stopAt("far-origin-stop", ORIGIN, 2),
+      stopAt("near-destination-stop", DESTINATION, -0.3),
+    ]);
+
+    const service = TransitService.getInstance();
+    const result = await (
+      service as unknown as {
+        searchRoute: (query: unknown) => Promise<{
+          blockedBy?: { field: "origin" | "destination" };
+        }>;
+      }
+    ).searchRoute({
+      origin: ORIGIN,
+      destination: DESTINATION,
+      time: "2026-11-01T10:00",
+      isDeparture: true,
+    });
+
+    expect(result.blockedBy?.field).toBe("origin");
+  });
+
+  it("両方が上限を超え、出発地が遠いときは出発地を返す", async () => {
+    findManyMock.mockResolvedValue([
+      stopAt("far-origin-stop", ORIGIN, 2),
+      stopAt("far-destination-stop", DESTINATION, -1.5),
+    ]);
+
+    const service = TransitService.getInstance();
+    const result = await (
+      service as unknown as {
+        searchRoute: (query: unknown) => Promise<{
+          blockedBy?: { field: "origin" | "destination"; meters: number };
+        }>;
+      }
+    ).searchRoute({
+      origin: ORIGIN,
+      destination: DESTINATION,
+      time: "2026-11-01T10:00",
+      isDeparture: true,
+    });
+
+    expect(result.blockedBy?.field).toBe("origin");
+    expect(result.blockedBy?.meters).toBeGreaterThan(1500);
+  });
+
+  it("両方が上限を超え、目的地が遠いときは目的地を返す", async () => {
+    findManyMock.mockResolvedValue([
+      stopAt("far-origin-stop", ORIGIN, 1.5),
+      stopAt("far-destination-stop", DESTINATION, -2),
+    ]);
+
+    const service = TransitService.getInstance();
+    const result = await (
+      service as unknown as {
+        searchRoute: (query: unknown) => Promise<{
+          blockedBy?: { field: "origin" | "destination" };
+        }>;
+      }
+    ).searchRoute({
+      origin: ORIGIN,
+      destination: DESTINATION,
+      time: "2026-11-01T10:00",
+      isDeparture: true,
+    });
+
+    expect(result.blockedBy?.field).toBe("destination");
+  });
+
   it("歩いてもいい場合も750メートルを超えれば経路を返さない", async () => {
     // 目的地を原点から1.2キロメートル北に置き、停留所は原点の200メートル北だけにする。
     // 最寄り停留所までの徒歩は1キロメートルで、750メートルを超え1500メートル以内になる。

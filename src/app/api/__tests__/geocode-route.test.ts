@@ -128,11 +128,17 @@ describe("/api/geocode", () => {
     expect(body.results).toEqual([]);
   });
 
-  it("座標から住所を逆引きする", async () => {
+  it("座標から住所を逆引きし、最寄り停留所までの徒歩距離も返す", async () => {
+    findManyMock.mockResolvedValue([
+      { id: "STP_000001_001", lat: 35.694049, lon: 139.753241 },
+    ]);
+
     const response = await GET(request("lat=35.6941626&lng=139.7535624"));
     const body = await response.json();
     expect(response.status).toBe(200);
     expect(body.location.address).toMatch(/^千代田区/);
+    expect(body.location.walkMeters).toBeGreaterThan(0);
+    expect(body.location.walkMeters).toBeLessThan(100);
   });
 
   it("千代田区の外の座標には404を返す", async () => {
@@ -169,6 +175,7 @@ describe("/api/geocode", () => {
       expect(response.status).toBe(200);
       expect((await response.json()).results.length).toBeGreaterThan(0);
     }
+    expect(db.getRateLimitByIp).not.toHaveBeenCalled();
     expect(db.incrementRateLimit).not.toHaveBeenCalled();
   });
 

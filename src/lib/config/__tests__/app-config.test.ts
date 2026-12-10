@@ -107,6 +107,18 @@ describe("app-config environment selection", () => {
 });
 
 describe("app-config public module", () => {
+  it("Git管理するテンプレートは設定検証を通る", () => {
+    const appConfigModule = requireAppConfigModule();
+    const template = readAppConfigTemplate(appConfigTemplateName) as {
+      appUrl: string;
+    };
+
+    expect(() => appConfigModule.parseAppConfig?.(template)).not.toThrow();
+    expect(appConfigModule.parseAppConfig?.(template)).toMatchObject({
+      appUrl: template.appUrl,
+    });
+  });
+
   it("provides the required sections", () => {
     const config = readAppConfigTemplate(appConfigTemplateName);
 
@@ -174,6 +186,26 @@ describe("app-config public module", () => {
       ...validConfig,
       discussion: { ...validConfig.discussion, nostrRelays: ["wss://ok", 1] },
     }],
+    ["missing readStrategy", {
+      ...validConfig,
+      discussion: { ...validConfig.discussion, readStrategy: undefined },
+    }],
+    ["invalid readStrategy", {
+      ...validConfig,
+      discussion: {
+        ...validConfig.discussion,
+        readStrategy: { idleTimeoutMs: "5000" },
+      },
+    }],
+    ["empty support heading", {
+      ...validConfig,
+      support: { ...validConfig.support, heading: "" },
+    }],
+    ["blank support message", {
+      ...validConfig,
+      support: { ...validConfig.support, message: "   " },
+    }],
+    ["non-object input", 42],
   ])("rejects %s with a Japanese configuration error", (_name, config) => {
     const appConfigModule = requireAppConfigModule();
     expect(appConfigModule.parseAppConfig).toEqual(expect.any(Function));

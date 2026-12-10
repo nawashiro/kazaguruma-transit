@@ -131,6 +131,8 @@ describe("PDF生成APIの地図の失敗", () => {
     expect(response.headers.get("content-disposition")).toContain(
       encodeURIComponent("出発"),
     );
+    const options = renderRouteSheet.mock.calls[0][1] as { withMap: boolean };
+    expect(options.withMap).toBe(true);
   });
 
   it("経路がないときは地図を作らずに1ページのPDFを返す", async () => {

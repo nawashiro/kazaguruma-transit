@@ -1394,4 +1394,31 @@ describe("location opening hours", () => {
       screen.queryByRole("heading", { level: 2, name: "営業時間" }),
     ).not.toBeInTheDocument();
   });
-});
+});  it("不正な関連ページと外部リンクを表示しない", async () => {
+    await renderLocationDetailPage({
+      ...completeLocation,
+      relatedPages: [
+        { name: "東京バリアフリーマップ", url: "https://example.test/bfm/city" },
+        { name: "", url: "https://example.test/empty-name" },
+        { name: "禁止スキーム", url: "javascript:alert(1)" },
+      ],
+      websiteUri: "https://example.test/official",
+      wikipediaUri: "not-a-url",
+    });
+
+    expect(
+      screen.getByRole("link", { name: /東京バリアフリーマップ/ }),
+    ).toBeInTheDocument();
+    expect(
+      document.querySelector('a[href="https://example.test/official"]'),
+    ).not.toBeNull();
+    expect(
+      document.querySelector('a[href="javascript:alert(1)"]'),
+    ).toBeNull();
+    expect(
+      document.querySelector('a[href="https://example.test/empty-name"]'),
+    ).toBeNull();
+    expect(document.querySelector('a[href="not-a-url"]')).toBeNull();
+  });
+
+

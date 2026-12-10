@@ -48,6 +48,7 @@ type DetailReadInput = {
   };
   userPubkey: string;
   onSnapshotCommit?: (snapshot: DetailSnapshot) => void;
+  isCurrent?: () => boolean;
 };
 
 type DetailCoordinatorModule = {
@@ -233,6 +234,19 @@ const phaseFromCall = (call: unknown[]): string => {
 describe("readDiscussionDetail", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  it("isCurrent が偽のときは snapshot を返さず、commit もしない", async () => {
+    executeNostrRead.mockResolvedValue(result([]));
+    const commit = jest.fn<void, [DetailSnapshot]>();
+
+    const readResult = await readDetail({
+      ...baseInput(commit),
+      isCurrent: () => false,
+    });
+
+    expect(readResult.snapshot).toBeNull();
+    expect(commit).not.toHaveBeenCalled();
   });
 
   it("reads metadata, content, approval, and evaluation in order before one final snapshot commit", async () => {

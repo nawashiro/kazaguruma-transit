@@ -488,6 +488,31 @@ describe("server category page", () => {
     expect(mockNotFound).not.toHaveBeenCalled();
   });
 
+  it("同じ内容の場所が複数のカテゴリにあっても一覧を表示する", async () => {
+    mockLoadLocationPageData.mockResolvedValueOnce(
+      successData([
+        { category: "公園", categoryId: "1302", locations: [nearLocation] },
+        {
+          category: "図書館",
+          categoryId: "1512",
+          locations: [{ ...nearLocation }],
+        },
+      ]),
+    );
+
+    const page = getCategoryPage();
+    const invocation = await invokePage(page, encodeURIComponent("1302"));
+    if (!renderSuccessfulPage(invocation)) {
+      return;
+    }
+
+    const detailLinks = getNativeDetailLinks();
+    expect(
+      detailLinks.some((link) => link.textContent?.includes(nearLocation.name)),
+    ).toBe(true);
+    expect(mockNotFound).not.toHaveBeenCalled();
+  });
+
   it("shows a Japanese invalid-origin boundary and falls back to the town grouping", async () => {
     const page = getCategoryPage();
 

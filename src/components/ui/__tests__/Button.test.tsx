@@ -82,7 +82,7 @@ describe("Button", () => {
     render(
       <Button
         onClick={mockOnClick}
-        className="test-custom-class"
+        className="flex-1"
         testId="test-button"
       >
         カスタムボタン
@@ -90,7 +90,13 @@ describe("Button", () => {
     );
 
     const button = screen.getByTestId("test-button");
-    expect(button).toHaveClass("test-custom-class");
+    expect(button).toHaveClass("flex-1");
+  });
+
+  it("型にないclassNameは受け付けない", () => {
+    // @ts-expect-error 内部のレイアウト指定として定義した値だけを受け付ける
+    const element = <Button className="unknown-layout">ボタン</Button>;
+    expect(element).toBeDefined();
   });
 
   it("結合ボタンでは丸い角を付けないこと", () => {

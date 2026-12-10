@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import PostApprovalPage from "../page";
 import type { DiscussionDetailModel } from "@/components/discussion/DiscussionDetailProvider";
@@ -294,6 +294,73 @@ describe("PostApprovalPage streaming", () => {
 
     const button = await screen.findByRole("button", { name: "承認" });
     expect(button).toBeDisabled();
+  });
+
+  it("承認を押すと承認イベントを署名・送信し、スナップショットへ追加する", async () => {
+    isModeratorResult = true;
+    const signEvent = jest.fn(async (template: Record<string, unknown>) => ({
+      ...template,
+      id: "signed-approval",
+      pubkey: "moderator-1",
+      created_at: 10,
+      sig: "sig",
+    }));
+    useAuthMock.mockReturnValue({
+      user: { pubkey: "moderator-1", isLoggedIn: true },
+      signEvent,
+    });
+    const model = createReadyDetailModel();
+    mockUseDiscussionDetail.mockReturnValue(model);
+    serviceMock.createApprovalEvent = jest.fn((post: DiscussionPost, discussionId: string) => ({
+      kind: 4550,
+      content: "",
+      tags: [["a", discussionId], ["e", post.id]],
+      created_at: 10,
+    }));
+    serviceMock.publishSignedEvent = jest.fn(async () => true);
+
+    render(<PostApprovalPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "承認" }));
+
+    await waitFor(() =>
+      expect(model.addApproval).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "signed-approval", postId: "post-1" }),
+      ),
+    );
+    expect(serviceMock.publishSignedEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it("承認の送信に失敗したときはスナップショットを変えず、操作を戻す", async () => {
+    isModeratorResult = true;
+    useAuthMock.mockReturnValue({
+      user: { pubkey: "moderator-1", isLoggedIn: true },
+      signEvent: jest.fn(async (template: Record<string, unknown>) => ({
+        ...template,
+        id: "signed-approval",
+        pubkey: "moderator-1",
+        created_at: 10,
+        sig: "sig",
+      })),
+    });
+    const model = createReadyDetailModel();
+    mockUseDiscussionDetail.mockReturnValue(model);
+    serviceMock.createApprovalEvent = jest.fn(() => ({
+      kind: 4550,
+      content: "",
+      tags: [],
+      created_at: 10,
+    }));
+    serviceMock.publishSignedEvent = jest.fn(async () => false);
+
+    render(<PostApprovalPage />);
+    const button = await screen.findByRole("button", { name: "承認" });
+    fireEvent.click(button);
+
+    await waitFor(() => expect(serviceMock.publishSignedEvent).toHaveBeenCalledTimes(1));
+    expect(model.addApproval).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "承認" })).not.toBeDisabled(),
+    );
   });
 
   it("renders timeout as a polite soft status while keeping approval tabs", async () => {

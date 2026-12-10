@@ -65,6 +65,22 @@ describe("LocationAccessSection", () => {
     expect(detour).toHaveTextContent("この道には勾配8%を超える坂があります。");
   });
 
+  it("階段だけを検出したときも、道のりの行を出す", () => {
+    renderSection({ hasSteps: true, hasSteepSlope: false });
+
+    const detour = row("道のり");
+    expect(within(detour).getByText("階段")).toBeInTheDocument();
+    expect(within(detour).queryByText("坂道")).toBeNull();
+  });
+
+  it("坂だけを検出したときも、道のりの行を出す", () => {
+    renderSection({ hasSteps: false, hasSteepSlope: true });
+
+    const detour = row("道のり");
+    expect(within(detour).getByText("坂道")).toBeInTheDocument();
+    expect(within(detour).queryByText("階段")).toBeNull();
+  });
+
   it("階段も坂も検出しないときは、道のりの行を出さない", () => {
     renderSection();
 

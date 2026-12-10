@@ -73,6 +73,10 @@ export default async () => {
 
   return {
     ...baseConfig,
+    reporters: [
+      "default",
+      "<rootDir>/scripts/jest-failure-reporter.mjs",
+    ],
     projects: [
       {
         ...baseConfig,

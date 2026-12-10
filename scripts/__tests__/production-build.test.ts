@@ -4,10 +4,11 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { isProductionBuildUsable } from "../production-build";
 
 const createdRoots: string[] = [];
@@ -99,5 +100,38 @@ describe("isProductionBuildUsable", () => {
     createdRoots.push(root);
 
     expect(isProductionBuildUsable(join(root, ".next"))).toBe(false);
+  });
+
+  it("rejects a build older than a source file", () => {
+    const nextDir = createBuild();
+    const root = dirname(nextDir);
+    mkdirSync(join(root, "src"), { recursive: true });
+    writeFileSync(join(root, "src", "page.ts"), "x");
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(join(nextDir, "BUILD_ID"), old, old);
+
+    expect(isProductionBuildUsable(nextDir)).toBe(false);
+  });
+
+  it("rejects a build older than a nested source file", () => {
+    const nextDir = createBuild();
+    const root = dirname(nextDir);
+    mkdirSync(join(root, "src", "lib"), { recursive: true });
+    writeFileSync(join(root, "src", "lib", "nested.ts"), "x");
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(join(nextDir, "BUILD_ID"), old, old);
+
+    expect(isProductionBuildUsable(nextDir)).toBe(false);
+  });
+
+  it("reuses a build newer than every build input", () => {
+    const nextDir = createBuild();
+    const root = dirname(nextDir);
+    mkdirSync(join(root, "src"), { recursive: true });
+    writeFileSync(join(root, "src", "page.ts"), "x");
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(join(root, "src", "page.ts"), old, old);
+
+    expect(isProductionBuildUsable(nextDir)).toBe(true);
   });
 });

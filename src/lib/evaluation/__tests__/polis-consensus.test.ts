@@ -2,7 +2,11 @@
  * Tests for PolisConsensus class
  */
 
-import { PolisConsensus, VoteData } from '../polis-consensus';
+import {
+  PolisConsensus,
+  type GroupRepresentativeComment,
+  VoteData,
+} from '../polis-consensus';
 
 // モックログ
 jest.mock('@/utils/logger', () => ({
@@ -12,6 +16,57 @@ jest.mock('@/utils/logger', () => ({
     error: jest.fn(),
   },
 }));
+
+const topicIds = (count: number): string[] =>
+  Array.from({ length: count }, (_, index) => `t${index}`);
+
+const unanimousVotes = (): VoteData[] => {
+  const votes: VoteData[] = [];
+  for (let participant = 0; participant < 5; participant += 1) {
+    for (const tid of topicIds(2)) {
+      votes.push({ pid: `a${participant}`, tid, vote: 1 });
+    }
+  }
+  return votes;
+};
+
+const oneDissentVotes = (): VoteData[] => {
+  const votes: VoteData[] = [];
+  for (let participant = 0; participant < 5; participant += 1) {
+    for (const tid of topicIds(2)) {
+      const dissent = tid === 't1' && participant === 4;
+      votes.push({ pid: `a${participant}`, tid, vote: dissent ? -1 : 1 });
+    }
+  }
+  return votes;
+};
+
+const twoGroupVotes = (): VoteData[] => {
+  const votes: VoteData[] = [];
+  for (let participant = 0; participant < 6; participant += 1) {
+    for (const [index, tid] of topicIds(6).entries()) {
+      votes.push({ pid: `a${participant}`, tid, vote: index < 3 ? 1 : -1 });
+      votes.push({ pid: `b${participant}`, tid, vote: index < 3 ? -1 : 1 });
+    }
+  }
+  return votes;
+};
+
+const representativeKeys = (
+  comments: Record<number, GroupRepresentativeComment[]>,
+): string[] =>
+  Object.values(comments)
+    .flat()
+    .map((comment) =>
+      [
+        comment.tid,
+        comment.voteType,
+        comment.agreeRatio,
+        comment.disagreeRatio,
+        comment.pValue,
+      ].join(':'),
+    )
+    .sort();
 
 describe('PolisConsensus', () => {
   test('should handle empty vote data', () => {
@@ -38,71 +93,87 @@ describe('PolisConsensus', () => {
   });
 
   test('should handle sufficient vote data for analysis', () => {
-    const votes: VoteData[] = [];
-    
-    // 十分なデータを生成（5人の参加者、5つの投稿）
     const participants = ['user1', 'user2', 'user3', 'user4', 'user5'];
     const topics = ['topic1', 'topic2', 'topic3', 'topic4', 'topic5'];
-    
-    participants.forEach((pid) => {
-      topics.forEach((tid) => {
-        const vote = Math.random() > 0.5 ? 1 : -1; // ランダムな投票
-        votes.push({ pid, tid, vote });
-      });
-    });
-
-    const polis = new PolisConsensus(votes);
-    const result = polis.runAnalysis();
-
-    expect(result).toHaveProperty('groupAwareConsensus');
-    expect(result).toHaveProperty('groupRepresentativeComments');
-    expect(Object.keys(result.groupAwareConsensus).length).toBeGreaterThan(0);
-  });
-
-  test('一致した投票でも、合意値とp値が範囲に収まる', () => {
-    const participants = ['u1', 'u2', 'u3', 'u4', 'u5'];
-    const topics = ['t1', 't2', 't3', 't4'];
     const votes: VoteData[] = [];
 
-    participants.forEach((pid) => {
-      topics.forEach((tid) => {
-        votes.push({ pid, tid, vote: 1 });
+    participants.forEach((pid, participantIndex) => {
+      topics.forEach((tid, topicIndex) => {
+        votes.push({
+          pid,
+          tid,
+          vote: (participantIndex + topicIndex) % 2 === 0 ? 1 : -1,
+        });
       });
     });
 
     const result = new PolisConsensus(votes).runAnalysis();
 
-    const consensus = Object.values(result.groupAwareConsensus);
-    expect(consensus.length).toBeGreaterThan(0);
-    for (const value of consensus) {
-      expect(value).toBeGreaterThan(0.5);
-      expect(value).toBeLessThanOrEqual(1);
+    expect(Object.keys(result.groupAwareConsensus).sort()).toEqual(
+      [...topics].sort(),
+    );
+  });
+
+  test('代表コメントの合意率とp値が入力の投票と整合する', () => {
+    const topics = topicIds(6);
+    const result = new PolisConsensus(twoGroupVotes()).runAnalysis();
+
+    expect(Object.keys(result.groupAwareConsensus).sort()).toEqual(topics);
+
+    const comments = Object.values(
+      result.groupRepresentativeComments,
+    ).flat();
+    expect(comments.length).toBeGreaterThan(0);
+
+    for (const comment of comments) {
+      expect(topics).toContain(comment.tid);
+      expect(comment.pValue).toBeGreaterThan(0);
+      expect(comment.pValue).toBeLessThanOrEqual(1);
+      expect(comment.adjustedPValue).toBeGreaterThanOrEqual(comment.pValue);
     }
 
-    const comments = Object.values(result.groupRepresentativeComments).flat();
-    for (const comment of comments) {
-      expect(comment.pValue).toBeGreaterThanOrEqual(0);
-      expect(comment.pValue).toBeLessThanOrEqual(1);
-      expect(comment.adjustedPValue).toBeGreaterThanOrEqual(0);
-      expect(comment.adjustedPValue).toBeLessThanOrEqual(1);
-      expect(Number.isFinite(comment.reppnessScore)).toBe(true);
-      expect(Number.isFinite(comment.zScore)).toBe(true);
+    const t0Ratios = comments
+      .filter((comment) => comment.tid === 't0')
+      .map((comment) => `${comment.agreeRatio}/${comment.disagreeRatio}`)
+      .sort();
+    expect(t0Ratios).toEqual(['0/1', '1/0']);
+  });
+
+  test('全員一致の合意スコアは1人反対より高い', () => {
+    const unanimous = new PolisConsensus(unanimousVotes()).runAnalysis()
+      .groupAwareConsensus;
+    const dissent = new PolisConsensus(oneDissentVotes()).runAnalysis()
+      .groupAwareConsensus;
+
+    expect(Object.keys(unanimous).sort()).toEqual(Object.keys(dissent).sort());
+    for (const tid of Object.keys(unanimous)) {
+      expect(unanimous[tid]).toBeGreaterThan(dissent[tid]);
     }
   });
 
+  test('同じ入力の再実行で合意スコアと代表の集合が一致する', () => {
+    const first = new PolisConsensus(twoGroupVotes()).runAnalysis();
+    const second = new PolisConsensus(twoGroupVotes()).runAnalysis();
+
+    expect(second.groupAwareConsensus).toEqual(first.groupAwareConsensus);
+    expect(representativeKeys(second.groupRepresentativeComments)).toEqual(
+      representativeKeys(first.groupRepresentativeComments),
+    );
+  });
+
   test('should handle sparse data with SVD fallback', () => {
-    const votes: VoteData[] = [];
-    
-    // 疎なデータを生成（10人の参加者、10個の投稿、約20%のデータのみ）
     const participants = Array.from({ length: 10 }, (_, i) => `user${i + 1}`);
     const topics = Array.from({ length: 10 }, (_, i) => `topic${i + 1}`);
-    
-    participants.forEach((pid) => {
-      topics.forEach((tid) => {
-        // 約20%の確率でのみ投票する（疎行列を作成）
-        if (Math.random() < 0.2) {
-          const vote = Math.random() > 0.5 ? 1 : -1;
-          votes.push({ pid, tid, vote });
+    const votes: VoteData[] = [];
+
+    participants.forEach((pid, participantIndex) => {
+      topics.forEach((tid, topicIndex) => {
+        if ((participantIndex + topicIndex) % 5 === 0) {
+          votes.push({
+            pid,
+            tid,
+            vote: participantIndex % 2 === 0 ? 1 : -1,
+          });
         }
       });
     });
@@ -112,7 +183,6 @@ describe('PolisConsensus', () => {
 
     expect(result).toHaveProperty('groupAwareConsensus');
     expect(result).toHaveProperty('groupRepresentativeComments');
-    // 疎なデータでも結果が返されることを確認
   });
 
   test('should get clustering result', () => {

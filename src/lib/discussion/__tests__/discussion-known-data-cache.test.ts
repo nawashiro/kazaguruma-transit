@@ -116,6 +116,39 @@ describe("known discussion data cache", () => {
     expect(loadKnownDiscussionData(discussionId)).toBeNull();
   });
 
+  it("ignores v2 events whose fields have the wrong type", () => {
+    const discussionId = "34550:a:invalid-events";
+    const validEvent = {
+      id: "valid-event",
+      kind: 1111,
+      pubkey: "a".repeat(64),
+      created_at: 1,
+      content: "本文",
+      sig: "signature",
+      tags: [["a", discussionId]],
+    };
+    window.sessionStorage.setItem(
+      `${V2_CACHE_PREFIX}${discussionId}`,
+      JSON.stringify({
+        version: 2,
+        savedAt: Date.now(),
+        metadata: null,
+        eventIds: [],
+        relayProvenance: {},
+        events: [
+          { ...validEvent, id: "bad-kind", kind: "1111" },
+          { ...validEvent, id: "bad-tags", tags: [["a", 1]] },
+          { ...validEvent, id: undefined },
+          validEvent,
+        ],
+      }),
+    );
+
+    const loaded = loadKnownDiscussionData<null, { id: string }>(discussionId);
+
+    expect(loaded?.events?.map((event) => event.id)).toEqual(["valid-event"]);
+  });
+
   it("keeps reads fail-soft when sessionStorage is unavailable", () => {
     const originalSessionStorage = window.sessionStorage;
     Object.defineProperty(window, "sessionStorage", {

@@ -190,11 +190,66 @@ describe("app-config public module", () => {
       ...validConfig,
       discussion: { ...validConfig.discussion, readStrategy: undefined },
     }],
-    ["invalid readStrategy", {
+    ["non-numeric appUrl", {
+      ...validConfig,
+      appUrl: 42 as unknown as string,
+    }],
+    ["non-numeric nostrTimeoutMs", {
       ...validConfig,
       discussion: {
         ...validConfig.discussion,
-        readStrategy: { idleTimeoutMs: "5000" },
+        nostrTimeoutMs: "5000" as unknown as number,
+      },
+    }],
+    ["non-boolean discussion enabled", {
+      ...validConfig,
+      discussion: {
+        ...validConfig.discussion,
+        enabled: "false" as unknown as boolean,
+      },
+    }],
+    ["non-boolean support enabled", {
+      ...validConfig,
+      support: {
+        ...validConfig.support,
+        enabled: "true" as unknown as boolean,
+      },
+    }],
+    ["non-numeric idleTimeoutMs", {
+      ...validConfig,
+      discussion: {
+        ...validConfig.discussion,
+        readStrategy: {
+          ...validConfig.discussion.readStrategy,
+          idleTimeoutMs: "5000" as unknown as number,
+        },
+      },
+    }],
+    ["non-numeric hardTimeoutMs", {
+      ...validConfig,
+      discussion: {
+        ...validConfig.discussion,
+        readStrategy: {
+          ...validConfig.discussion.readStrategy,
+          hardTimeoutMs: "15000" as unknown as number,
+        },
+      },
+    }],
+    ["non-numeric dedupWindowMs", {
+      ...validConfig,
+      discussion: {
+        ...validConfig.discussion,
+        readStrategy: {
+          ...validConfig.discussion.readStrategy,
+          dedupWindowMs: "250" as unknown as number,
+        },
+      },
+    }],
+    ["non-string announcement information", {
+      ...validConfig,
+      announcement: {
+        ...validConfig.announcement,
+        information: 1 as unknown as string,
       },
     }],
     ["empty support heading", {

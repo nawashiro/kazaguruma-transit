@@ -53,12 +53,12 @@ describe("結果ページの目的地施設情報", () => {
     ).toBeTruthy();
   });
 
-  it("施設名にはルビを付けず、車いす情報の見出しには付ける", () => {
+  it("施設名と車いす情報の見出しにルビを付ける", () => {
     renderFacility({ wheelchair: "yes" });
 
     expect(
       screen.getByRole("heading", { level: 2, name: "千代田区役所" }),
-    ).not.toHaveClass("ruby-text");
+    ).toHaveClass("ruby-text");
     expect(
       screen.getByRole("heading", { level: 3, name: "車いす情報" }),
     ).toHaveClass("ruby-text");

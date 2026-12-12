@@ -2,6 +2,7 @@ interface RubyfulV2InitOptions {
   selector: string;
   defaultDisplay: boolean;
   observeChanges: boolean;
+  customReadings?: Record<string, string>;
   styles: {
     toggleButtonClass: string;
     toggleButtonText: {

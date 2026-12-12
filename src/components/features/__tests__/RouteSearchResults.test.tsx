@@ -273,7 +273,7 @@ it("OSM要素の目的地は、施設データに対応がなければ名前と�
     throw new Error("expected the OSM destination section");
   }
   expect(section).toHaveTextContent("全面");
-  expect(heading).not.toHaveClass("ruby-text");
+  expect(heading).toHaveClass("ruby-text");
   expect(
     within(section).getByRole("heading", { level: 3, name: "車いす情報" }),
   ).toHaveClass("ruby-text");

@@ -8,6 +8,7 @@ import SkipToContent from "../ui/SkipToContent";
 import Script from "next/script";
 import { logger } from "@/utils/logger";
 import { loadRubyPreference, saveRubyPreference, observeRubyToggle } from "@/lib/preferences/ruby-preference";
+import { buildRubyfulOptions } from "@/lib/ruby/rubyful-config";
 import KoFiSupport from "@/components/features/KoFiSupport";
 import type { KoFiContent } from "@/types/ko-fi";
 
@@ -37,18 +38,7 @@ export default function SidebarLayout({
           const savedPreference = loadRubyPreference();
 
           // RubyfulV2の初期化
-          window.RubyfulV2?.init({
-            selector: ".ruby-text",
-            defaultDisplay: savedPreference,
-            observeChanges: true,
-            styles: {
-              toggleButtonClass: "my-toggle",
-              toggleButtonText: {
-                on: "ルビ ON",
-                off: "ルビ OFF",
-              },
-            },
-          });
+          window.RubyfulV2?.init(buildRubyfulOptions(savedPreference));
 
           // トグル状態変更の監視を開始
           // observeRubyToggleは内部でボタンの生成を待つリトライ機能を持つ

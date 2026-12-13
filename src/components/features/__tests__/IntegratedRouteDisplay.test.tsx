@@ -463,7 +463,7 @@ describe("IntegratedRouteDisplay", () => {
       />,
     );
 
-    const badge = screen.getByText(STEPS_BADGE);
+    const badge = screen.getByText(STEPS_BADGE).closest(".badge")!;
     const description = screen.getByText(STEPS_DESCRIPTION);
     const row = badge.closest("p") as HTMLElement;
 
@@ -491,7 +491,7 @@ describe("IntegratedRouteDisplay", () => {
       />,
     );
 
-    const badge = screen.getByText(SLOPE_BADGE);
+    const badge = screen.getByText(SLOPE_BADGE).closest(".badge")!;
     const description = screen.getByText(SLOPE_DESCRIPTION);
     const row = badge.closest("p") as HTMLElement;
 
@@ -568,7 +568,7 @@ describe("IntegratedRouteDisplay", () => {
     );
 
     const steps = screen.getByText(STEPS_BADGE);
-    const row = steps.parentElement as HTMLElement;
+    const row = steps.closest("p") as HTMLElement;
 
     expect(row.textContent).toBe(`${STEPS_BADGE}${STEPS_DESCRIPTION}`);
   });

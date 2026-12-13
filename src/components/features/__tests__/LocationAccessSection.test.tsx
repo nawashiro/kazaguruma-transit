@@ -59,9 +59,9 @@ describe("LocationAccessSection", () => {
     renderSection({ hasSteps: true, hasSteepSlope: true });
 
     const detour = row("道のり");
-    expect(within(detour).getByText("階段")).toHaveClass("badge-warning");
+    expect(within(detour).getByText("階段").closest(".badge")).toHaveClass("badge-warning");
     expect(detour).toHaveTextContent("この道には1つ以上の階段があります。");
-    expect(within(detour).getByText("坂道")).toHaveClass("badge-warning");
+    expect(within(detour).getByText("坂道").closest(".badge")).toHaveClass("badge-warning");
     expect(detour).toHaveTextContent("この道には勾配8%を超える坂があります。");
   });
 

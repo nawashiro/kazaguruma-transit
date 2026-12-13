@@ -150,7 +150,7 @@ export default function SettingsPage() {
       <div>
         <div className="card bg-base-100 shadow-sm border border-gray-200 dark:border-gray-700">
           <div className="card-body">
-            <h2 className="card-title inline mb-4 ruby-text gap-0">アカウント情報</h2>
+            <h2 className="card-title inline mb-4 gap-0"><span className="ruby-text">アカウント情報</span></h2>
 
             {user.isLoggedIn ? (
               <div className="space-y-6">
@@ -159,9 +159,7 @@ export default function SettingsPage() {
                 {user.profile?.about && (
                   <div>
                     <label className="label">
-                      <span className="label-text font-medium ruby-text">
-                        自己紹介
-                      </span>
+                      <span className="label-text font-medium"><span className="ruby-text">自己紹介</span></span>
                     </label>
                     <div className="p-3 bg-gray-50 dark:bg-gray-700 rounded-lg">
                       <span className="text-base">{user.profile.about}</span>
@@ -206,16 +204,12 @@ export default function SettingsPage() {
                 <div className="flex flex-col gap-3">
                   <Link
                     href={buildLoginRoute("/settings")}
-                    className="btn btn-primary ruby-text gap-0 min-h-[44px] min-w-[44px] rounded-full dark:rounded-sm leading-relaxed font-medium inline-flex items-center justify-center whitespace-nowrap text-base"
-                  >
-                    ログイン
-                  </Link>
+                    className="btn btn-primary gap-0 min-h-[44px] min-w-[44px] rounded-full dark:rounded-sm leading-relaxed font-medium inline-flex items-center justify-center whitespace-nowrap text-base"
+                  ><span className="ruby-text">ログイン</span></Link>
                   <Link
                     href={buildSignupRoute("/settings")}
-                    className="btn btn-primary ruby-text gap-0 min-h-[44px] min-w-[44px] rounded-full dark:rounded-sm leading-relaxed font-medium inline-flex items-center justify-center whitespace-nowrap text-base"
-                  >
-                    アカウント作成
-                  </Link>
+                    className="btn btn-primary gap-0 min-h-[44px] min-w-[44px] rounded-full dark:rounded-sm leading-relaxed font-medium inline-flex items-center justify-center whitespace-nowrap text-base"
+                  ><span className="ruby-text">アカウント作成</span></Link>
                 </div>
               </div>
             )}
@@ -227,7 +221,7 @@ export default function SettingsPage() {
           <div className="mt-8">
             <div className="card bg-base-100 shadow-sm border border-gray-200 dark:border-gray-700">
               <div className="card-body">
-                <h2 className="card-title inline mb-4 ruby-text gap-0">あなたが作った会話の一覧</h2>
+                <h2 className="card-title inline mb-4 gap-0"><span className="ruby-text">あなたが作った会話の一覧</span></h2>
 
                 {isLoadingDiscussions ? (
                   <div className="animate-pulse space-y-4">
@@ -276,13 +270,11 @@ export default function SettingsPage() {
                     </p>
                     <button
                       type="button"
-                      className="btn text-base btn-outline ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+                      className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
                       onClick={() => {
                         void loadDiscussions();
                       }}
-                    >
-                      再読み込み
-                    </button>
+                    ><span className="ruby-text">再読み込み</span></button>
                   </div>
                 ) : (
                   <div className="py-8">
@@ -295,10 +287,8 @@ export default function SettingsPage() {
                     </p>
                     <Link
                       href="/discussions/create"
-                      className="btn text-base btn-primary ruby-text gap-0 rounded-full dark:rounded-sm"
-                    >
-                      会話を作成する
-                    </Link>
+                      className="btn text-base btn-primary gap-0 rounded-full dark:rounded-sm"
+                    ><span className="ruby-text">会話を作成する</span></Link>
                   </div>
                 )}
               </div>
@@ -309,7 +299,7 @@ export default function SettingsPage() {
         <div className="mt-8">
           <div className="card bg-base-100 shadow-sm border border-gray-200 dark:border-gray-700">
             <div className="card-body">
-              <h2 className="card-title inline mb-2 ruby-text gap-0">プライバシー</h2>
+              <h2 className="card-title inline mb-2 gap-0"><span className="ruby-text">プライバシー</span></h2>
                 <ul className="space-y-1 list-disc list-inside ruby-text">
                     <li>
                       あなたの投稿と評価はNostrプロトコルを通じて分散保存されます

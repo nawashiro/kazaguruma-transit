@@ -259,7 +259,7 @@ export function BusStopDiscussion({
           <div className="space-y-4">
             <div>
               <label htmlFor="post-content" className="label">
-                <span className="label-text ruby-text">投稿内容 *</span>
+                <span className="label-text"><span className="ruby-text">投稿内容 *</span></span>
               </label>
               <textarea
                 id="post-content"
@@ -283,7 +283,7 @@ export function BusStopDiscussion({
 
             <div>
               <label htmlFor="bus-stop-tag" className="label">
-                <span className="label-text ruby-text">バス停 *</span>
+                <span className="label-text"><span className="ruby-text">バス停 *</span></span>
               </label>
               <select
                 id="bus-stop-tag"

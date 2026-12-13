@@ -228,7 +228,8 @@ describe("DiscussionsPage shared data", () => {
       level: 3,
       name: "新モデルで承認済みの会話",
     });
-    expect(title).toHaveClass("card-title", "text-lg", "ruby-text", "gap-0", "inline");
+    expect(title).toHaveClass("card-title", "text-lg", "gap-0", "inline");
+    expect(title.querySelector(".ruby-text")).not.toBeNull();
   });
 
   it("does not render an empty-state conclusion after a partial referenced-definition read", () => {

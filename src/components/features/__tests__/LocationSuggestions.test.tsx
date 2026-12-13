@@ -47,7 +47,7 @@ describe("LocationSuggestions", () => {
   it("カテゴリ名と施設名にルビを付け、施設ボタン全体は対象にしない", () => {
     const { container } = renderSuggestions();
     const summary = container.querySelector("summary");
-    expect(summary).toHaveClass("ruby-text");
+    expect(summary?.querySelector(".ruby-text")).not.toBeNull();
 
     fireEvent.click(screen.getByText(categories[0].category));
     const button = screen.getByRole("button", { name: facility.name });

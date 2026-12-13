@@ -320,9 +320,7 @@ function LocationSummary({
         </figure>
       )}
       <div className="card-body min-w-0 text-left">
-        <h3 className="card-title inline gap-0 break-words text-xl ruby-text">
-          {location.name}
-        </h3>
+        <h3 className="card-title inline gap-0 break-words text-xl"><span className="ruby-text">{location.name}</span></h3>
         <div className="flex items-center justify-between gap-2">
           <BarrierBadge wheelchair={location.wheelchair} />
           {displayArea && (

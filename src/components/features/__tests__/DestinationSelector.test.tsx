@@ -73,7 +73,7 @@ describe("DestinationSelector", () => {
 
   it("小見出しを本文より大きい18pxで表示する", () => {
     render(<Selector />);
-    fireEvent.click(screen.getByText("公共施設", { selector: "summary" }));
+    fireEvent.click(screen.getByText("公共施設").closest("summary")!);
 
     expect(screen.getByRole("heading", { level: 3, name: "名前で検索" })).toHaveClass("text-lg");
     expect(screen.getByRole("heading", { level: 3, name: "よく利用される施設から選択" })).toHaveClass("text-lg");
@@ -113,7 +113,7 @@ describe("DestinationSelector", () => {
 
   it("注入された施設を選ぶと同じグループに確定しブラウザ取得しない", () => {
     render(<Selector />);
-    fireEvent.click(screen.getByText("公共施設", { selector: "summary" }));
+    fireEvent.click(screen.getByText("公共施設").closest("summary")!);
     fireEvent.click(screen.getByRole("button", { name: "千代田区役所" }));
     expect(within(screen.getByRole("group", { name: "目的地" })).getByTestId("selected-destination")).toHaveTextContent("千代田区役所");
     expect(mockFetch).not.toHaveBeenCalled();

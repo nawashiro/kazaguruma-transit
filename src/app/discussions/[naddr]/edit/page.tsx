@@ -317,10 +317,8 @@ export default function DiscussionEditPage() {
           />
           <Link
             href="/discussions"
-            className="btn text-base btn-primary ruby-text gap-0 rounded-full dark:rounded-sm"
-          >
-            会話一覧に戻る
-          </Link>
+            className="btn text-base btn-primary gap-0 rounded-full dark:rounded-sm"
+          ><span className="ruby-text">会話一覧に戻る</span></Link>
         </div>
       </div>
     );
@@ -365,11 +363,9 @@ export default function DiscussionEditPage() {
             <p className="ruby-text">{detail.error ?? "会話データの取得に失敗しました。"}</p>
             <button
               type="button"
-              className="btn text-base btn-outline ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+              className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
               onClick={() => void reload()}
-            >
-              再読み込み
-            </button>
+            ><span className="ruby-text">再読み込み</span></button>
           </div>
         </div>
       );
@@ -395,11 +391,9 @@ export default function DiscussionEditPage() {
           </div>
           <button
             type="button"
-            className="btn text-base btn-outline ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+            className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
             onClick={() => void reload()}
-          >
-            再読み込み
-          </button>
+          ><span className="ruby-text">再読み込み</span></button>
         </div>
       );
     }
@@ -410,10 +404,8 @@ export default function DiscussionEditPage() {
           <PageHeader title="会話が見つかりません" />
           <Link
             href="/discussions"
-            className="btn text-base btn-primary ruby-text gap-0 rounded-full dark:rounded-sm"
-          >
-            会話一覧に戻る
-          </Link>
+            className="btn text-base btn-primary gap-0 rounded-full dark:rounded-sm"
+          ><span className="ruby-text">会話一覧に戻る</span></Link>
         </div>
       </div>
     );
@@ -440,10 +432,8 @@ export default function DiscussionEditPage() {
             {!user.isLoggedIn && (
               <Link
                 href={buildLoginRoute(`/discussions/${naddrParam}/edit`)}
-                className="btn text-base btn-primary ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
-              >
-                ログイン
-              </Link>
+                className="btn text-base btn-primary gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+              ><span className="ruby-text">ログイン</span></Link>
             )}
           </div>
         </div>
@@ -467,10 +457,8 @@ export default function DiscussionEditPage() {
                 {successType === "save" && (
                   <Link
                     href={`/discussions/${naddrParam}`}
-                    className="btn text-base btn-primary ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
-                  >
-                    会話画面に戻る
-                  </Link>
+                    className="btn text-base btn-primary gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+                  ><span className="ruby-text">会話画面に戻る</span></Link>
                 )}
                 {successType === "listing" && (
                   <p className="text-base-content mb-4">
@@ -560,14 +548,12 @@ export default function DiscussionEditPage() {
                             <button
                               type="button"
                               onClick={() => removeModerator(npub)}
-                              className="btn text-base btn-ghost ruby-text gap-0 min-h-[44px] min-w-[44px] rounded-full dark:rounded-sm p-0"
+                              className="btn text-base btn-ghost gap-0 min-h-[44px] min-w-[44px] rounded-full dark:rounded-sm p-0"
                               aria-label={`モデレーター ${formatBip39JapaneseMnemonicPreviewFromPubkey(npub)} を削除`}
                               disabled={
                                 isSaving || isDeleting || !hasEditPermission
                               }
-                            >
-                              ×
-                            </button>
+                            ><span className="ruby-text">×</span></button>
                           </div>
                         ))}
                       </div>
@@ -635,7 +621,7 @@ export default function DiscussionEditPage() {
                     </h3>
                     <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                       <button
-                        className="btn text-base btn-primary ruby-text gap-0 rounded-full dark:rounded-sm"
+                        className="btn text-base btn-primary gap-0 rounded-full dark:rounded-sm"
                         onClick={handleSave}
                         disabled={
                           isSaving ||
@@ -644,12 +630,10 @@ export default function DiscussionEditPage() {
                           !formData.title.trim() ||
                           !formData.description.trim()
                         }
-                      >
-                        {isSaving ? "保存中..." : "変更を保存"}
-                      </button>
+                      ><span className="ruby-text">{isSaving ? "保存中..." : "変更を保存"}</span></button>
 
                       <button
-                        className="btn text-base btn-secondary ruby-text gap-0 rounded-full dark:rounded-sm"
+                        className="btn text-base btn-secondary gap-0 rounded-full dark:rounded-sm"
                         onClick={handleRequestListing}
                         disabled={
                           isSaving ||
@@ -657,11 +641,9 @@ export default function DiscussionEditPage() {
                           isRequestingListing ||
                           !hasEditPermission
                         }
-                      >
-                        {isRequestingListing
+                      ><span className="ruby-text">{isRequestingListing
                           ? "申請中..."
-                          : "会話一覧へ掲載申請"}
-                      </button>
+                          : "会話一覧へ掲載申請"}</span></button>
                     </div>
                   </section>
 
@@ -676,12 +658,10 @@ export default function DiscussionEditPage() {
                       危険な操作
                     </h3>
                     <button
-                      className="btn text-base btn-outline btn-error ruby-text gap-0 rounded-full dark:rounded-sm min-h-[44px]"
+                      className="btn text-base btn-outline btn-error gap-0 rounded-full dark:rounded-sm min-h-[44px]"
                       onClick={() => setShowDeleteConfirm(true)}
                       disabled={isSaving || isDeleting || !hasEditPermission}
-                    >
-                      {isDeleting ? "削除中..." : "会話を削除"}
-                    </button>
+                    ><span className="ruby-text">{isDeleting ? "削除中..." : "会話を削除"}</span></button>
                   </section>
 
                 </div>
@@ -702,18 +682,14 @@ export default function DiscussionEditPage() {
             <div className="modal-action">
               <button
                 onClick={() => setShowDeleteConfirm(false)}
-                className="btn text-base btn-outline ruby-text gap-0 rounded-full dark:rounded-sm"
+                className="btn text-base btn-outline gap-0 rounded-full dark:rounded-sm"
                 disabled={isDeleting}
-              >
-                キャンセル
-              </button>
+              ><span className="ruby-text">キャンセル</span></button>
               <button
                 onClick={handleDelete}
-                className="btn text-base btn-error ruby-text gap-0 rounded-full dark:rounded-sm"
+                className="btn text-base btn-error gap-0 rounded-full dark:rounded-sm"
                 disabled={isDeleting}
-              >
-                削除する
-              </button>
+              ><span className="ruby-text">削除する</span></button>
             </div>
           </div>
         </dialog>

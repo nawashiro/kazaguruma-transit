@@ -36,7 +36,7 @@ export function PostPreview({
         >
           {busStopTag && (
             <div className="mb-2">
-              <span className="badge badge-primary badge-md ruby-text">{busStopTag}</span>
+              <span className="badge badge-primary badge-md"><span className="ruby-text">{busStopTag}</span></span>
             </div>
           )}
 

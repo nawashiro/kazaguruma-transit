@@ -80,10 +80,8 @@ export function ModeratorManagementSection({
         <div className="card-body">
           <h2
             id="active-moderators-title"
-            className="card-title inline mb-4 ruby-text gap-0"
-          >
-            モデレーターをしているユーザー
-          </h2>
+            className="card-title inline mb-4 gap-0"
+          ><span className="ruby-text">モデレーターをしているユーザー</span></h2>
           {moderators.length === 0 ? (
             <p className="text-base-content ruby-text">
               モデレーターはいません。
@@ -124,10 +122,8 @@ export function ModeratorManagementSection({
         <div className="card-body">
           <h2
             id="pending-moderators-title"
-            className="card-title inline mb-4 ruby-text gap-0"
-          >
-            申請中のユーザー
-          </h2>
+            className="card-title inline mb-4 gap-0"
+          ><span className="ruby-text">申請中のユーザー</span></h2>
           {applications.length === 0 ? (
             <p className="text-base-content ruby-text">
               申請中のユーザーはいません。

@@ -35,9 +35,7 @@ export default function AwardPage() {
 
         <div className="card-body gap-4">
           <div>
-            <h2 className="card-title inline text-xl ruby-text gap-0">
-              行政課題解決賞
-            </h2>
+            <h2 className="card-title inline text-xl gap-0"><span className="ruby-text">行政課題解決賞</span></h2>
           </div>
 
           <dl className="grid gap-3">
@@ -59,7 +57,7 @@ export default function AwardPage() {
 
       <section className="card card-border bg-base-100 shadow-sm">
         <div className="card-body gap-4">
-          <h2 className="card-title inline ruby-text gap-0">評価された取組</h2>
+          <h2 className="card-title inline gap-0"><span className="ruby-text">評価された取組</span></h2>
           <p>
             複雑な時刻表をわかりやすくする経路検索、オープンデータを活用した
             千代田区の施設案内、利用者の経験を共有する意見交換機能を、一つの
@@ -75,18 +73,14 @@ export default function AwardPage() {
               href="https://odhackathon.metro.tokyo.lg.jp/collection/54/?year=2025"
               target="_blank"
               rel="noopener noreferrer"
-              className="btn text-base btn-neutral ruby-text gap-0 rounded-full dark:rounded-sm"
-            >
-              東京都の作品紹介を見る
-            </a>
+              className="btn text-base btn-neutral gap-0 rounded-full dark:rounded-sm"
+            ><span className="ruby-text">東京都の作品紹介を見る</span></a>
             <a
               href="https://www.openbadge-global.com/ns/portal/openbadge/public/assertions/detail/RWRseGxrR0NmM0Q5QnAwdTdjeHFHdz09"
               target="_blank"
               rel="noopener noreferrer"
-              className="btn text-base btn-outline ruby-text gap-0 rounded-full dark:rounded-sm"
-            >
-              オープンバッジを確認する
-            </a>
+              className="btn text-base btn-outline gap-0 rounded-full dark:rounded-sm"
+            ><span className="ruby-text">オープンバッジを確認する</span></a>
           </div>
         </div>
       </section>

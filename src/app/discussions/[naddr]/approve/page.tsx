@@ -179,10 +179,8 @@ export default function PostApprovalPage() {
           />
           <Link
             href="/discussions"
-            className="btn text-base btn-primary ruby-text gap-0 rounded-full dark:rounded-sm"
-          >
-            会話一覧に戻る
-          </Link>
+            className="btn text-base btn-primary gap-0 rounded-full dark:rounded-sm"
+          ><span className="ruby-text">会話一覧に戻る</span></Link>
         </div>
       </div>
     );
@@ -282,11 +280,9 @@ export default function PostApprovalPage() {
               <p className="ruby-text">{detail.error ?? "会話データの取得に失敗しました。"}</p>
               <button
                 type="button"
-                className="btn text-base btn-outline ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+                className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
                 onClick={() => void reload()}
-              >
-                再読み込み
-              </button>
+              ><span className="ruby-text">再読み込み</span></button>
             </div>
         ) : !discussion ? (
           detail.state === "partial" ? (
@@ -301,11 +297,9 @@ export default function PostApprovalPage() {
               </p>
               <button
                 type="button"
-                className="btn text-base btn-outline ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+                className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
                 onClick={() => void reload()}
-              >
-                再読み込み
-              </button>
+              ><span className="ruby-text">再読み込み</span></button>
             </div>
           ) : (
             <div
@@ -316,11 +310,9 @@ export default function PostApprovalPage() {
               <p className="ruby-text">会話が見つかりません。</p>
               <button
                 type="button"
-                className="btn text-base btn-outline ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+                className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
                 onClick={() => void reload()}
-              >
-                再読み込み
-              </button>
+              ><span className="ruby-text">再読み込み</span></button>
             </div>
           )
         ) : (
@@ -346,9 +338,7 @@ export default function PostApprovalPage() {
                             <div className="flex-1">
                               {post.busStopTag && (
                                 <div className="mb-2">
-                                  <span className="badge badge-outline badge-md ruby-text">
-                                    {post.busStopTag}
-                                  </span>
+                                  <span className="badge badge-outline badge-md"><span className="ruby-text">{post.busStopTag}</span></span>
                                 </div>
                               )}
                               <div className="prose prose-sm dark:prose-invert max-w-none ruby-text">
@@ -366,10 +356,8 @@ export default function PostApprovalPage() {
                                 post.approvalState === "unknown" ||
                                 approvingIds.has(post.id)
                               }
-                              className="ml-4 btn text-base btn-primary ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
-                            >
-                              {approvingIds.has(post.id) ? "" : "承認"}
-                            </button>
+                              className="ml-4 btn text-base btn-primary gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+                            ><span className="ruby-text">{approvingIds.has(post.id) ? "" : "承認"}</span></button>
                           </div>
                           {user.isLoggedIn && (
                             <DisabledReasonText
@@ -421,9 +409,7 @@ export default function PostApprovalPage() {
                             <div className="flex-1">
                               {post.busStopTag && (
                                 <div className="mb-2">
-                                  <span className="badge badge-outline badge-md ruby-text">
-                                    {post.busStopTag}
-                                  </span>
+                                  <span className="badge badge-outline badge-md"><span className="ruby-text">{post.busStopTag}</span></span>
                                 </div>
                               )}
                               <div className="prose prose-sm dark:prose-invert max-w-none ruby-text">
@@ -449,12 +435,10 @@ export default function PostApprovalPage() {
                                     disabled={
                                       revokingIds.has(post.id) || !revokeAllowed
                                     }
-                                    className="btn text-base btn-warning ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
-                                  >
-                                    {revokingIds.has(post.id)
+                                    className="btn text-base btn-warning gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+                                  ><span className="ruby-text">{revokingIds.has(post.id)
                                       ? ""
-                                      : "承認を撤回"}
-                                  </button>
+                                      : "承認を撤回"}</span></button>
                                 );
                               })()}
                             </div>

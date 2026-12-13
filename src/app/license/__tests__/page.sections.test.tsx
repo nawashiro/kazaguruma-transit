@@ -17,7 +17,7 @@ describe("LicensePage sections", () => {
     const { container } = render(ui);
 
     const ruby = container.querySelector("table ruby");
-    expect(ruby?.querySelector("rt")).toHaveTextContent("かざ");
+    expect(ruby?.querySelector("rt")?.textContent).toBe("かざ");
     expect(ruby?.textContent).toBe("風かざ");
   });
 

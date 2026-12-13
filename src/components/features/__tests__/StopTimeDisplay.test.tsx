@@ -3,7 +3,7 @@ import StopTimeDisplay from "../StopTimeDisplay";
 
 it("時刻をテーマ本文色と背景色の組み合わせで表示する", () => {
   render(<StopTimeDisplay stopName="千代田区役所" time="09時57分" dateTime="09:57:00" />);
-  const time = screen.getByText("09時57分");
+  const time = screen.getByText("09時57分").closest("time")!;
   expect(time.tagName).toBe("TIME");
   expect(time).toHaveAttribute("datetime", "09:57:00");
   expect(time).toHaveClass("bg-base-200", "text-base-content");
@@ -52,7 +52,7 @@ it("地点表記を折り返し、時刻は折り返さない", () => {
   const label = document.querySelector(".break-words");
   expect(label).toHaveClass("min-w-0", "flex-1");
   expect(label?.firstElementChild ?? label).toHaveClass("break-words");
-  expect(screen.getByText("09時57分")).toHaveClass("shrink-0");
+  expect(screen.getByText("09時57分").closest("time")).toHaveClass("shrink-0");
   expect(label?.parentElement).toHaveClass("text-base");
 });
 
@@ -63,7 +63,7 @@ it("時刻を行の右端に置く", () => {
   if (!(row instanceof HTMLElement)) {
     throw new Error("expected the row");
   }
-  const time = screen.getByText("09時57分");
+  const time = screen.getByText("09時57分").closest("time")!;
 
   expect(row).toHaveClass("w-full", "justify-between");
   expect(row.lastElementChild).toBe(time);

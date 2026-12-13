@@ -323,15 +323,13 @@ function BasicInfoSection({ location }: { location: LocationWithArea }) {
               <dd className="text-base">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
-                    className={`badge badge-lg text-xl font-bold whitespace-nowrap ruby-text ${
-                      evaluation.state === "open" ||
-                      evaluation.state === "all-day"
-                        ? "badge-success"
-                        : "badge-error"
-                    }`}
-                  >
-                    {statusText}
-                  </span>
+                    className={`badge badge-lg text-xl font-bold whitespace-nowrap ${
+ evaluation.state === "open" ||
+ evaluation.state === "all-day"
+ ? "badge-success"
+ : "badge-error"
+ }`}
+                  ><span className="ruby-text">{statusText}</span></span>
                   {nextText !== undefined && (
                     <>
                       {" "}

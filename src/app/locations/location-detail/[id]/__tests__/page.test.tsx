@@ -1343,7 +1343,7 @@ describe("location opening hours", () => {
     jest.setSystemTime(new Date("2026-11-18T02:00:00Z"));
     try {
       await renderHoursLocation(openLocation);
-      const openBadge = screen.getByText("営業中", { selector: ".badge" }).closest(".badge");
+      const openBadge = screen.getByText("営業中").closest(".badge");
       expect(openBadge).toHaveClass("badge-success", "text-xl");
       expect(openBadge).not.toHaveClass("badge-outline");
       cleanup();
@@ -1355,7 +1355,7 @@ describe("location opening hours", () => {
     jest.setSystemTime(new Date("2026-11-18T09:00:00Z"));
     try {
       await renderHoursLocation(openLocation);
-      const closedBadge = screen.getByText("営業時間外", { selector: ".badge" }).closest(".badge");
+      const closedBadge = screen.getByText("営業時間外").closest(".badge");
       expect(closedBadge).toHaveClass("badge-error", "text-xl");
       cleanup();
     } finally {
@@ -1363,7 +1363,7 @@ describe("location opening hours", () => {
     }
 
     await renderHoursLocation(allDayLocation);
-    expect(screen.getByText("24時間営業", { selector: ".badge" }).closest(".badge")).toHaveClass(
+    expect(screen.getByText("24時間営業").closest(".badge")).toHaveClass(
       "badge-success",
     );
   });

@@ -30,9 +30,10 @@ export default function SidebarLayout({
       <SkipToContent />
     <div className="drawer lg:drawer-open">
       {/* Rubyful v2 */}
+      {/* クライアントページのハイドレーション前にDOMを書き換えるとReactがツリーを再生成してルビが消えるため、load後に読み込む */}
       <Script
         src="https://rubyful-v2.s3.ap-northeast-1.amazonaws.com/v2/rubyful.js?t=20250507022654"
-        strategy="afterInteractive"
+        strategy="lazyOnload"
         onLoad={() => {
           // localStorageから設定を読み込む
           const savedPreference = loadRubyPreference();
@@ -77,13 +78,13 @@ export default function SidebarLayout({
         <div className="flex items-center justify-between lg:justify-end p-2">
           <button
             type="button"
-            className="btn gap-0 text-base btn-ghost drawer-button lg:hidden rounded-full dark:rounded-sm ruby-text"
+            className="btn gap-0 text-base btn-ghost drawer-button lg:hidden rounded-full dark:rounded-sm"
             aria-expanded={isDrawerOpen}
             aria-controls="drawer"
             onClick={() => setIsDrawerOpen(true)}
           >
             <Menu className="inline-block w-6 h-6 stroke-current" aria-hidden="true" />
-            メニュー
+            <span className="ruby-text">メニュー</span>
           </button>
           <ThemeToggle />
         </div>

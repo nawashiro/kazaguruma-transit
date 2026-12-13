@@ -109,11 +109,9 @@ function DiscussionManagementTabLayoutContent({
           </p>
           <button
             type="button"
-            className="btn text-base btn-outline gap-0 ruby-text min-h-[44px] rounded-full dark:rounded-sm"
+            className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
             onClick={() => void management.reload()}
-          >
-            再読み込み
-          </button>
+          ><span className="ruby-text">再読み込み</span></button>
         </div>
       ) : (
         <DiscussionReadStatus
@@ -136,7 +134,7 @@ function DiscussionManagementTabLayoutContent({
               key={tab.href}
               href={tab.href}
               ref={(element) => { tabRefs.current[index] = element; }}
-              className={`tab min-h-[44px] min-w-[44px] shrink-0 whitespace-nowrap px-4 font-bold ruby-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${isActive ? "tab-active" : ""}`}
+              className={`tab min-h-[44px] min-w-[44px] shrink-0 whitespace-nowrap px-4 font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${isActive ? "tab-active" : ""}`}
               role="tab"
               id={`discussion-management-${index}-tab`}
               aria-controls="discussion-management-panel"
@@ -144,9 +142,7 @@ function DiscussionManagementTabLayoutContent({
               aria-current={isActive ? "page" : undefined}
               tabIndex={isActive ? 0 : -1}
               onKeyDown={(event) => handleKeyDown(event, index)}
-            >
-              {tab.label}
-            </Link>
+            ><span className="ruby-text">{tab.label}</span></Link>
           );
         })}
       </nav>

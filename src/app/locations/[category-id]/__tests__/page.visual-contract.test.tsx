@@ -538,7 +538,8 @@ describe("category page origin/dev visual contract", () => {
       level: 3,
       name: LONG_LOCATION_NAME,
     });
-    expect(title).toHaveClass("ruby-text");
+    expect(title).not.toHaveClass("ruby-text");
+    expect(title.querySelector(".ruby-text")).not.toBeNull();
 
     expect(within(card).getByText(LONG_AREA_NAME, { exact: true })).toHaveClass(
       "ruby-text",

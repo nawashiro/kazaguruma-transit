@@ -44,9 +44,7 @@ const StopTimeDisplay: React.FC<StopTimeDisplayProps> = ({
           place
         )}
       </div>
-      <time className="badge badge-md bg-base-200 text-base-content h-auto shrink-0 p-3 text-base ruby-text" dateTime={dateTime}>
-        {time}
-      </time>
+      <time className="badge badge-md bg-base-200 text-base-content h-auto shrink-0 p-3 text-base" dateTime={dateTime}><span className="ruby-text">{time}</span></time>
     </div>
   );
 };

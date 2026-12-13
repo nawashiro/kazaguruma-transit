@@ -415,15 +415,16 @@ describe("location detail hours visual contract", () => {
   it("shows the hours state as a semantic badge", async () => {
     await renderDetailPageFor(hoursVisualLocation as any);
 
-    const status = screen.getByText(/営業中|営業時間外/, { selector: ".badge" });
-    expect(status).toHaveClass("text-xl", "font-bold");
+    const status = screen.getByText(/営業中|営業時間外/);
+    expect(status).toHaveClass("ruby-text");
+    expect(status.closest(".badge")).toHaveClass("badge-lg", "text-xl", "font-bold");
     const badge = status.closest(".badge");
     if (!(badge instanceof HTMLElement)) {
       throw new Error("expected the hours status inside a badge");
     }
     expect(badge.className).toMatch(/badge-(success|error)/);
     expect(badge).not.toHaveClass("badge-outline");
-    expect(badge).toHaveClass("ruby-text");
+    expect(status).toHaveClass("ruby-text");
   });
 
   it("keeps hours status text, readable large text and time elements without color-only meaning", async () => {
@@ -439,8 +440,9 @@ describe("location detail hours visual contract", () => {
       screen.queryByRole("heading", { level: 2, name: "営業時間" }),
     ).not.toBeInTheDocument();
 
-    const status = screen.getByText(/営業中|営業時間外/, { selector: ".badge" });
-    expect(status).toHaveClass("text-xl", "font-bold");
+    const status = screen.getByText(/営業中|営業時間外/);
+    expect(status).toHaveClass("ruby-text");
+    expect(status.closest(".badge")).toHaveClass("badge-lg", "text-xl", "font-bold");
     const statusRow = screen.getByText("営業状態", { selector: "dt" }).closest(".list-row");
     const hoursRow = screen.getByText("営業時間", { selector: "dt" }).closest(".list-row");
     expect(statusRow).toHaveClass("items-start");

@@ -216,11 +216,9 @@ export default function ModeratorsPage() {
         <p className="ruby-text">{detail.error ?? "会話データの取得に失敗しました。"}</p>
         <button
           type="button"
-          className="btn text-base btn-outline ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+          className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
           onClick={() => void reload()}
-        >
-          再読み込み
-        </button>
+        ><span className="ruby-text">再読み込み</span></button>
       </div>
     );
   }
@@ -245,11 +243,9 @@ export default function ModeratorsPage() {
         </p>
         <button
           type="button"
-          className="btn text-base btn-outline ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+          className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
           onClick={() => void reload()}
-        >
-          再読み込み
-        </button>
+        ><span className="ruby-text">再読み込み</span></button>
       </div>
     );
   }
@@ -291,15 +287,11 @@ export default function ModeratorsPage() {
         <>
           <section className="card bg-base-100 shadow-sm border border-base-300">
             <div className="card-body space-y-4">
-              <h2 className="card-title inline ruby-text gap-0">
-                モデレーターを追加
-              </h2>
+              <h2 className="card-title inline gap-0"><span className="ruby-text">モデレーターを追加</span></h2>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                 <div className="flex-1">
                   <label className="label" htmlFor="direct-moderator">
-                    <span className="label-text font-medium ruby-text">
-                      ユーザーID
-                    </span>
+                    <span className="label-text font-medium"><span className="ruby-text">ユーザーID</span></span>
                   </label>
                   <div className="join w-full">
                     <input
@@ -316,12 +308,10 @@ export default function ModeratorsPage() {
                       aria-describedby="direct-moderator-error"
                     />
                     <button
-                      className="btn text-base btn-primary ruby-text gap-0 join-item h-11 min-h-[44px]"
+                      className="btn text-base btn-primary gap-0 join-item h-11 min-h-[44px]"
                       onClick={addDirectModerator}
                       disabled={busy || !direct.trim()}
-                    >
-                      追加
-                    </button>
+                    ><span className="ruby-text">追加</span></button>
                   </div>
                 </div>
               </div>
@@ -336,9 +326,7 @@ export default function ModeratorsPage() {
               )}
               {directModerators.length > 0 && (
                 <div>
-                  <h3 className="label-text font-medium ruby-text">
-                    追加予定のユーザー
-                  </h3>
+                  <h3 className="label-text font-medium"><span className="ruby-text">追加予定のユーザー</span></h3>
                   <ul className="mt-2 space-y-2">
                     {directModerators.map((pubkey) => (
                       <li
@@ -355,12 +343,10 @@ export default function ModeratorsPage() {
                         </div>
                         <button
                           type="button"
-                          className="btn text-base btn-ghost ruby-text gap-0 min-h-[44px] shrink-0 rounded-full dark:rounded-sm"
+                          className="btn text-base btn-ghost gap-0 min-h-[44px] shrink-0 rounded-full dark:rounded-sm"
                           onClick={() => removeDirectModerator(pubkey)}
                           disabled={busy}
-                        >
-                          取り消す
-                        </button>
+                        ><span className="ruby-text">取り消す</span></button>
                       </li>
                     ))}
                   </ul>
@@ -370,19 +356,15 @@ export default function ModeratorsPage() {
           </section>
           <section className="card bg-base-100 shadow-sm border border-base-300">
             <div className="card-body space-y-4">
-              <h2 className="card-title inline ruby-text gap-0">
-                モデレーターの変更を確定
-              </h2>
+              <h2 className="card-title inline gap-0"><span className="ruby-text">モデレーターの変更を確定</span></h2>
               <button
-                className="btn text-base btn-primary ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm self-start"
+                className="btn text-base btn-primary gap-0 min-h-[44px] rounded-full dark:rounded-sm self-start"
                 onClick={confirm}
                 disabled={
                   busy ||
                   (!approved.size && !removed.size && !directModerators.length)
                 }
-              >
-                変更を確定
-              </button>
+              ><span className="ruby-text">変更を確定</span></button>
             </div>
           </section>
         </>
@@ -396,13 +378,11 @@ export default function ModeratorsPage() {
               モデレーターに申請するにはログインが必要です。
             </p>
             <button
-              className="btn text-base btn-primary ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm self-start sm:ml-0"
+              className="btn text-base btn-primary gap-0 min-h-[44px] rounded-full dark:rounded-sm self-start sm:ml-0"
               onClick={() =>
                 router.push(buildLoginRoute(`/discussions/${naddrParam}/moderators`))
               }
-            >
-              ログイン
-            </button>
+            ><span className="ruby-text">ログイン</span></button>
           </div>
         </section>
       ) : isPending ? (
@@ -428,12 +408,10 @@ export default function ModeratorsPage() {
               disabled={busy}
             />
             <button
-              className="btn text-base btn-primary ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm self-start"
+              className="btn text-base btn-primary gap-0 min-h-[44px] rounded-full dark:rounded-sm self-start"
               onClick={request}
               disabled={busy}
-            >
-              申請する
-            </button>
+            ><span className="ruby-text">申請する</span></button>
           </div>
         </section>
       )}

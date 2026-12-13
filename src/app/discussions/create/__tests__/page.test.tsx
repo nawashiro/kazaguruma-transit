@@ -107,7 +107,9 @@ describe("DiscussionCreatePage", () => {
       target: { value: "a".repeat(1000) },
     });
 
-    expect(screen.getByText("1000/1000文字")).toBeInTheDocument();
+    expect(
+      screen.getByText("1000/1000文字", { selector: "span.ruby-text" }),
+    ).toBeInTheDocument();
   });
 
   it("restores the title, description, moderator list, and in-progress moderator input", async () => {

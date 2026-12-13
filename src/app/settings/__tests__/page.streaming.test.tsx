@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import SettingsPage from "../page";
 
@@ -267,6 +267,24 @@ describe("SettingsPage streaming discussions", () => {
       "alert-warning",
       "alert-soft",
       "text-base-content!",
+    );
+  });
+
+  it("取得に失敗したときも警告を出し、再読み込みで再取得する", async () => {
+    discussionReadExecutorMock.executeNostrRead
+      .mockRejectedValueOnce(new Error("relay down"))
+      .mockResolvedValue(withCompletion([]));
+
+    render(<SettingsPage />);
+
+    const warning = await screen.findByRole("status");
+    expect(warning).toHaveTextContent(/会話データの取得に時間がかかっています/);
+    expect(warning).toHaveTextContent(/hard-timeout/);
+
+    fireEvent.click(within(warning).getByRole("button", { name: "再読み込み" }));
+
+    await waitFor(() =>
+      expect(discussionReadExecutorMock.executeNostrRead).toHaveBeenCalledTimes(2),
     );
   });
 

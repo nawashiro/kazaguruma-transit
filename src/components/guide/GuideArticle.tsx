@@ -14,11 +14,18 @@ export default function GuideArticle({ document, images }: GuideArticleProps) {
     <div className="space-y-4">
       <Card title="目次">
         <ul className="list">
-          {document.toc.map((entry) => (
-            <li key={entry.anchor} className="list-row">
-              <a href={`#${entry.anchor}`}>{entry.label}</a>
-            </li>
-          ))}
+          {document.toc.map((entry) => {
+            const section = document.sections.find(
+              (candidate) => candidate.anchor === entry.anchor,
+            );
+            return (
+              <li key={entry.anchor} className="list-row">
+                <a href={`#${entry.anchor}`} aria-label={entry.label}>
+                  {section ? renderInline(section.title) : entry.label}
+                </a>
+              </li>
+            );
+          })}
         </ul>
       </Card>
 

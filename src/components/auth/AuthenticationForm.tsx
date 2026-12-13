@@ -237,12 +237,10 @@ export function AuthenticationForm({
 
       <button
         type="submit"
-        className="btn text-base btn-primary ruby-text gap-0 min-h-[44px] w-full rounded-full dark:rounded-sm"
+        className="btn text-base btn-primary gap-0 min-h-[44px] w-full rounded-full dark:rounded-sm"
         disabled={isSubmitting}
         aria-busy={isSubmitting}
-      >
-        {mode === "login" ? "ログイン" : "アカウント作成"}
-      </button>
+      ><span className="ruby-text">{mode === "login" ? "ログイン" : "アカウント作成"}</span></button>
     </form>
   );
 }

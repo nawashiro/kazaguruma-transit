@@ -243,10 +243,8 @@ export default function DiscussionDetailPage() {
           />
           <Link
             href="/discussions"
-            className="btn text-base btn-primary ruby-text gap-0 rounded-full dark:rounded-sm"
-          >
-            会話一覧に戻る
-          </Link>
+            className="btn text-base btn-primary gap-0 rounded-full dark:rounded-sm"
+          ><span className="ruby-text">会話一覧に戻る</span></Link>
         </div>
       </div>
     );
@@ -410,11 +408,9 @@ export default function DiscussionDetailPage() {
             <p className="ruby-text">{detail.error ?? "会話データの取得に失敗しました。"}</p>
             <button
               type="button"
-              className="btn text-base btn-outline ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+              className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
               onClick={() => void detail.reload()}
-            >
-              再読み込み
-            </button>
+            ><span className="ruby-text">再読み込み</span></button>
           </div>
         </div>
       );
@@ -438,11 +434,9 @@ export default function DiscussionDetailPage() {
           </div>
           <button
             type="button"
-            className="btn text-base btn-outline ruby-text gap-0 rounded-full dark:rounded-sm"
+            className="btn text-base btn-outline gap-0 rounded-full dark:rounded-sm"
             onClick={() => window.location.reload()}
-          >
-            再読み込み
-          </button>
+          ><span className="ruby-text">再読み込み</span></button>
         </div>
       );
     }
@@ -453,10 +447,8 @@ export default function DiscussionDetailPage() {
           <PageHeader title="会話が見つかりません" />
           <Link
             href="/discussions"
-            className="btn text-base btn-primary ruby-text gap-0 rounded-full dark:rounded-sm"
-          >
-            会話一覧に戻る
-          </Link>
+            className="btn text-base btn-primary gap-0 rounded-full dark:rounded-sm"
+          ><span className="ruby-text">会話一覧に戻る</span></Link>
         </div>
       </div>
     );
@@ -487,11 +479,9 @@ export default function DiscussionDetailPage() {
                     <p className="ruby-text">{postsLoadError}</p>
                     <button
                       type="button"
-                      className="btn text-base btn-outline ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+                      className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
                       onClick={() => void reloadContent()}
-                    >
-                      再読み込み
-                    </button>
+                    ><span className="ruby-text">再読み込み</span></button>
                   </div>
                 ) : (
                   <EvaluationComponent
@@ -544,23 +534,21 @@ export default function DiscussionDetailPage() {
                         aria-label="意見タブ"
                       >
                         <button
-                          className={`btn text-base border px-3 py-1 h-auto min-h-0 rounded-md font-medium ruby-text gap-0 ${
-                            consensusTab === "group-consensus"
-                              ? "btn-primary border-primary text-primary-content"
-                              : "btn-outline hover:border-primary/50 hover:bg-primary/5"
-                          }`}
+                          className={`btn text-base border px-3 py-1 h-auto min-h-0 rounded-md font-medium gap-0 ${
+ consensusTab === "group-consensus"
+ ? "btn-primary border-primary text-primary-content"
+ : "btn-outline hover:border-primary/50 hover:bg-primary/5"
+ }`}
                           onClick={() => setConsensusTab("group-consensus")}
                           role="tab"
                           aria-selected={consensusTab === "group-consensus"}
                           aria-label="共通の意見タブ"
-                        >
-                          共通の意見
-                        </button>
+                        ><span className="ruby-text">共通の意見</span></button>
                         {analysisResult.groupRepresentativeComments.map(
                           (group, index) => (
                             <button
                               key={group.groupId}
-                              className={`btn text-base border px-3 py-1 h-auto min-h-0 rounded-md font-medium ruby-text gap-0 ${
+                              className={`btn text-base border px-3 py-1 h-auto min-h-0 rounded-md font-medium gap-0 ${
                                 consensusTab ===
                                 `group-${String.fromCharCode(97 + index)}`
                                   ? "btn-primary border-primary text-primary-content"
@@ -580,7 +568,9 @@ export default function DiscussionDetailPage() {
                                 65 + index
                               )}タブ`}
                             >
-                              グループ {String.fromCharCode(65 + index)}
+                              <span className="ruby-text">
+                                グループ {String.fromCharCode(65 + index)}
+                              </span>
                             </button>
                           )
                         )}
@@ -598,15 +588,11 @@ export default function DiscussionDetailPage() {
                                 >
                                   <div className="card-body p-4">
                                     <div className="flex items-start justify-between mb-2">
-                                      <span className="badge badge-primary badge-md">
-                                        {item.overallAgreePercentage}%の人が賛成
-                                      </span>
+                                      <span className="badge badge-primary badge-md"><span className="ruby-text">{item.overallAgreePercentage}%の人が賛成</span></span>
                                     </div>
                                     {item.post?.busStopTag && (
                                       <div className="mb-2">
-                                        <span className="badge badge-outline badge-md">
-                                          {item.post.busStopTag}
-                                        </span>
+                                        <span className="badge badge-outline badge-md"><span className="ruby-text">{item.post.busStopTag}</span></span>
                                       </div>
                                     )}
                                     <div className="prose prose-sm dark:prose-invert max-w-none ruby-text">
@@ -657,27 +643,21 @@ export default function DiscussionDetailPage() {
                                     <div className="flex items-start justify-between mb-2">
                                       <div className="flex gap-2">
                                         {item.voteType == "agree" ? (
-                                          <span className="badge badge-primary badge-md">
-                                            {String.fromCharCode(65 + groupIndex)}
+                                          <span className="badge badge-primary badge-md"><span className="ruby-text">{String.fromCharCode(65 + groupIndex)}
                                             のうち
                                             {Math.round(item.agreeRatio * 100)}
-                                            %が賛成
-                                          </span>
+                                            %が賛成</span></span>
                                         ) : (
-                                          <span className="badge badge-warning badge-md">
-                                            {String.fromCharCode(65 + groupIndex)}
+                                          <span className="badge badge-warning badge-md"><span className="ruby-text">{String.fromCharCode(65 + groupIndex)}
                                             のうち
                                             {Math.round(item.disagreeRatio * 100)}
-                                            %が反対
-                                          </span>
+                                            %が反対</span></span>
                                         )}
                                       </div>
                                     </div>
                                     {item.post?.busStopTag && (
                                       <div className="mb-2">
-                                        <span className="badge badge-outline badge-md">
-                                          {item.post.busStopTag}
-                                        </span>
+                                        <span className="badge badge-outline badge-md"><span className="ruby-text">{item.post.busStopTag}</span></span>
                                       </div>
                                     )}
                                     <div className="prose prose-sm dark:prose-invert max-w-none ruby-text">

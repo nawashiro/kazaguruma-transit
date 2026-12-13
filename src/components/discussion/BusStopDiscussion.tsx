@@ -259,7 +259,7 @@ export function BusStopDiscussion({
           <div className="space-y-4">
             <div>
               <label htmlFor="post-content" className="label">
-                <span className="label-text ruby-text">投稿内容 *</span>
+                <span className="label-text"><span className="ruby-text">投稿内容 *</span></span>
               </label>
               <textarea
                 id="post-content"
@@ -277,13 +277,13 @@ export function BusStopDiscussion({
                 maxLength={POST_CONTENT_MAX_LENGTH}
               />
               <div className="text-base-content mt-1 ruby-text">
-                {postForm.content.length}/{POST_CONTENT_MAX_LENGTH}文字
+                <span className="ruby-text">{postForm.content.length}/{POST_CONTENT_MAX_LENGTH}文字</span>
               </div>
             </div>
 
             <div>
               <label htmlFor="bus-stop-tag" className="label">
-                <span className="label-text ruby-text">バス停 *</span>
+                <span className="label-text"><span className="ruby-text">バス停 *</span></span>
               </label>
               <select
                 id="bus-stop-tag"

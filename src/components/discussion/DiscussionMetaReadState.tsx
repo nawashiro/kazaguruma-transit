@@ -39,11 +39,9 @@ export function DiscussionMetaReadState({
           <p className="ruby-text">{error}</p>
           <button
             type="button"
-            className="btn text-base btn-outline gap-0 ruby-text min-h-[44px]"
+            className="btn text-base btn-outline gap-0 min-h-[44px]"
             onClick={onReload}
-          >
-            再試行
-          </button>
+          ><span className="ruby-text">再試行</span></button>
         </div>
       )}
       {completionReason && completionReason !== "eose" && !error && (
@@ -51,11 +49,9 @@ export function DiscussionMetaReadState({
           <p className="ruby-text">一部のrelayからの取得が完了していません。表示内容は暫定です。</p>
           <button
             type="button"
-            className="btn text-base btn-outline gap-0 ruby-text min-h-[44px]"
+            className="btn text-base btn-outline gap-0 min-h-[44px]"
             onClick={onReload}
-          >
-            再読み込み
-          </button>
+          ><span className="ruby-text">再読み込み</span></button>
         </div>
       )}
       {children}

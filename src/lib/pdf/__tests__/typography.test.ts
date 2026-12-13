@@ -102,4 +102,38 @@ describeIfFonts("番号の印を置く見出し", () => {
 
     expect(Math.max(...bottoms)).toBeLessThanOrEqual(next + 0.5);
   });
+
+  it("行送りは本文サイズの1.7倍を保つ", async () => {
+    const doc = new PDFDocument({ size: "A4", margin: 0 });
+    const chunks: Buffer[] = [];
+    doc.on("data", (chunk: Buffer) => chunks.push(chunk));
+    const finished = new Promise<void>((resolve) => doc.on("end", () => resolve()));
+
+    paragraph(doc, fonts!, "千代田区営東松下町住宅から麹町出張所までの経路", {
+      x: SHEET_MARGIN,
+      y: SHEET_MARGIN,
+      width: 120,
+      fontSize: SHEET_BODY_SIZE,
+      bold: true,
+      glyphs: [],
+    });
+    doc.end();
+    await finished;
+
+    const baselines = [
+      ...new Set(
+        extractText(Buffer.concat(chunks))
+          .filter((item) => item.fontSize === SHEET_BODY_SIZE)
+          .map((item) => item.y),
+      ),
+    ].sort((first, second) => first - second);
+
+    expect(baselines.length).toBeGreaterThan(1);
+    for (let index = 1; index < baselines.length; index += 1) {
+      expect(baselines[index] - baselines[index - 1]).toBeCloseTo(
+        SHEET_BODY_SIZE * 1.7,
+        1,
+      );
+    }
+  });
 });

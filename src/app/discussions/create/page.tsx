@@ -304,7 +304,7 @@ export default function DiscussionCreatePage() {
                     autoComplete="off"
                   />
                   <div className="text-base-content mt-1">
-                    {formData.title.length}/100文字
+                    <span className="ruby-text">{formData.title.length}/100文字</span>
                   </div>
                 </div>
 
@@ -329,8 +329,9 @@ export default function DiscussionCreatePage() {
                     autoComplete="off"
                   />
                   <div className="text-base-content mt-1">
-                    {formData.description.length}/
-                    {DISCUSSION_DESCRIPTION_MAX_LENGTH}文字
+                    <span className="ruby-text">
+                      {formData.description.length}/{DISCUSSION_DESCRIPTION_MAX_LENGTH}文字
+                    </span>
                   </div>
                 </div>
 
@@ -350,12 +351,10 @@ export default function DiscussionCreatePage() {
                           <button
                             type="button"
                             onClick={() => removeModerator(npub)}
-                            className="btn text-base btn-ghost ruby-text gap-0 min-h-[44px] min-w-[44px] rounded-full dark:rounded-sm p-0"
+                            className="btn text-base btn-ghost gap-0 min-h-[44px] min-w-[44px] rounded-full dark:rounded-sm p-0"
                             aria-label={`モデレーター ${formatBip39JapaneseMnemonicPreviewFromPubkey(npub)} を削除`}
                             disabled={isSubmitting}
-                          >
-                            ×
-                          </button>
+                          ><span className="ruby-text">×</span></button>
                         </div>
                       ))}
                     </div>

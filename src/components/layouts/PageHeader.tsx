@@ -6,7 +6,6 @@ interface PageHeaderProps {
   description?: ReactNode;
   eyebrow?: ReactNode;
   breadcrumbs?: BreadcrumbItem[];
-  titleRuby?: boolean;
 }
 
 /**
@@ -17,7 +16,6 @@ export default function PageHeader({
   description,
   eyebrow,
   breadcrumbs,
-  titleRuby = true,
 }: PageHeaderProps) {
   return (
     // ヘッダー自体に.ruby-textを付けると内側のパンくずまでRubyful v2の置換対象になるため、ルビは本文側の要素に付ける
@@ -26,9 +24,7 @@ export default function PageHeader({
         <Breadcrumbs items={breadcrumbs} />
       )}
       {eyebrow && <p className="font-semibold ruby-text">{eyebrow}</p>}
-      <h1 className={`text-3xl font-bold${titleRuby ? " ruby-text" : ""}`}>
-        {title}
-      </h1>
+      <h1 className="text-3xl font-bold ruby-text">{title}</h1>
       {description && (
         <p className="whitespace-pre-line text-lg ruby-text">{description}</p>
       )}

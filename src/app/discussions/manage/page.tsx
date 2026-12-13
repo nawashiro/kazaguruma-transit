@@ -115,9 +115,7 @@ export default function DiscussionManagePage() {
                       {formatRelativeTime(referencedDiscussion.createdAt)}
                     </time>
                   </div>
-                  <span className="badge badge-outline badge-md">
-                    {referencedDiscussion.moderators.length + 1} モデレーター
-                  </span>
+                  <span className="badge badge-outline badge-md"><span className="ruby-text">{referencedDiscussion.moderators.length + 1} モデレーター</span></span>
                 </div>
               </Link>
             </div>
@@ -214,11 +212,9 @@ export default function DiscussionManagePage() {
           </p>
           <button
             type="button"
-            className="btn text-base btn-outline ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+            className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
             onClick={() => void reloadManagement()}
-          >
-            再読み込み
-          </button>
+          ><span className="ruby-text">再読み込み</span></button>
         </div>
       </div>
     );
@@ -242,12 +238,8 @@ export default function DiscussionManagePage() {
           className="tabs tabs-box mb-6 w-full overflow-x-auto"
           aria-hidden="true"
         >
-          <span className="tab tab-active min-h-[44px] px-4 ruby-text">
-            承認待ち
-          </span>
-          <span className="tab min-h-[44px] px-4 ruby-text">
-            承認済み
-          </span>
+          <span className="tab tab-active min-h-[44px] px-4"><span className="ruby-text">承認待ち</span></span>
+          <span className="tab min-h-[44px] px-4"><span className="ruby-text">承認済み</span></span>
         </div>
         <div className="animate-pulse space-y-4" aria-hidden="true">
           {[...Array(3)].map((_, i) => (
@@ -269,11 +261,9 @@ export default function DiscussionManagePage() {
           <p className="ruby-text">掲載一覧の会話情報が見つかりませんでした。</p>
           <button
             type="button"
-            className="btn text-base btn-outline ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+            className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
             onClick={() => void reloadManagement()}
-          >
-            再読み込み
-          </button>
+          ><span className="ruby-text">再読み込み</span></button>
         </div>
       </div>
     );
@@ -292,11 +282,9 @@ export default function DiscussionManagePage() {
           </p>
           <button
             type="button"
-            className="btn text-base btn-outline ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+            className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
             onClick={() => void reloadManagement()}
-          >
-            再読み込み
-          </button>
+          ><span className="ruby-text">再読み込み</span></button>
         </div>
       </div>
     );
@@ -389,10 +377,8 @@ export default function DiscussionManagePage() {
                             post.approvalState === "unknown" ||
                             approvingIds.has(post.id)
                           }
-                          className="ml-4 btn text-base btn-primary ruby-text gap-0 rounded-full dark:rounded-sm"
-                        >
-                          {approvingIds.has(post.id) ? "" : "承認"}
-                        </button>
+                          className="ml-4 btn text-base btn-primary gap-0 rounded-full dark:rounded-sm"
+                        ><span className="ruby-text">{approvingIds.has(post.id) ? "" : "承認"}</span></button>
                       </div>
                     </div>
                   </div>
@@ -449,10 +435,8 @@ export default function DiscussionManagePage() {
                                 !post.approvedBy?.includes(user.pubkey || "") ||
                                 revokingIds.has(post.id)
                               }
-                              className="btn text-base btn-warning ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
-                            >
-                              {revokingIds.has(post.id) ? "" : "承認を撤回"}
-                            </button>
+                              className="btn text-base btn-warning gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+                            ><span className="ruby-text">{revokingIds.has(post.id) ? "" : "承認を撤回"}</span></button>
                           )}
                         </div>
                       </div>

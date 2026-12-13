@@ -177,6 +177,11 @@ rt {
   top: -0.3em;
 }
 
+.badge rt,
+.btn rt {
+  color: var(--color-base-content);
+}
+
 .btn:has(ruby) {
   padding-top: 0.5em;
 }

@@ -30,6 +30,40 @@ function renderGuide(
 }
 
 describe("GuideArticle", () => {
+  it("節の中の小見出し、リスト、画像を組む", () => {
+    const markdown = `---
+title: 使いかた
+description: 説明
+---
+
+## 節
+
+### 小見出し
+
+- 項目1
+- 項目2
+
+![写真](/generated/guide/photo.webp)
+`;
+    renderGuide(
+      markdown,
+      new Map([["/generated/guide/photo.webp", { width: 640, height: 480 }]]),
+    );
+
+    const heading = screen.getByRole("heading", { level: 3, name: "小見出し" });
+    const section = heading.closest("section");
+    if (!(section instanceof HTMLElement)) {
+      throw new Error("expected the subheading inside a section card");
+    }
+    expect(
+      within(section).getAllByRole("listitem").map((item) => item.textContent),
+    ).toEqual(["項目1", "項目2"]);
+    const image = screen.getByRole("img", { name: "写真" });
+    expect(image).toHaveAttribute("src", "/generated/guide/photo.webp");
+    expect(image).toHaveAttribute("width", "640");
+    expect(image).toHaveAttribute("height", "480");
+  });
+
   it("節をカードとして表示し、見出しの文字をタイトルにする", () => {
     renderGuide();
 
@@ -71,6 +105,27 @@ describe("GuideArticle", () => {
       "基本的な使いかた",
       "二番目の節",
     ]);
+  });
+
+  it("目次の項目にも見出しのルビを出す", () => {
+    const markdown = `---
+title: 使いかた
+description: 説明
+---
+
+## {風|かざ}ぐるまってなに？
+
+本文です。
+`;
+    renderGuide(markdown);
+
+    const tocHeading = screen.getByRole("heading", { level: 2, name: "目次" });
+    const tocCard = tocHeading.closest("section") as HTMLElement;
+    const link = within(tocCard).getByRole("link", {
+      name: /風ぐるまってなに/,
+    });
+    const rt = link.querySelector("ruby rt");
+    expect(rt?.textContent).toBe("かざ");
   });
 
   it("目次を本文より前に置く", () => {

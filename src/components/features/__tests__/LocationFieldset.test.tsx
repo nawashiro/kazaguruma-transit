@@ -141,6 +141,14 @@ describe("確定済み地点の警告", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("千代田区の外の地点は経路を検索できません。");
   });
 
+  it("範囲外のバッジをルビ対象にする", () => {
+    renderSelected({ lat: 35.66, lng: 139.7 }, "出発地");
+
+    const label = screen.getByText("千代田区の範囲外");
+    expect(label).toHaveClass("ruby-text");
+    expect(label.closest(".badge")).not.toBeNull();
+  });
+
   it("緯度と経度を表示しない", () => {
     renderSelected({ lat: 35.661234, lng: 139.701234 }, "出発地");
 

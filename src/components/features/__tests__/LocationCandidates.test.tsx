@@ -33,6 +33,19 @@ describe("LocationCandidates", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
+  it("候補の名前と住所にルビを付け、候補ボタン全体は対象にしない", () => {
+    render(<LocationCandidates candidates={candidates} label="目的地" onSelect={jest.fn()} />);
+
+    const button = screen.getByRole("button", { name: /千代田区役所/ });
+    expect(button).not.toHaveClass("ruby-text");
+    expect(
+      within(button).getByText("千代田区役所", { selector: "span" }),
+    ).toHaveClass("ruby-text");
+    expect(
+      within(button).getByText("千代田区九段南一丁目2番", { selector: "span" }),
+    ).toHaveClass("ruby-text");
+  });
+
   it("各候補をポインターで押せる場所として示す", () => {
     render(<LocationCandidates candidates={candidates} label="目的地" onSelect={jest.fn()} />);
 

@@ -110,6 +110,24 @@ describe("IntegratedRouteDisplay", () => {
     expect(rows[6]).toContain("10時24分");
   });
 
+  it("徒歩時間がない停留所は、乗降時刻をそのまま示す", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={{ ...mockOriginStop, walkingTimeMinutes: undefined }}
+        destinationStop={{ ...mockDestinationStop, walkingTimeMinutes: undefined }}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+      />
+    );
+
+    const rows = timelineRows();
+    expect(rows[0]).toContain("出発地");
+    expect(rows[0]).toContain("9時30分");
+    expect(rows[6]).toContain("目的地");
+    expect(rows[6]).toContain("10時15分");
+  });
+
   it("乗換経路を乗車停留所・路線名・降車停留所の順で示す", () => {
     render(
       <IntegratedRouteDisplay
@@ -445,7 +463,7 @@ describe("IntegratedRouteDisplay", () => {
       />,
     );
 
-    const badge = screen.getByText(STEPS_BADGE);
+    const badge = screen.getByText(STEPS_BADGE).closest(".badge")!;
     const description = screen.getByText(STEPS_DESCRIPTION);
     const row = badge.closest("p") as HTMLElement;
 
@@ -473,7 +491,7 @@ describe("IntegratedRouteDisplay", () => {
       />,
     );
 
-    const badge = screen.getByText(SLOPE_BADGE);
+    const badge = screen.getByText(SLOPE_BADGE).closest(".badge")!;
     const description = screen.getByText(SLOPE_DESCRIPTION);
     const row = badge.closest("p") as HTMLElement;
 
@@ -550,7 +568,7 @@ describe("IntegratedRouteDisplay", () => {
     );
 
     const steps = screen.getByText(STEPS_BADGE);
-    const row = steps.parentElement as HTMLElement;
+    const row = steps.closest("p") as HTMLElement;
 
     expect(row.textContent).toBe(`${STEPS_BADGE}${STEPS_DESCRIPTION}`);
   });
@@ -702,6 +720,23 @@ describe("IntegratedRouteDisplay", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/徒歩\d+分/)).not.toBeInTheDocument();
     expect(screen.queryByText("ルートが見つかりません")).not.toBeInTheDocument();
+  });
+
+  it("出発地が遠すぎるときは出発地を主語にして距離を示す", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={[]}
+        type="none"
+        {...coordinateProps}
+        blockedBy={{ field: "origin", meters: 963, limitMeters: 750 }}
+      />,
+    );
+
+    expect(screen.getByRole("heading", { name: "バス停が遠すぎます" })).toBeInTheDocument();
+    expect(screen.getByText(/出発地は最寄りのバス停から徒歩963m/)).toBeInTheDocument();
+    expect(screen.queryByText(/目的地は/)).not.toBeInTheDocument();
   });
 
   it("案内文の距離は渡された上限をそのまま示す", () => {

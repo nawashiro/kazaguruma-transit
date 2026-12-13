@@ -92,6 +92,28 @@ describe("nostr-utils discussion id normalization", () => {
     expect(parsed?.discussionId).toBe(discussionId);
   });
 
+  it("parseEvaluationEvent reads minus as a negative rating and rejects empty content", () => {
+    const base = {
+      id: "eval-2",
+      kind: 7,
+      pubkey: "evaluator",
+      created_at: 101,
+      tags: [
+        ["e", "post-1"],
+        ["a", discussionId],
+      ],
+      sig: "sig",
+    };
+
+    expect(parseEvaluationEvent({ ...base, content: "-" } as any)?.rating).toBe(
+      "-",
+    );
+    expect(parseEvaluationEvent({ ...base, content: "+" } as any)?.rating).toBe(
+      "+",
+    );
+    expect(parseEvaluationEvent({ ...base, content: "   " } as any)).toBeNull();
+  });
+
   it("parseEvaluationEvent rejects invalid discussion tag", () => {
     const event = {
       id: "eval-1",

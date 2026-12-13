@@ -155,7 +155,7 @@ describe("BusStopMemo の見出し構造", () => {
     expect(screen.getByText("メモ")).toHaveClass("text-base");
   });
 
-  it("停留所名の見出しにはルビを付けず、節の見出しと本文には付ける", async () => {
+  it("停留所名の見出しにも、節の見出しと本文と同じくルビを付ける", async () => {
     showMemoFor(new Map([["乗車停留所", memoFor("乗車停留所", "メモ")]]));
 
     render(<BusStopMemo busStops={["乗車停留所"]} />);
@@ -168,7 +168,7 @@ describe("BusStopMemo の見出し構造", () => {
     ).toHaveClass("ruby-text");
     expect(
       screen.getByRole("heading", { level: 3, name: "乗車停留所" }),
-    ).not.toHaveClass("ruby-text");
+    ).toHaveClass("ruby-text");
     expect(screen.getByText("メモ")).toHaveClass("ruby-text");
   });
 

@@ -103,7 +103,9 @@ export function BusStopMemo({ busStops }: BusStopMemoProps) {
       <div className="mt-4 space-y-6">
         {Array.from(topPostsByStop.entries()).map(([busStopName, topPost]) => (
           <div key={busStopName}>
-            <h3 className="text-lg font-medium break-words">{busStopName}</h3>
+            <h3 className="text-lg font-medium ruby-text break-words">
+              {busStopName}
+            </h3>
             <p className="mt-2 text-base ruby-text">{topPost.content}</p>
           </div>
         ))}

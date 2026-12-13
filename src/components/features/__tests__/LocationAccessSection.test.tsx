@@ -50,19 +50,36 @@ describe("LocationAccessSection", () => {
 
     const distance = row("徒歩距離");
     expect(distance).toHaveTextContent("640m");
-    const badge = within(distance).getByText("バス停から遠い");
-    expect(badge).toHaveClass("badge", "badge-warning");
-    expect(badge).not.toHaveClass("badge-outline");
+    const label = within(distance).getByText("バス停から遠い");
+    expect(label).toHaveClass("ruby-text");
+    expect(label.closest(".badge")).toHaveClass("badge", "badge-warning");
+    expect(label.closest(".badge")).not.toHaveClass("badge-outline");
   });
 
   it("階段と坂道を結果ページと同じバッジと説明文で示す", () => {
     renderSection({ hasSteps: true, hasSteepSlope: true });
 
     const detour = row("道のり");
-    expect(within(detour).getByText("階段")).toHaveClass("badge-warning");
+    expect(within(detour).getByText("階段").closest(".badge")).toHaveClass("badge-warning");
     expect(detour).toHaveTextContent("この道には1つ以上の階段があります。");
-    expect(within(detour).getByText("坂道")).toHaveClass("badge-warning");
+    expect(within(detour).getByText("坂道").closest(".badge")).toHaveClass("badge-warning");
     expect(detour).toHaveTextContent("この道には勾配8%を超える坂があります。");
+  });
+
+  it("階段だけを検出したときも、道のりの行を出す", () => {
+    renderSection({ hasSteps: true, hasSteepSlope: false });
+
+    const detour = row("道のり");
+    expect(within(detour).getByText("階段")).toBeInTheDocument();
+    expect(within(detour).queryByText("坂道")).toBeNull();
+  });
+
+  it("坂だけを検出したときも、道のりの行を出す", () => {
+    renderSection({ hasSteps: false, hasSteepSlope: true });
+
+    const detour = row("道のり");
+    expect(within(detour).getByText("坂道")).toBeInTheDocument();
+    expect(within(detour).queryByText("階段")).toBeNull();
   });
 
   it("階段も坂も検出しないときは、道のりの行を出さない", () => {

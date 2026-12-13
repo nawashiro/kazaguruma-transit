@@ -24,11 +24,9 @@ export function DiscussionReadStatus({ isLoading, completionReason, hasData, onR
           <button
             type="button"
             aria-label="承認情報を再確認"
-            className="btn text-base btn-outline gap-0 ruby-text min-h-[44px] rounded-full dark:rounded-sm"
+            className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
             onClick={onReload}
-          >
-            再読み込み
-          </button>
+          ><span className="ruby-text">再読み込み</span></button>
         )}
       </div>
     );
@@ -48,11 +46,9 @@ export function DiscussionReadStatus({ isLoading, completionReason, hasData, onR
         <button
           type="button"
           aria-label="再読み込み"
-          className="btn text-base btn-outline gap-0 ruby-text min-h-[44px] rounded-full dark:rounded-sm"
+          className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
           onClick={onReload}
-        >
-          再読み込み
-        </button>
+        ><span className="ruby-text">再読み込み</span></button>
       )}
     </div>
   );

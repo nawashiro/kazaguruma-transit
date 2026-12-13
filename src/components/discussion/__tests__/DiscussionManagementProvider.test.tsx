@@ -81,13 +81,14 @@ type ManagementModel = {
   state: "loading" | "ready" | "partial" | "error";
   snapshot: {
     listDiscussion: { id: string; title: string } | null;
-    listingPosts: Array<{ id: string }>;
+    listingPosts: Array<{ id: string; approved?: boolean }>;
     listingApprovals: Array<{ id: string; postId: string }>;
     referencedDiscussions: Array<{ id: string; title: string }>;
   } | null;
   error: string | null;
   reload: () => Promise<void>;
   addApproval?: (approval: PostApproval) => void;
+  removeApproval?: (approvalId: string) => void;
 };
 
 type ProviderModule = {
@@ -472,6 +473,62 @@ describe("DiscussionManagementProvider", () => {
     expect(screen.getByTestId("management-title")).toHaveTextContent(
       "再読み込み後の掲載一覧",
     );
+  });
+
+  it("applies optimistic approval changes on a ready management snapshot", async () => {
+    const provider = loadProvider();
+    if (!provider.DiscussionManagementProvider || typeof provider.useDiscussionManagement !== "function") {
+      throw new Error("management provider actions are not public");
+    }
+
+    let latestModel: ManagementModel | undefined;
+    const Provider = provider.DiscussionManagementProvider;
+    render(
+      <Provider discussionListNaddr="naddr-list">
+        <ManagementModelProbe onModel={(model) => { latestModel = model; }} />
+      </Provider>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId("management-state")).toHaveTextContent("ready"),
+    );
+
+    const initialCount = latestModel?.snapshot?.listingApprovals.length ?? 0;
+    const addedApproval: PostApproval = {
+      id: "optimistic-approval",
+      postId: listingPostEvent.id,
+      postAuthorPubkey: listingPostEvent.pubkey,
+      moderatorPubkey: "moderator",
+      discussionId: listDiscussionId,
+      createdAt: 30,
+      event: approvalEvent,
+    };
+
+    await act(async () => {
+      latestModel?.addApproval?.(addedApproval);
+      await Promise.resolve();
+    });
+
+    expect(
+      latestModel?.snapshot?.listingApprovals.map((approval) => approval.id),
+    ).toContain("optimistic-approval");
+    expect(
+      latestModel?.snapshot?.listingPosts.find(
+        (post) => post.id === listingPostEvent.id,
+      )?.approved,
+    ).toBe(true);
+
+    await act(async () => {
+      latestModel?.removeApproval?.("optimistic-approval");
+      await Promise.resolve();
+    });
+
+    expect(latestModel?.snapshot?.listingApprovals).toHaveLength(initialCount);
+    expect(
+      latestModel?.snapshot?.listingPosts.find(
+        (post) => post.id === listingPostEvent.id,
+      )?.approved,
+    ).toBe(initialCount > 0);
   });
 
   it("does not apply optimistic approval while the management snapshot is partial", async () => {

@@ -412,11 +412,14 @@ describe("category page origin/dev visual contract", () => {
 
     const cardRegions = getCardRegions();
     expect(cardRegions).toHaveLength(CARD_TITLES.length);
-    expect(
-      cardRegions.map((card) =>
-        within(card).getByRole("heading", { level: 2 }).textContent?.trim(),
-      ),
-    ).toEqual(CARD_TITLES);
+    CARD_TITLES.forEach((title, index) => {
+      expect(
+        within(cardRegions[index]).getByRole("heading", {
+          level: 2,
+          name: title,
+        }),
+      ).toBeInTheDocument();
+    });
 
     const [categoryCard, nearbyCard, providerCard] = cardRegions;
     if (!categoryCard || !nearbyCard || !providerCard) {
@@ -509,6 +512,40 @@ describe("category page origin/dev visual contract", () => {
     }
   });
 
+  it("shows the sort card title with 替(か) ruby", async () => {
+    await renderCategoryPage();
+
+    const title = screen.getByRole("heading", { level: 2, name: "並べ替え" });
+    const rt = title.querySelector("ruby rt");
+    expect(rt).toHaveTextContent("か");
+  });
+
+  it("applies ruby to the area heading, card title, and area label, but not the card link", async () => {
+    await renderCategoryPageWith(townVisualCategory);
+
+    const areaHeading = screen.getByRole("heading", {
+      level: 2,
+      name: LONG_AREA_NAME,
+    });
+    expect(areaHeading).toHaveClass("ruby-text");
+
+    const card = screen.getByRole("link", {
+      name: new RegExp(LONG_LOCATION_NAME),
+    });
+    expect(card).not.toHaveClass("ruby-text");
+
+    const title = within(card).getByRole("heading", {
+      level: 3,
+      name: LONG_LOCATION_NAME,
+    });
+    expect(title).not.toHaveClass("ruby-text");
+    expect(title.querySelector(".ruby-text")).not.toBeNull();
+
+    expect(within(card).getByText(LONG_AREA_NAME, { exact: true })).toHaveClass(
+      "ruby-text",
+    );
+  });
+
   it("does not render the auxiliary origin/dev carousel", async () => {
     await renderCategoryPage();
 
@@ -535,7 +572,7 @@ describe("category page origin/dev visual contract", () => {
     expect(grid).toHaveClass(
       "grid-cols-1",
       "md:grid-cols-2",
-      "lg:grid-cols-3",
+      "lg:grid-cols-2",
       "gap-4",
     );
 
@@ -590,10 +627,12 @@ describe("category page origin/dev visual contract", () => {
       throw new Error("location card has no card-body");
     }
 
-    const attribution = within(cardBody).getByText(
-      /写真 さくら・CC BY-SA 4\.0/,
+    const attribution = Array.from(cardBody.querySelectorAll("p")).find(
+      (candidate) =>
+        candidate.textContent === "写真 さくら・CC BY-SA 4.0",
     );
-    expect(attribution.tagName).toBe("P");
+    expect(attribution).toBeDefined();
+    expect(attribution?.tagName).toBe("P");
     expect(attribution).toHaveClass("text-base");
     expect(cardBody.querySelector("dl")).toBeNull();
     expect(cardBody).not.toHaveTextContent("ライセンス");
@@ -776,7 +815,7 @@ describe("category page origin/dev visual contract", () => {
       expect(distanceSection.querySelector(".grid")).toHaveClass(
         "grid-cols-1",
         "md:grid-cols-2",
-        "lg:grid-cols-3",
+        "lg:grid-cols-2",
         "gap-4",
       );
     });

@@ -503,7 +503,7 @@ describe("Home", () => {
     expect(mockReadLocationArtifact).toHaveBeenCalledTimes(1);
     expect(browserFetchSpy).not.toHaveBeenCalled();
     for (const category of routeDestinations) {
-      fireEvent.click(screen.getByText(category.category, { selector: "summary" }));
+      fireEvent.click(screen.getByText(category.category).closest("summary")!);
       for (const location of category.locations) {
         expect(screen.getByRole("button", { name: location.name })).toBeInTheDocument();
       }
@@ -518,7 +518,7 @@ describe("Home", () => {
     expect(mockReadLocationArtifact).toHaveBeenCalledTimes(1);
     expect(mockReadLocationArtifact).toHaveBeenCalledWith();
     expect(browserFetchSpy).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText("行政・相談", { selector: "summary" }));
+    fireEvent.click(screen.getByText("行政・相談").closest("summary")!);
     const popularFacilityButton = screen.queryByRole("button", { name: "千代田区役所" });
     expect(popularFacilityButton).toBeInTheDocument();
   });
@@ -526,7 +526,7 @@ describe("Home", () => {
   it("注入されたpopular施設の選択を既存の目的地入力へ引き継ぐ", async () => {
     await renderPublicHome();
 
-    fireEvent.click(screen.getByText("行政・相談", { selector: "summary" }));
+    fireEvent.click(screen.getByText("行政・相談").closest("summary")!);
     fireEvent.click(screen.getByRole("button", { name: "千代田区役所" }));
     expect(screen.getByTestId("selected-destination")).toHaveTextContent("千代田区役所");
     expect(browserFetchSpy).not.toHaveBeenCalled();

@@ -78,11 +78,9 @@ export default function DiscussionsPage() {
                   <p>{loadError}</p>
                   <button
                     type="button"
-                    className="btn text-base btn-outline ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+                    className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
                     onClick={() => void reload()}
-                  >
-                    再読み込み
-                  </button>
+                  ><span className="ruby-text">再読み込み</span></button>
                 </div>
               ) : discussions.length > 0 ? (
                 <>
@@ -91,11 +89,9 @@ export default function DiscussionsPage() {
                       <p>会話一覧を完全に取得できませんでした。再読み込みしてください。</p>
                       <button
                         type="button"
-                        className="btn text-base btn-outline ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+                        className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
                         onClick={() => void reload()}
-                      >
-                        再読み込み
-                      </button>
+                      ><span className="ruby-text">再読み込み</span></button>
                     </div>
                   )}
                   <div className="space-y-4">
@@ -109,15 +105,14 @@ export default function DiscussionsPage() {
                       >
                         <div className="card bg-base-100 shadow-sm hover:shadow-md transition-shadow border border-gray-200 dark:border-gray-700">
                           <div className="card-body p-4">
-                            <h3 className="card-title inline text-lg ruby-text gap-0">
-                              {discussion.title}
-                            </h3>
+                            <h3 className="card-title inline text-lg gap-0"><span className="ruby-text">{discussion.title}</span></h3>
                             <p className="text-base text-base-content ruby-text">
                               {truncateDiscussionDescription(discussion.description)}
                             </p>
                             <div className="flex justify-between items-center mt-2">
                               <div className="text-base-content space-y-1">
                                 <time
+                                  className="ruby-text"
                                   dateTime={new Date(
                                     discussion.createdAt * 1000
                                   ).toISOString()}
@@ -130,7 +125,7 @@ export default function DiscussionsPage() {
                                   discussion.moderators.some(
                                     (m) => m.pubkey === user.pubkey
                                   )) && (
-                                  <p className="badge badge-primary badge-md">参加中</p>
+                                  <p className="badge badge-primary badge-md"><span className="ruby-text">参加中</span></p>
                                 )}
                                 <p className="text-base">
                                   {discussion.moderators.length + 1}
@@ -150,11 +145,9 @@ export default function DiscussionsPage() {
                   <p>会話一覧を完全に取得できませんでした。再読み込みしてください。</p>
                   <button
                     type="button"
-                    className="btn text-base btn-outline ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+                    className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
                     onClick={() => void reload()}
-                  >
-                    再読み込み
-                  </button>
+                  ><span className="ruby-text">再読み込み</span></button>
                 </div>
               ) : (
                 <div className="py-8">
@@ -181,10 +174,8 @@ export default function DiscussionsPage() {
                   </p>
                   <Link
                     href="/discussions/create"
-                    className="btn text-base btn-primary ruby-text gap-0 w-full rounded-full dark:rounded-sm"
-                  >
-                    新しい会話を作成
-                  </Link>
+                    className="btn text-base btn-primary gap-0 w-full rounded-full dark:rounded-sm"
+                  ><span className="ruby-text">新しい会話を作成</span></Link>
                 </div>
               </div>
             </section>

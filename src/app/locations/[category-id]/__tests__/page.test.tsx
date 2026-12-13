@@ -368,9 +368,12 @@ describe("server category page", () => {
       return;
     }
 
-    const attribution = screen.getByText("写真 さくら・Public domain");
-    expect(attribution.tagName).toBe("P");
-    expect(attribution.querySelector("a")).toBeNull();
+    const attribution = Array.from(document.querySelectorAll("p")).find(
+      (candidate) => candidate.textContent === "写真 さくら・Public domain",
+    );
+    expect(attribution).toBeDefined();
+    expect(attribution?.tagName).toBe("P");
+    expect(attribution?.querySelector("a")).toBeNull();
   });
 
   it("shows 作者不明 on a card when the image has no creator", async () => {
@@ -399,8 +402,11 @@ describe("server category page", () => {
       return;
     }
 
-    const attribution = screen.getByText("写真 作者不明・CC BY 4.0");
-    expect(attribution.tagName).toBe("P");
+    const attribution = Array.from(document.querySelectorAll("p")).find(
+      (candidate) => candidate.textContent === "写真 作者不明・CC BY 4.0",
+    );
+    expect(attribution).toBeDefined();
+    expect(attribution?.tagName).toBe("P");
   });
 
   it.each([
@@ -485,6 +491,31 @@ describe("server category page", () => {
       expect.stringContaining(nearLocation.name),
       expect.stringContaining(farLocation.name),
     ]);
+    expect(mockNotFound).not.toHaveBeenCalled();
+  });
+
+  it("同じ内容の場所が複数のカテゴリにあっても一覧を表示する", async () => {
+    mockLoadLocationPageData.mockResolvedValueOnce(
+      successData([
+        { category: "公園", categoryId: "1302", locations: [nearLocation] },
+        {
+          category: "図書館",
+          categoryId: "1512",
+          locations: [{ ...nearLocation }],
+        },
+      ]),
+    );
+
+    const page = getCategoryPage();
+    const invocation = await invokePage(page, encodeURIComponent("1302"));
+    if (!renderSuccessfulPage(invocation)) {
+      return;
+    }
+
+    const detailLinks = getNativeDetailLinks();
+    expect(
+      detailLinks.some((link) => link.textContent?.includes(nearLocation.name)),
+    ).toBe(true);
     expect(mockNotFound).not.toHaveBeenCalled();
   });
 

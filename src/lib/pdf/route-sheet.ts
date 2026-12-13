@@ -506,7 +506,11 @@ function rule(doc: PDFKit.PDFDocument, x: number, y: number, width: number): num
  * あるので、ここでは繰り返さない。
  */
 function summaryLine(request: GeneratePdfRequest): string {
-  const parts = [formatSheetDate(request.selectedDateTime)];
+  const date = formatSheetDate(request.selectedDateTime);
+  if (request.type === "none") {
+    return date;
+  }
+  const parts = [date];
   const duration = minutesBetween(
     request.routes[0]?.departureTime,
     lastArrival(request),

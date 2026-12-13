@@ -67,7 +67,7 @@ type DetailModel = {
   state: "loading" | "ready" | "partial" | "error";
   snapshot: {
     discussion: { title: string } | null;
-    posts: Array<{ id: string }>;
+    posts: Array<{ id: string; approvalState?: string }>;
     approvals: Array<{ id: string }>;
     moderatorRequests: Array<{ id: string }>;
     userEvaluationIds: Set<string>;
@@ -446,6 +446,9 @@ describe("DiscussionDetailProvider", () => {
         moderatorRequests: initialSnapshot?.moderatorRequests,
       }),
     );
+    expect(latestModel?.snapshot?.userEvaluationIds).toEqual(
+      new Set(["evaluation-1"]),
+    );
   });
 
   it("does not start extra reads while the same naddr moves main to approve, moderators, and edit", async () => {
@@ -634,6 +637,76 @@ describe("DiscussionDetailProvider", () => {
     expect(screen.getByTestId("detail-title")).toHaveTextContent("再読み込み後の会話");
     expect(screen.getByTestId("detail-posts")).toHaveTextContent("post-reloaded-1");
     expect(screen.getByTestId("detail-posts")).not.toHaveTextContent("post-1");
+  });
+
+  it("adds an optimistic post and approval on a ready snapshot, and removes the approval again", async () => {
+    configureReadFixture();
+    const provider = loadProvider();
+    if (!provider.DiscussionDetailProvider || typeof provider.useDiscussionDetail !== "function") {
+      throw new Error("T036 RED: detail provider actions are not public");
+    }
+
+    let latestModel: DetailModel | undefined;
+    const Provider = provider.DiscussionDetailProvider;
+    render(
+      <Provider>
+        <DetailModelProbe onModel={(model) => { latestModel = model; }} />
+      </Provider>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId("detail-state")).toHaveTextContent("ready"),
+    );
+
+    const addedPost: DiscussionPost = {
+      id: "post-2",
+      content: "追加の投稿",
+      authorPubkey: "poster",
+      discussionId: "34550:author:topic",
+      createdAt: 20,
+      approved: false,
+      event: event({
+        id: "post-2",
+        kind: 1111,
+        pubkey: "poster",
+        content: "追加の投稿",
+        tags: [["a", "34550:author:topic"]],
+        createdAt: 20,
+      }),
+    };
+    await act(async () => {
+      latestModel?.addPost(addedPost);
+      await Promise.resolve();
+    });
+    expect(latestModel?.snapshot?.posts.map((post) => post.id)).toContain("post-2");
+
+    const addedApproval: PostApproval = {
+      id: "approval-2",
+      postId: "post-1",
+      postAuthorPubkey: "poster",
+      moderatorPubkey: "moderator",
+      discussionId: "34550:author:topic",
+      createdAt: 21,
+      event: approvalEvent,
+    };
+    await act(async () => {
+      latestModel?.addApproval(addedApproval);
+      await Promise.resolve();
+    });
+    expect(latestModel?.snapshot?.approvals.map((item) => item.id)).toContain("approval-2");
+    expect(
+      latestModel?.snapshot?.posts.find((post) => post.id === "post-1")?.approvalState,
+    ).toBe("approved");
+
+    await act(async () => {
+      latestModel?.removeApproval("approval-1");
+      latestModel?.removeApproval("approval-2");
+      await Promise.resolve();
+    });
+    expect(latestModel?.snapshot?.approvals).toHaveLength(0);
+    expect(
+      latestModel?.snapshot?.posts.find((post) => post.id === "post-1")?.approvalState,
+    ).toBe("unapproved");
   });
 
   it("does not apply optimistic approval while the detail snapshot is partial", async () => {

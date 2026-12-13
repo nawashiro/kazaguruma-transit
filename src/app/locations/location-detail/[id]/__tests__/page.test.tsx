@@ -662,7 +662,7 @@ describe("/locations/location-detail/[id] public server page", () => {
     expectPageLinksToBeNamedAndSafe(container);
   });
 
-  it("shows the facility name in a heading outside the ruby target", async () => {
+  it("shows the facility name in a heading inside the ruby target", async () => {
     await renderLocationDetailPage(completeLocation);
 
     const heading = screen.getByRole("heading", {
@@ -671,8 +671,8 @@ describe("/locations/location-detail/[id] public server page", () => {
     });
 
     expect(heading).toHaveTextContent(completeLocation.name);
-    expect(heading).not.toHaveClass("ruby-text");
-    expect(heading.closest(".ruby-text")).toBeNull();
+    expect(heading).toHaveClass("ruby-text");
+    expect(heading.closest(".ruby-text")).toBe(heading);
   });
 
   it("generates metadata from the resolved location name without exposing the raw route ID", async () => {
@@ -1343,7 +1343,7 @@ describe("location opening hours", () => {
     jest.setSystemTime(new Date("2026-11-18T02:00:00Z"));
     try {
       await renderHoursLocation(openLocation);
-      const openBadge = screen.getByText("営業中", { selector: ".badge" }).closest(".badge");
+      const openBadge = screen.getByText("営業中").closest(".badge");
       expect(openBadge).toHaveClass("badge-success", "text-xl");
       expect(openBadge).not.toHaveClass("badge-outline");
       cleanup();
@@ -1355,7 +1355,7 @@ describe("location opening hours", () => {
     jest.setSystemTime(new Date("2026-11-18T09:00:00Z"));
     try {
       await renderHoursLocation(openLocation);
-      const closedBadge = screen.getByText("営業時間外", { selector: ".badge" }).closest(".badge");
+      const closedBadge = screen.getByText("営業時間外").closest(".badge");
       expect(closedBadge).toHaveClass("badge-error", "text-xl");
       cleanup();
     } finally {
@@ -1363,7 +1363,7 @@ describe("location opening hours", () => {
     }
 
     await renderHoursLocation(allDayLocation);
-    expect(screen.getByText("24時間営業", { selector: ".badge" }).closest(".badge")).toHaveClass(
+    expect(screen.getByText("24時間営業").closest(".badge")).toHaveClass(
       "badge-success",
     );
   });
@@ -1394,4 +1394,31 @@ describe("location opening hours", () => {
       screen.queryByRole("heading", { level: 2, name: "営業時間" }),
     ).not.toBeInTheDocument();
   });
-});
+});  it("不正な関連ページと外部リンクを表示しない", async () => {
+    await renderLocationDetailPage({
+      ...completeLocation,
+      relatedPages: [
+        { name: "東京バリアフリーマップ", url: "https://example.test/bfm/city" },
+        { name: "", url: "https://example.test/empty-name" },
+        { name: "禁止スキーム", url: "javascript:alert(1)" },
+      ],
+      websiteUri: "https://example.test/official",
+      wikipediaUri: "not-a-url",
+    });
+
+    expect(
+      screen.getByRole("link", { name: /東京バリアフリーマップ/ }),
+    ).toBeInTheDocument();
+    expect(
+      document.querySelector('a[href="https://example.test/official"]'),
+    ).not.toBeNull();
+    expect(
+      document.querySelector('a[href="javascript:alert(1)"]'),
+    ).toBeNull();
+    expect(
+      document.querySelector('a[href="https://example.test/empty-name"]'),
+    ).toBeNull();
+    expect(document.querySelector('a[href="not-a-url"]')).toBeNull();
+  });
+
+

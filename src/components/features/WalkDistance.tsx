@@ -33,7 +33,7 @@ export function WalkWarning({ walkMeters }: { walkMeters?: number }) {
           : "badge badge-lg whitespace-nowrap badge-warning"
       }
     >
-      {WALK_WARNING_LABEL[level]}
+      <span className="ruby-text">{WALK_WARNING_LABEL[level]}</span>
     </span>
   );
 }
@@ -51,10 +51,8 @@ function ObstacleWarning({
 }) {
   return (
     <>
-      <span className="badge badge-lg shrink-0 whitespace-nowrap badge-warning">
-        {badge}
-      </span>
-      <span>{description}</span>
+      <span className="badge badge-lg shrink-0 whitespace-nowrap badge-warning"><span className="ruby-text">{badge}</span></span>
+      <span className="ruby-text">{description}</span>
     </>
   );
 }

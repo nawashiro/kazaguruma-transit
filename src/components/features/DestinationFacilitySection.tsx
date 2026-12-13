@@ -24,7 +24,7 @@ export default function DestinationFacilitySection({
     <section aria-labelledby="destination-facility-heading" className="text-base">
       <h2
         id="destination-facility-heading"
-        className="text-xl font-bold break-words"
+        className="text-xl font-bold ruby-text break-words"
       >
         {facility.name}
       </h2>

@@ -2,12 +2,23 @@
 
 import React from "react";
 
+/**
+ * 内部のレイアウト指定として受け付ける値。
+ * 任意の文字列を実行時に連結すると、静的な色監査の境界の外でスタイルが決まる。
+ */
+export type ButtonClassName =
+  | "join-item"
+  | "join-item h-11"
+  | "join-item h-11 rounded-r-full dark:rounded-r-sm"
+  | "w-full"
+  | "flex-1";
+
 interface ButtonProps {
   type?: "button" | "submit" | "reset";
   onClick?: () => void;
   disabled?: boolean;
   loading?: boolean;
-  className?: string;
+  className?: ButtonClassName;
   fullWidth?: boolean;
   secondary?: boolean;
   joined?: boolean;
@@ -69,7 +80,7 @@ export default function Button({
   onClick,
   disabled = false,
   loading = false,
-  className = "",
+  className,
   fullWidth = false,
   secondary = false,
   joined = false,
@@ -89,34 +100,20 @@ export default function Button({
   const iconOnlyClass = iconOnly ? "aspect-square p-0" : "";
   const disabledClass = disabled || loading ? "cursor-not-allowed" : "";
 
-  // classNameは内部利用の有限なレイアウト指定だけを受け付ける。
-  // 未知の外部値をそのまま連結すると、静的な色監査の境界を越えるためである。
+  // 静的な色監査は className を文字列リテラルとして評価するため、
+  // 条件式の形で値を並べる。型 ButtonClassName と同じ集合を保つ。
   const safeClassName =
-    className === "join-item h-11 w-11 p-0 focus-visible:!outline-2 focus-visible:!outline-offset-2 focus-visible:!outline-base-content"
-      ? "join-item h-11 w-11 p-0 focus-visible:!outline-2 focus-visible:!outline-offset-2 focus-visible:!outline-base-content"
-      : className === "flex-1"
-        ? "flex-1"
-        : className === "w-full"
-          ? "w-full"
-          : className === "w-full md:w-fit"
-            ? "w-full md:w-fit"
-            : className === "whitespace-nowrap text-base"
-              ? "whitespace-nowrap text-base"
-              : className === "btn btn-primary flex-1 rounded-full dark:rounded-sm"
-                ? "btn btn-primary flex-1 rounded-full dark:rounded-sm"
-                : className === "join-item h-11"
-                  ? "join-item h-11"
-                  : className === "join-item h-11 rounded-r-full dark:rounded-r-sm"
-                    ? "join-item h-11 rounded-r-full dark:rounded-r-sm"
-                    : className === "join-item h-11 !rounded-r-full dark:!rounded-r-sm"
-                      ? "join-item h-11 !rounded-r-full dark:!rounded-r-sm"
-                      : className === "test-custom-class"
-                        ? "test-custom-class"
-                        : className === "join-item"
-                          ? "join-item"
-                          : className === "inline"
-                            ? "inline"
-                            : "";
+    className === "join-item"
+      ? "join-item"
+      : className === "join-item h-11"
+        ? "join-item h-11"
+        : className === "join-item h-11 rounded-r-full dark:rounded-r-sm"
+          ? "join-item h-11 rounded-r-full dark:rounded-r-sm"
+          : className === "w-full"
+            ? "w-full"
+            : className === "flex-1"
+              ? "flex-1"
+              : "";
 
   // アクセシビリティのためのサイズ確保
   // モバイルでのタッチターゲットサイズを確保（WCAG 2.5.5）

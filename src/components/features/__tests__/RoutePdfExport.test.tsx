@@ -31,29 +31,13 @@ const mockRoutes = [
   },
 ];
 
-// 権限確認APIのモック設定
-// サポーター支援者の場合
-const mockSupporterResponse = {
-  success: true,
-  canPrint: true,
-  isLoggedIn: true,
-  isSupporter: true,
-};
-
 // APIのモック化
-global.fetch = jest.fn().mockImplementation((url) => {
-  if (url === "/api/pdf/check-permission") {
-    return Promise.resolve({
-      ok: true,
-      json: () => Promise.resolve(mockSupporterResponse),
-    });
-  }
-  // 他のAPIエンドポイントの場合はデフォルトのレスポンスを返す
-  return Promise.resolve({
+global.fetch = jest.fn().mockImplementation(() =>
+  Promise.resolve({
     ok: true,
     json: () => Promise.resolve({ success: true }),
-  });
-});
+  }),
+);
 
 // window.URL.createObjectURLのモック
 const mockCreateObjectURL = jest.fn();
@@ -88,19 +72,12 @@ afterEach(() => {
 describe("RoutePdfExport", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    // デフォルトではサポーター権限があるようにモック設定
-    (global.fetch as jest.Mock).mockImplementation((url) => {
-      if (url === "/api/pdf/check-permission") {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(mockSupporterResponse),
-        });
-      }
-      return Promise.resolve({
+    (global.fetch as jest.Mock).mockImplementation(() =>
+      Promise.resolve({
         ok: true,
         json: () => Promise.resolve({ success: true }),
-      });
-    });
+      }),
+    );
   });
 
   it("正常にPDF出力ボタンが表示されること", async () => {
@@ -123,12 +100,6 @@ describe("RoutePdfExport", () => {
   it("PDFボタンをクリックするとPDF出力処理が呼ばれること", async () => {
     // APIレスポンスのモック
     (global.fetch as jest.Mock).mockImplementation((url) => {
-      if (url === "/api/pdf/check-permission") {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(mockSupporterResponse),
-        });
-      }
       if (url === "/api/pdf/generate") {
         return Promise.resolve({
           ok: true,
@@ -237,7 +208,7 @@ describe("RoutePdfExport", () => {
 
     await waitFor(() => {
       expect(mockRevokeObjectURL).toHaveBeenCalledWith("blob:mock-url");
-      expect(screen.queryByText("PDF生成エラー")).not.toBeInTheDocument();
+      expect(screen.queryByText(/PDF生成エラー/)).not.toBeInTheDocument();
       expect(
         screen.getByRole("button", { name: "印刷する" })
       ).toBeEnabled();

@@ -20,6 +20,59 @@ function data(extra: Partial<RouteResultData> = {}): RouteResultData {
   return { journeys: [journey], stops: [], ...extra };
 }
 
+describe("createRouteResultViewModelの乗換情報", () => {
+  it("区間の路線名と乗換停留所を、乗換を含む路線として組み立てる", () => {
+    const view = createRouteResultViewModel(
+      {
+        journeys: [
+          {
+            ...journey,
+            transfers: 1,
+            segments: [
+              {
+                from: journey.from,
+                to: "乗換バス停",
+                departure: "10:14:00",
+                arrival: "10:40:00",
+                duration: 26,
+                route: "ルート1",
+                color: "112233",
+                textColor: "FFFFFF",
+              },
+              {
+                from: "乗換バス停",
+                to: journey.to,
+                departure: "10:45:00",
+                arrival: "11:03:00",
+                duration: 18,
+                route: "ルート2",
+              },
+            ],
+            transferInfo: {
+              stop: "乗換バス停",
+              waitTime: 5,
+              location: { lat: 35.695, lng: 139.755 },
+            },
+          },
+        ],
+        stops: [],
+      },
+      ORIGIN,
+      DESTINATION,
+    );
+
+    const route = view.routes[0];
+    expect(route.routeName).toBe("ルート1");
+    expect(route.routeColor).toBe("112233");
+    expect(route.routeTextColor).toBe("FFFFFF");
+    expect(route.transfers).toHaveLength(1);
+    expect(route.transfers?.[0].transferStop.stopName).toBe("乗換バス停");
+    expect(route.transfers?.[0].nextRoute.routeName).toBe("ルート2");
+    expect(route.transfers?.[0].nextRoute.departureTime).toBe("10:45:00");
+    expect(route.transfers?.[0].nextRoute.arrivalTime).toBe("11:03:00");
+  });
+});
+
 describe("createRouteResultViewModelの徒歩距離", () => {
   it("区間ごとの徒歩距離をそのまま引き継ぐ", () => {
     const view = createRouteResultViewModel(

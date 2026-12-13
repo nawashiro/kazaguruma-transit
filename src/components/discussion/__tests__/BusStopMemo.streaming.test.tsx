@@ -2,7 +2,6 @@ import React from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { BusStopMemo } from "../BusStopMemo";
-import type { StreamEventsOptions } from "@/lib/nostr/nostr-service";
 
 jest.mock("../useBusStopModeration", () => {
   const actual = jest.requireActual("../useBusStopModeration");
@@ -21,12 +20,6 @@ jest.mock("@/lib/config/discussion-config", () => ({
 }));
 
 const serviceMock = {
-  streamEventsOnEvent: jest.fn<() => void, [unknown, StreamEventsOptions]>(
-    () => () => {}
-  ),
-  streamApprovals: jest.fn(() => () => {}),
-  streamApprovalsForPosts: jest.fn(() => () => {}),
-  getDiscussionPosts: jest.fn(),
   getEvaluationsForPosts: jest.fn(),
   getEventsWithCompletion: jest.fn().mockResolvedValue({
     events: [],
@@ -81,7 +74,6 @@ describe("BusStopMemo streaming", () => {
     await waitFor(() =>
       expect(serviceMock.getEventsWithCompletion).toHaveBeenCalled()
     );
-    expect(serviceMock.getDiscussionPosts).not.toHaveBeenCalled();
   });
 
   it("does not show the provisional approval warning when no post is associated with a stop", async () => {

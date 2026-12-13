@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 function readText(filePath: string): string | undefined {
@@ -17,6 +17,55 @@ function readJson(filePath: string): unknown {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * ビルド結果に影響する入力。`public` は `next start` が実行時に読むため含めない。
+ * 環境変数の変更は検出できない。
+ */
+const BUILD_INPUTS = [
+  "src",
+  "content",
+  "next.config.ts",
+  "tsconfig.json",
+  "package.json",
+  "prisma/schema.prisma",
+  "app-config.json",
+  "app-config.local.json",
+] as const;
+
+function latestMtime(targetPath: string): number | undefined {
+  let stats;
+  try {
+    stats = statSync(targetPath);
+  } catch {
+    return undefined;
+  }
+  if (!stats.isDirectory()) {
+    return stats.mtimeMs;
+  }
+
+  let latest = stats.mtimeMs;
+  for (const entry of readdirSync(targetPath, { withFileTypes: true })) {
+    if (entry.name.startsWith(".")) continue;
+    const child = latestMtime(path.join(targetPath, entry.name));
+    if (child !== undefined && child > latest) {
+      latest = child;
+    }
+  }
+  return latest;
+}
+
+function isBuildFresh(nextDir: string, buildIdPath: string): boolean {
+  const buildTime = statSync(buildIdPath).mtimeMs;
+  const projectRoot = path.dirname(nextDir);
+  for (const input of BUILD_INPUTS) {
+    const latest = latestMtime(path.join(projectRoot, input));
+    if (latest !== undefined && latest > buildTime) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -38,7 +87,9 @@ export function isProductionBuildUsable(nextDir: string): boolean {
   if (!isRecord(prerenderManifest)) return false;
   if (!isRecord(prerenderManifest.routes)) return false;
 
-  return isRecord(
-    readJson(path.join(nextDir, "server", "pages-manifest.json")),
-  );
+  if (!isRecord(readJson(path.join(nextDir, "server", "pages-manifest.json")))) {
+    return false;
+  }
+
+  return isBuildFresh(nextDir, path.join(nextDir, "BUILD_ID"));
 }

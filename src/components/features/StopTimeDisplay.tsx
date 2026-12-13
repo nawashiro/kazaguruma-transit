@@ -25,9 +25,9 @@ const StopTimeDisplay: React.FC<StopTimeDisplayProps> = ({
       {roleLabel !== undefined && (
         <span className="sr-only">{`${roleLabel} `}</span>
       )}
-      {stopName}
+      <span className="ruby-text break-words">{stopName}</span>
       {address !== undefined && (
-        <span className="font-normal break-words">{` ${address}`}</span>
+        <span className="font-normal break-words ruby-text">{` ${address}`}</span>
       )}
     </>
   );
@@ -44,9 +44,7 @@ const StopTimeDisplay: React.FC<StopTimeDisplayProps> = ({
           place
         )}
       </div>
-      <time className="badge badge-md bg-base-200 text-base-content h-auto shrink-0 p-3 text-base" dateTime={dateTime}>
-        {time}
-      </time>
+      <time className="badge badge-md bg-base-200 text-base-content h-auto shrink-0 p-3 text-base" dateTime={dateTime}><span className="ruby-text">{time}</span></time>
     </div>
   );
 };

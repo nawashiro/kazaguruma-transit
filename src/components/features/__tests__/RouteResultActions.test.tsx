@@ -24,6 +24,24 @@ describe("経路結果の出力操作", () => {
     expect(screen.getByRole("button", { name: "PDF" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "カレンダー" })).toBeInTheDocument();
     expect(mockPdf).toHaveBeenLastCalledWith(expect.objectContaining({ routes: routeInfo.routes, selectedDateTime: query.time, originLat: 35, destLng: 140, memoData: new Map() }));
+    expect(mockPdf).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        originPlace: routeInfo.originPlace,
+        destinationPlace: routeInfo.destinationPlace,
+        originWalkMeters: routeInfo.originWalkMeters,
+        destinationWalkMeters: routeInfo.destinationWalkMeters,
+        originWalkHasSteps: routeInfo.originWalkHasSteps,
+        destinationWalkHasSteps: routeInfo.destinationWalkHasSteps,
+        originWalkHasSteepSlope: routeInfo.originWalkHasSteepSlope,
+        destinationWalkHasSteepSlope: routeInfo.destinationWalkHasSteepSlope,
+        walkPaths: {
+          originToStop: routeInfo.originWalkPath,
+          stopToDestination: routeInfo.destinationWalkPath,
+        },
+        type: routeInfo.type,
+        transfers: routeInfo.transfers,
+      }),
+    );
     expect(mockCalendar).toHaveBeenLastCalledWith(expect.objectContaining({ routes: routeInfo.routes, selectedDateTime: query.time }));
     expect(JSON.parse(JSON.stringify({ routeInfo, query }))).toEqual({ routeInfo, query });
     expect(global.fetch).not.toHaveBeenCalled();

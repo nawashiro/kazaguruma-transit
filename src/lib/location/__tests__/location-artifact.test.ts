@@ -487,7 +487,12 @@ describe("readLocationArtifact runtime artifact boundary", () => {
         ...validArtifact.sources,
         routeDestinations: [{
           ...routeDestinations[0],
-          locations: [{ name: "千代田区役所", lat: 35.694, lng: 139.753 }],
+          locations: [{
+            id: FACILITY_WITH_ID,
+            name: "千代田区役所",
+            lat: 35.694,
+            lng: 139.753,
+          }],
         }],
       },
     })],

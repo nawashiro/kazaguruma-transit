@@ -142,7 +142,7 @@ describe("BarrierDetailBlock", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("バッジと参照リンクをルビ対象の外に置き、見出しと説明文にはルビを付ける", () => {
+  it("状態バッジの文字と参照リンクのラベルにもルビを付け、外枠と見出し・説明文のルビを保つ", () => {
     render(
       <BarrierDetailBlock
         wheelchair="limited"
@@ -150,12 +150,16 @@ describe("BarrierDetailBlock", () => {
       />,
     );
 
-    expect(badgeFor("一部").closest(".ruby-text")).toBeNull();
-    expect(
-      screen
-        .getByRole("link", { name: /編集する（WheelMapを開きます）/ })
-        .closest(".ruby-text"),
-    ).toBeNull();
+    const badge = badgeFor("一部");
+    expect(badge).not.toHaveClass("ruby-text");
+    expect(within(badge).getByText("一部")).toHaveClass("ruby-text");
+
+    const referenceLink = screen.getByRole("link", {
+      name: /編集する（WheelMapを開きます）/,
+    });
+    expect(referenceLink).not.toHaveClass("ruby-text");
+    expect(referenceLink.querySelector(".ruby-text")).not.toBeNull();
+
     expect(
       screen.getByRole("heading", { name: "車いす情報" }).closest(".ruby-text"),
     ).not.toBeNull();

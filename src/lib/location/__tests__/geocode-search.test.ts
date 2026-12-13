@@ -423,12 +423,31 @@ describe("GeocodeSearcher", () => {
   });
 
   it("チェーン店を公共施設より下位に並べる", () => {
-    const result = searcher.search("千代田");
-    const kinds = result.map((candidate) => candidate.kind);
-    expect(kinds.indexOf("culture")).toBeLessThan(
-      kinds.indexOf("food") === -1 ? Infinity : kinds.indexOf("food"),
+    const custom = new GeocodeSearcher(
+      buildIndex({
+        names: [
+          {
+            name: "千代田食堂",
+            aliases: [],
+            lat: 35.69,
+            lng: 139.75,
+            kind: "food",
+          },
+          {
+            name: "千代田区役所",
+            aliases: [],
+            lat: 35.6941,
+            lng: 139.7535,
+            kind: "public",
+          },
+        ],
+      }),
     );
-    expect(result[0]?.kind).not.toBe("food");
+
+    const kinds = custom.search("千代田").map((candidate) => candidate.kind);
+    expect(kinds.indexOf("food")).toBeGreaterThan(-1);
+    expect(kinds.indexOf("public")).toBeGreaterThan(-1);
+    expect(kinds.indexOf("public")).toBeLessThan(kinds.indexOf("food"));
   });
 
   it("完全一致を部分一致より先に並べる", () => {
@@ -513,6 +532,33 @@ describe("GeocodeSearcher", () => {
   it("区名を付けた名前でも索引の地点に当たる", () => {
     expect(searcher.search("千代田区役所")[0]?.name).toBe("千代田区役所");
     expect(searcher.search("東京都千代田区役所")[0]?.name).toBe("千代田区役所");
+  });
+
+  it("同じ優先度の地点どうしでは、完全一致を部分一致より先に置く", () => {
+    const custom = new GeocodeSearcher(
+      buildIndex({
+        names: [
+          {
+            name: "東京駅前ビル",
+            aliases: [],
+            lat: 35.6812,
+            lng: 139.7671,
+            kind: "other",
+          },
+          {
+            name: "東京駅前",
+            aliases: [],
+            lat: 35.6812,
+            lng: 139.7671,
+            kind: "other",
+          },
+        ],
+      }),
+    );
+
+    const names = custom.search("東京駅前").map((candidate) => candidate.name);
+    expect(names[0]).toBe("東京駅前");
+    expect(names).toContain("東京駅前ビル");
   });
 
   it("区名を落とした語の一致は元の語の一致より後ろに並ぶ", () => {

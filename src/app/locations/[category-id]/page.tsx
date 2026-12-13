@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { isDeepStrictEqual } from "node:util";
 import PageHeader from "@/components/layouts/PageHeader";
 import LocationCategoryNavigation from "@/components/features/LocationCategoryNavigation";
 import LocationSortControls from "@/components/features/LocationSortControls";
@@ -133,15 +134,19 @@ function decodeCategoryId(categoryId: unknown): string {
   return decodedCategoryId;
 }
 
-function hasDuplicateLocationIds(categories: LocationCategoryWithArea[]): boolean {
-  const locationIds = new Set<string>();
+function hasConflictingLocationIds(categories: LocationCategoryWithArea[]): boolean {
+  const seen = new Map<string, LocationWithArea>();
 
   for (const category of categories) {
     for (const location of category.locations) {
-      if (locationIds.has(location.id)) {
+      const existing = seen.get(location.id);
+      if (existing === undefined) {
+        seen.set(location.id, location);
+        continue;
+      }
+      if (!isDeepStrictEqual(existing, location)) {
         return true;
       }
-      locationIds.add(location.id);
     }
   }
 
@@ -181,7 +186,7 @@ function isSuccessfulLocationData(
     return false;
   }
 
-  return !hasDuplicateCategoryIds(categories) && !hasDuplicateLocationIds(categories);
+  return !hasDuplicateCategoryIds(categories) && !hasConflictingLocationIds(categories);
 }
 
 async function getOriginQueryValue(
@@ -315,18 +320,17 @@ function LocationSummary({
         </figure>
       )}
       <div className="card-body min-w-0 text-left">
-        <h3 className="card-title inline gap-0 break-words text-xl">
-          {location.name}
-        </h3>
+        <h3 className="card-title inline gap-0 break-words text-xl"><span className="ruby-text">{location.name}</span></h3>
         <div className="flex items-center justify-between gap-2">
           <BarrierBadge wheelchair={location.wheelchair} />
           {displayArea && (
-            <span className="break-words text-base">{displayArea}</span>
+            <span className="break-words text-base ruby-text">{displayArea}</span>
           )}
         </div>
         {image !== null && (
           <p className="text-base">
-            写真 {image.creator !== undefined ? image.creator : "作者不明"}・
+            <span className="ruby-text">写真</span>{" "}
+            {image.creator !== undefined ? image.creator : "作者不明"}・
             {imageLicenseLabel(image.license)}
           </p>
         )}
@@ -343,7 +347,7 @@ function LocationGrid({
   areaName?: string;
 }) {
   return (
-    <ul className="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <ul className="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
       {locations.map((location) => (
         <li key={location.id} className="min-w-0">
           <LocationSummary
@@ -361,7 +365,7 @@ function TownLocationList({ groups }: { groups: readonly LocationAreaGroup[] }) 
     <div className="mt-6 space-y-8">
       {groups.map((group) => (
         <section key={group.name} aria-labelledby={`area-${group.name}`}>
-          <h2 id={`area-${group.name}`} className="text-xl font-bold">
+          <h2 id={`area-${group.name}`} className="text-xl font-bold ruby-text">
             {group.name}
           </h2>
           <LocationGrid locations={group.locations} areaName={group.name} />
@@ -483,7 +487,7 @@ export default async function CategoryPage({
       <>
         {parsedOrigin.originState === "invalid" && <OriginErrorState />}
         <p
-          className="mt-4"
+          className="mt-4 ruby-text"
           role="status"
           aria-live="polite"
           aria-label="町字ごとに表示しています。"
@@ -512,7 +516,13 @@ export default async function CategoryPage({
           />
         </Card>
 
-        <Card title="並べ替え">
+        <Card
+          title={
+            <span aria-label="並べ替え">
+              並べ<ruby>替<rt>か</rt></ruby>え
+            </span>
+          }
+        >
           <LocationSortControls />
         </Card>
 

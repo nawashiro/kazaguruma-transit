@@ -30,4 +30,10 @@ describe("ルビのアクセシビリティCSS契約", () => {
       /\.tabs\.tabs-box\s*>\s*\.tab\.text-base-content\s*\{[\s\S]*?color:\s*var\(--color-base-content\)/,
     );
   });
+
+  it("バッジとボタンのルビはページの本文色で読む", () => {
+    expect(globalsCss).toMatch(
+      /\.badge rt,\s*\.btn rt\s*\{[^}]*color:\s*var\(--color-base-content\)/,
+    );
+  });
 });

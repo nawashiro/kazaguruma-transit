@@ -50,8 +50,6 @@ jest.mock("@/lib/nostr/naddr-utils", () => ({
 
 jest.mock("@/lib/nostr/nostr-service", () => {
   const serviceMock = {
-    streamEventsOnEvent: jest.fn(),
-    getDiscussions: jest.fn(),
     publishSignedEvent: jest.fn(),
   };
 
@@ -185,8 +183,6 @@ describe("DiscussionEditPage streaming", () => {
     expect(screen.queryByRole("button", { name: "昇格申請を再取得" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "承認" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "却下" })).not.toBeInTheDocument();
-    expect(serviceMock.streamEventsOnEvent).not.toHaveBeenCalled();
-    expect(serviceMock.getDiscussions).not.toHaveBeenCalled();
   });
 
   it("renders the basic information form for a partial detail snapshot", async () => {

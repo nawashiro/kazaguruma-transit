@@ -29,7 +29,18 @@ describe("breadcrumb exclusion contract", () => {
         path.join(process.cwd(), sourcePath),
         "utf8",
       );
-      expect(source).toContain(expectedText);
+
+      // 戻る操作はリンクとして置き、パンくずのラベルには使わない。
+      expect(source).toMatch(
+        new RegExp(`<(?:Link|a)\\b[^>]*>[\\s\\S]{0,160}${expectedText}`),
+      );
+      const headerStart = source.indexOf("<PageHeader");
+      if (headerStart >= 0) {
+        const headerEnd = source.indexOf("/>", headerStart);
+        expect(headerEnd).toBeGreaterThan(headerStart);
+        const header = source.slice(headerStart, headerEnd + 2);
+        expect(header).not.toContain(expectedText);
+      }
     }
   });
 

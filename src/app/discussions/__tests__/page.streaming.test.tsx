@@ -137,13 +137,9 @@ jest.mock("@/lib/config/discussion-config", () => ({
 jest.mock("@/components/discussion/DiscussionListTabLayout", () => ({
   DiscussionListTabLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
-jest.mock(
-  "../../../components/discussion/DiscussionManagementProvider",
-  () => ({
-    useDiscussionManagement: () => mockUseDiscussionManagement(),
-  }),
-  { virtual: true },
-);
+jest.mock("@/components/discussion/DiscussionManagementProvider", () => ({
+  useDiscussionManagement: () => mockUseDiscussionManagement(),
+}));
 jest.mock("@/lib/nostr/nostr-read-executor", () => ({
   executeNostrRead: mockExecuteNostrRead,
 }));
@@ -232,7 +228,8 @@ describe("DiscussionsPage shared data", () => {
       level: 3,
       name: "新モデルで承認済みの会話",
     });
-    expect(title).toHaveClass("card-title", "text-lg", "ruby-text", "gap-0", "inline");
+    expect(title).toHaveClass("card-title", "text-lg", "gap-0", "inline");
+    expect(title.querySelector(".ruby-text")).not.toBeNull();
   });
 
   it("does not render an empty-state conclusion after a partial referenced-definition read", () => {

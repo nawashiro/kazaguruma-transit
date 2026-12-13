@@ -37,9 +37,7 @@ function SelectedLocationWarnings({ location }: { location: Location }) {
   if (isOutsideServiceArea(location)) {
     return (
       <>
-        <span className="badge badge-lg whitespace-nowrap badge-neutral">
-          {OUTSIDE_SERVICE_AREA_WARNING.badge}
-        </span>
+        <span className="badge badge-lg whitespace-nowrap badge-neutral"><span className="ruby-text">{OUTSIDE_SERVICE_AREA_WARNING.badge}</span></span>
         <span role="alert" className="mt-1 block text-base">
           {OUTSIDE_SERVICE_AREA_WARNING.description}
         </span>
@@ -80,7 +78,7 @@ export default function LocationFieldset({
   return (
     <section className="min-w-0">
       <fieldset ref={fieldset} onFocusCapture={event => { lastFocused.current = event.target; }} className="fieldset min-w-0 w-full border border-base-300 rounded-box bg-base-200 p-4 text-base">
-        <legend className="fieldset-legend text-xl">{label}</legend>
+        <legend className="fieldset-legend text-xl"><span className="ruby-text">{label}</span></legend>
         {selectedLocation ? (
           <>
             <p data-selected-location tabIndex={-1} data-testid={testId} className="min-w-0 break-words text-base focus-visible:outline-2 focus-visible:outline-offset-2">

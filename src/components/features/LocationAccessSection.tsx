@@ -34,7 +34,9 @@ export function LocationAccessSection({
       <dl className="list text-base">
         <div className="list-row items-center">
           <dt className="text-base ruby-text">バス停</dt>
-          <dd className="text-base">{access.stop.name}</dd>
+          <dd className="text-base">
+            <span className="ruby-text">{access.stop.name}</span>
+          </dd>
         </div>
         <div className="list-row items-center">
           <dt className="text-base ruby-text">徒歩距離</dt>
@@ -73,7 +75,7 @@ export function LocationAccessSection({
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="link inline-flex min-h-[44px] items-center text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="link inline-flex min-h-[44px] items-center text-base ruby-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               {WALK_LINK_LABEL}
               <span className="sr-only">（新しいタブで開きます）</span>

@@ -156,7 +156,15 @@ function collectObsoleteLocationStateViolations(): string[] {
 
 describe("location-list-state", () => {
   it("距離計算と距離順を共通処理として提供する", () => {
-    expect(calculateDistance(35.68, 139.76, 35.69, 139.77)).toBeGreaterThan(0);
+    // 緯度1度は地球平均半径6371kmの球面上で Rπ/180 km。
+    const degreeLatitudeKm = (6371 * Math.PI) / 180;
+
+    expect(calculateDistance(35.68, 139.76, 35.68, 139.76)).toBe(0);
+    expect(calculateDistance(35, 139, 36, 139)).toBeCloseTo(degreeLatitudeKm, 3);
+    expect(calculateDistance(35, 139, 36, 139)).toBeCloseTo(
+      calculateDistance(36, 139, 35, 139),
+      10,
+    );
     expect(
       sortLocationsByDistance([
         { name: "遠い", lat: 0, lng: 0, distance: 2 },

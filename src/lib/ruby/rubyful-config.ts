@@ -42,6 +42,15 @@ export const CUSTOM_READINGS: Record<string, string> = {
   杏雲堂: "きょううんどう",
   錦華公園: "きんかこうえん",
   和泉橋: "いずみばし",
+  風ぐるま: "かざぐるま",
+  低床: "ていしょう",
+  前払い: "まえばらい",
+  スロープ板: "すろーぷいた",
+  町名: "ちょうめい",
+  並べ替え: "ならべかえ",
+  町字: "ちょうじ",
+  "10月": "じゅうがつ",
+  "25日": "にじゅうごにち",
 };
 
 export function buildRubyfulOptions(defaultDisplay: boolean) {

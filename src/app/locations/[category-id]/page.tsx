@@ -348,7 +348,7 @@ function LocationGrid({
   areaName?: string;
 }) {
   return (
-    <ul className="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <ul className="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
       {locations.map((location) => (
         <li key={location.id} className="min-w-0">
           <LocationSummary

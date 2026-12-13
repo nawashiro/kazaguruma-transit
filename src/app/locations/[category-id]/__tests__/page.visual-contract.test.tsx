@@ -560,7 +560,7 @@ describe("category page origin/dev visual contract", () => {
     expect(grid).toHaveClass(
       "grid-cols-1",
       "md:grid-cols-2",
-      "lg:grid-cols-3",
+      "lg:grid-cols-2",
       "gap-4",
     );
 
@@ -801,7 +801,7 @@ describe("category page origin/dev visual contract", () => {
       expect(distanceSection.querySelector(".grid")).toHaveClass(
         "grid-cols-1",
         "md:grid-cols-2",
-        "lg:grid-cols-3",
+        "lg:grid-cols-2",
         "gap-4",
       );
     });

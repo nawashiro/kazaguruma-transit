@@ -11,7 +11,7 @@
 - 場所詳細ページの見出し（h1）にルビを戻す。`PageHeader` の `titleRuby` 指定は使わなくなるため削除する。
 - 結果ページの目的地の施設名（h2）と、コミュニティによるアドバイスのバス停名（h3）にルビを戻す。
 - パンくずの各ラベルを1つのspanで包み、そのspanをルビ対象に戻す。ルビが辞書セグメント単位に分かれても、ラベルは1つの要素のまま並べる。
-- 施設一覧・検索候補・経路の地点行など、これまでルビを付けてこなかった固有名詞の表示は変えない。
+- 「よく利用される施設から選択」のカテゴリ名と施設名、場所一覧の地域名とカードの施設名、住所検索の候補にもルビを広げる。カード全体・状態バッジ・操作ボタンは対象外のままとする。経路の地点行は変えない。
 
 ## Capabilities
 
@@ -23,6 +23,7 @@
 
 - `location-ui`: 場所詳細の見出しをルビ対象外とする要件を、辞書の読みでルビを振る要件へ置き換える。
 - `route-search-results`: 結果ページの施設名とバス停名の見出しをルビ対象外とする要件を、ルビを振る要件へ置き換える。
+- `route-search-form`: 施設選択のカテゴリ名・施設名と住所検索の候補にルビを振る要件を追加する。
 - `breadcrumb-navigation`: パンくずのラベルをルビ対象外とする要件を、ラベルを単一のspanで包んでルビを振る要件へ置き換える。
 
 ## Impact
@@ -33,6 +34,9 @@
 - `src/components/layouts/PageHeader.tsx`
 - `src/components/layouts/Breadcrumbs.tsx`
 - `src/app/locations/location-detail/[id]/page.tsx`
+- `src/components/features/LocationSuggestions.tsx`
+- `src/components/features/LocationCandidates.tsx`
+- `src/app/locations/[category-id]/page.tsx`
 - `src/components/features/DestinationFacilitySection.tsx`
 - `src/components/features/OsmDestinationSection.tsx`
 - `src/components/discussion/BusStopMemo.tsx`

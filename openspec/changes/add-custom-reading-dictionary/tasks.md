@@ -17,12 +17,18 @@
 - [x] 3.2 `PageHeader` から `titleRuby` を削除し、場所詳細ページの `titleRuby={false}` を外す。`DestinationFacilitySection` と `OsmDestinationSection` の h2、`BusStopMemo` の h3 に `ruby-text` を戻す。`Breadcrumbs` はラベルの文字を `<span className="ruby-text">` で包み、リンクと現在位置の要素自体には `ruby-text` を付けない。3.1 のテストを GREEN にする。
 - [x] 3.3 `DATA_STATE_DIR=.jest/state NODE_ENV=test npx jest --selectProjects unit src/components/layouts src/components/features/__tests__/DestinationFacilitySection.test.tsx src/components/features/__tests__/RouteSearchResults.test.tsx src/components/discussion/__tests__/BusStopMemo.headings.test.tsx "src/app/locations/location-detail/[id]/__tests__"` を実行し、パンくずのspan契約を含めて通ることを確かめる。`npx eslint src/lib/ruby src/types/rubyful.d.ts src/components/layouts src/components/features/DestinationFacilitySection.tsx src/components/features/OsmDestinationSection.tsx src/components/discussion/BusStopMemo.tsx "src/app/locations/location-detail/[id]/page.tsx"` と `npm run typecheck` が通ることを確かめる。
 
-## 4. 統合確認
+## 4. 一覧・カード・候補へのルビ拡大
 
-- [x] 4.1 `npm test` を実行し、単体・サーバーの全テストが通ることを確かめる。
-- [x] 4.2 `openspec validate add-custom-reading-dictionary --strict` を実行し、仕様差分とタスクの形式に指摘がないことを確かめる。
+- [x] 4.1 `LocationSuggestions.test.tsx` にカテゴリ名と施設名が `ruby-text` を持ち、施設ボタン全体は持たない契約を足す。`LocationCandidates.test.tsx` に候補の名前と住所が `ruby-text` を持ち、候補ボタン全体は持たない契約を足す。`page.visual-contract.test.tsx` にカードの施設名と地域名、町字の見出しが `ruby-text` を持ち、カードのリンク全体は持たない契約を足す。対象テストを実行して RED を確かめる。
+- [x] 4.2 `LocationSuggestions` のカテゴリ summary と施設名、`LocationCandidates` の名前と住所、場所一覧ページの町字の見出し・カードの施設名・地域名に `ruby-text` を付ける。カード全体のリンクと候補ボタンの全体には付けない。4.1 のテストを GREEN にする。
+- [x] 4.3 `DATA_STATE_DIR=.jest/state NODE_ENV=test npx jest --selectProjects unit --runTestsByPath src/components/features/__tests__/LocationSuggestions.test.tsx src/components/features/__tests__/LocationCandidates.test.tsx "src/app/locations/[category-id]/__tests__/page.visual-contract.test.tsx"` を実行し、`npx eslint src/components/features/LocationSuggestions.tsx src/components/features/LocationCandidates.tsx "src/app/locations/[category-id]/page.tsx"` と `npm run typecheck` が通ることを確かめる。
+
+## 5. 統合確認
+
+- [x] 5.1 `npm test` を実行し、単体・サーバーの全テストが通ることを確かめる。
+- [x] 5.2 `openspec validate add-custom-reading-dictionary --strict` を実行し、仕様差分とタスクの形式に指摘がないことを確かめる。
 
 ## Workflow follow-up
 
-- デプロイ後、ルビONで場所詳細（千代田区神保町出張所・区民館）、結果ページの施設名（和泉橋出張所）、コミュニティによるアドバイスのバス停名（神田神保町一丁目）を開き、読みと行の崩れを確認する。パンくずの施設名ラベルが1行のままで、語間に隙間が入らないことも確認する。
-- レビュー後に変更をアーカイブし、`ruby-readings` の新規仕様と `location-ui`・`route-search-results`・`breadcrumb-navigation` の差分が main spec へ反映されたことを確かめる。
+- デプロイ後、ルビONで場所詳細（千代田区神保町出張所・区民館）、結果ページの施設名（和泉橋出張所）、コミュニティによるアドバイスのバス停名（神田神保町一丁目）を開き、読みと行の崩れを確認する。パンくずの施設名ラベルが1行のままで、語間に隙間が入らないことも確認する。場所一覧のカード、施設選択、住所候補で、画像・アイコン・状態バッジがルビONでも残ることを確認する。
+- レビュー後に変更をアーカイブし、`ruby-readings` の新規仕様と `location-ui`・`route-search-results`・`route-search-form`・`breadcrumb-navigation` の差分が main spec へ反映されたことを確かめる。

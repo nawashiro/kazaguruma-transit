@@ -32,9 +32,10 @@
 
 ## 6. サイト情報ページの辞書とカードの2列化
 
-- [x] 6.1 `rubyful-config.test.ts` に「風ぐるま」「低床」「前払い」「スロープ板」「町名」「並べ替え」「町字」「10月」「25日」の読みを足す。`page.visual-contract.test.tsx` のグリッド契約を `lg:grid-cols-2` に変える。対象テストを実行して RED を確かめる。
+- [x] 6.1 `rubyful-config.test.ts` に「低床」「前払い」「スロープ板」「町名」「並べ替え」「町字」「10月」「25日」の読みを足す。`page.visual-contract.test.tsx` のグリッド契約を `lg:grid-cols-2` に変える。対象テストを実行して RED を確かめる。
 - [x] 6.2 `CUSTOM_READINGS` に9語を加え、場所一覧のグリッドを `lg:grid-cols-2` にする。6.1 のテストを GREEN にする。
 - [x] 6.3 `DATA_STATE_DIR=.jest/state NODE_ENV=test npx jest --selectProjects unit --runTestsByPath src/lib/ruby/__tests__/rubyful-config.test.ts "src/app/locations/[category-id]/__tests__/page.visual-contract.test.tsx"` を実行し、Puppeteerで `/beginners-guide`・`/usage`・`/award`・`/license`・`/locations/1304` をルビONで開いて、追加した語の読みと2列のカードを確認する。
+- [x] 6.4 `風ぐるま` の語全体登録を外し、目次・受賞・ライセンス・usageの素のテキストを `風(かざ)ぐるま` の手書きルビに揃える。`GuideArticle.test.tsx`・`award/page.test.tsx`・`license/page.sections.test.tsx` を GREEN にし、実レンダリングで目次・受賞・ライセンスが `風(かざ)ぐるま` になることを確かめる。
 
 ## 7. 統合確認
 

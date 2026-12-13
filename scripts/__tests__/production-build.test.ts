@@ -131,6 +131,7 @@ describe("isProductionBuildUsable", () => {
     writeFileSync(join(root, "src", "page.ts"), "x");
     const old = new Date(Date.now() - 60_000);
     utimesSync(join(root, "src", "page.ts"), old, old);
+    utimesSync(join(root, "src"), old, old);
 
     expect(isProductionBuildUsable(nextDir)).toBe(true);
   });

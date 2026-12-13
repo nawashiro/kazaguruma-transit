@@ -183,7 +183,7 @@ function DestinationLink({ location }: { location: LocationWithArea }) {
       href={buildFacilityDestinationHref(location.id)}
       className="btn btn-primary inline-flex h-fit min-h-[44px] gap-0 rounded-full text-base dark:rounded-sm dark:text-white"
     >
-      ここへ行く
+      <span className="ruby-text">ここへ行く</span>
     </a>
   );
 }
@@ -202,7 +202,7 @@ function EditLocationLink({ location }: { location: LocationWithArea }) {
         className="btn btn-secondary h-auto min-h-[44px] w-full gap-0 whitespace-normal rounded-full px-4 text-base dark:rounded-sm sm:w-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         <Pencil aria-hidden="true" className="mr-2 size-4" />
-        <span className="text-base">編集する（OpenStreetMapを開きます）</span>
+        <span className="text-base ruby-text">編集する（OpenStreetMapを開きます）</span>
         <span className="sr-only">（新しいタブで開きます）</span>
       </a>
     </p>
@@ -323,7 +323,7 @@ function BasicInfoSection({ location }: { location: LocationWithArea }) {
               <dd className="text-base">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
-                    className={`badge badge-lg text-xl font-bold whitespace-nowrap ${
+                    className={`badge badge-lg text-xl font-bold whitespace-nowrap ruby-text ${
                       evaluation.state === "open" ||
                       evaluation.state === "all-day"
                         ? "badge-success"

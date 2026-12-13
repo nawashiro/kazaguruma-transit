@@ -30,4 +30,13 @@ describe("ルビのアクセシビリティCSS契約", () => {
       /\.tabs\.tabs-box\s*>\s*\.tab\.text-base-content\s*\{[\s\S]*?color:\s*var\(--color-base-content\)/,
     );
   });
+
+  it("バッジはルビの注釈に合わせて高さを自動にし、ルビOFFでは元の高さへ戻す", () => {
+    expect(globalsCss).toMatch(
+      /\.badge:has\(ruby\)\s*\{[^}]*height:\s*auto/,
+    );
+    expect(globalsCss).toMatch(
+      /\.badge:has\(\.hidden\)\s*\{[^}]*height:\s*var\(--size\)/,
+    );
+  });
 });

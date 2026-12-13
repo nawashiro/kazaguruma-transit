@@ -23,7 +23,7 @@ function WheelchairStatusBadge({ state }: { state: WheelchairState }) {
     >
       <Accessibility aria-hidden="true" className="size-6" />
       <span className="sr-only">車いす</span>
-      <span className="text-xl">{state}</span>
+      <span className="text-xl ruby-text">{state}</span>
     </span>
   );
 }
@@ -77,7 +77,7 @@ export function WheelchairInfoBlock({
           rel="noopener noreferrer"
           className="btn btn-secondary h-auto min-h-[44px] gap-0 rounded-full px-4 whitespace-normal text-base dark:rounded-sm"
         >
-          <span className="text-base">
+          <span className="text-base ruby-text">
             {status.linkLabelMain}
             {status.linkLabelSub}
           </span>

@@ -366,6 +366,8 @@ describe("location detail action button visuals", () => {
 
     const destination = screen.getByRole("link", { name: "ここへ行く" });
     expect(destination).toHaveClass("rounded-full", "dark:rounded-sm");
+    expect(destination).not.toHaveClass("ruby-text");
+    expect(destination.querySelector(".ruby-text")).not.toBeNull();
 
     const editLink = screen.getByRole("link", { name: /編集する.*OpenStreetMap/ });
     expect(editLink).toHaveClass(
@@ -377,6 +379,8 @@ describe("location detail action button visuals", () => {
       "text-base",
     );
     expect(editLink).not.toHaveClass("btn-outline");
+    expect(editLink).not.toHaveClass("ruby-text");
+    expect(editLink.querySelector(".ruby-text")).not.toBeNull();
 
     const barrierLink = screen.getByRole("link", {
       name: /編集する.*WheelMapを開きます/,
@@ -390,6 +394,8 @@ describe("location detail action button visuals", () => {
       "text-base",
     );
     expect(barrierLink).not.toHaveClass("btn-outline");
+    expect(barrierLink).not.toHaveClass("ruby-text");
+    expect(barrierLink.querySelector(".ruby-text")).not.toBeNull();
     expect(editLink).not.toHaveClass("py-2");
     expect(barrierLink).not.toHaveClass("py-2");
     expect(editLink).toHaveClass("h-auto", "min-h-[44px]");
@@ -417,6 +423,7 @@ describe("location detail hours visual contract", () => {
     }
     expect(badge.className).toMatch(/badge-(success|error)/);
     expect(badge).not.toHaveClass("badge-outline");
+    expect(badge).toHaveClass("ruby-text");
   });
 
   it("keeps hours status text, readable large text and time elements without color-only meaning", async () => {

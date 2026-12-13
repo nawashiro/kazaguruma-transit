@@ -177,6 +177,14 @@ rt {
   top: -0.3em;
 }
 
+.badge:has(ruby) {
+  height: auto;
+}
+
+.badge:has(.hidden) {
+  height: var(--size);
+}
+
 .btn:has(ruby) {
   padding-top: 0.5em;
 }

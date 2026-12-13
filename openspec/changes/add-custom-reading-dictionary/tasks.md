@@ -23,10 +23,16 @@
 - [x] 4.2 `LocationSuggestions` のカテゴリ summary と施設名、`LocationCandidates` の名前と住所、場所一覧ページの町字の見出し・カードの施設名・地域名に `ruby-text` を付ける。カード全体のリンクと候補ボタンの全体には付けない。4.1 のテストを GREEN にする。
 - [x] 4.3 `DATA_STATE_DIR=.jest/state NODE_ENV=test npx jest --selectProjects unit --runTestsByPath src/components/features/__tests__/LocationSuggestions.test.tsx src/components/features/__tests__/LocationCandidates.test.tsx "src/app/locations/[category-id]/__tests__/page.visual-contract.test.tsx"` を実行し、`npx eslint src/components/features/LocationSuggestions.tsx src/components/features/LocationCandidates.tsx "src/app/locations/[category-id]/page.tsx"` と `npm run typecheck` が通ることを確かめる。
 
-## 5. 統合確認
+## 5. 状態バッジと操作ボタンへのルビ
 
-- [x] 5.1 `npm test` を実行し、単体・サーバーの全テストが通ることを確かめる。
-- [x] 5.2 `openspec validate add-custom-reading-dictionary --strict` を実行し、仕様差分とタスクの形式に指摘がないことを確かめる。
+- [x] 5.1 `BarrierAccessibility.test.tsx` を、状態バッジの文字と参照リンクのラベルが `ruby-text` を持ち、バッジ本体とリンク本体は持たない契約へ書き換える。`page.visual-contract.test.tsx` に営業状態バッジが `ruby-text` を持ち、「ここへ行く」「編集する」のラベルが `ruby-text` を持つ契約を足す。`ruby-accessibility-contract.test.ts` に `.badge:has(ruby)` の高さ自動と、ルビOFF時の高さ復帰のCSS契約を足す。対象テストを実行して RED を確かめる。
+- [x] 5.2 `globals.css` に `.badge:has(ruby)` と `.badge:has(.hidden)` を足す。`WheelchairStatusBadge` の状態文字、営業状態のバッジ、`DestinationLink`・`EditLocationLink`・車いす情報の参照リンクのラベルに `ruby-text` を付ける。5.1 のテストを GREEN にする。
+- [x] 5.3 `DATA_STATE_DIR=.jest/state NODE_ENV=test npx jest --selectProjects unit --runTestsByPath src/components/features/__tests__/BarrierAccessibility.test.tsx "src/app/locations/location-detail/[id]/__tests__/page.visual-contract.test.tsx" src/app/__tests__/ruby-accessibility-contract.test.ts` を実行し、`npx eslint src/components/features/BarrierAccessibility.tsx "src/app/locations/location-detail/[id]/page.tsx"` と `npm run typecheck` が通ることを確かめる。
+
+## 6. 統合確認
+
+- [x] 6.1 `npm test` を実行し、単体・サーバーの全テストが通ることを確かめる。
+- [x] 6.2 `openspec validate add-custom-reading-dictionary --strict` を実行し、仕様差分とタスクの形式に指摘がないことを確かめる。
 
 ## Workflow follow-up
 

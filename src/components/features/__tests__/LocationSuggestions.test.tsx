@@ -44,6 +44,19 @@ describe("LocationSuggestions", () => {
     }
   });
 
+  it("カテゴリ名と施設名にルビを付け、施設ボタン全体は対象にしない", () => {
+    const { container } = renderSuggestions();
+    const summary = container.querySelector("summary");
+    expect(summary).toHaveClass("ruby-text");
+
+    fireEvent.click(screen.getByText(categories[0].category));
+    const button = screen.getByRole("button", { name: facility.name });
+    expect(button).not.toHaveClass("ruby-text");
+    expect(
+      within(button).getByText(facility.name, { selector: "span" }),
+    ).toHaveClass("ruby-text");
+  });
+
   it("カテゴリのdetailsはdaisyUIのcollapse表現でクリック可能に見える", () => {
     const { container } = renderSuggestions();
     for (const detail of Array.from(container.querySelectorAll("details"))) {

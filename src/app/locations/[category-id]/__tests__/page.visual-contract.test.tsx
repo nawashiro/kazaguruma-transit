@@ -509,6 +509,31 @@ describe("category page origin/dev visual contract", () => {
     }
   });
 
+  it("applies ruby to the area heading, card title, and area label, but not the card link", async () => {
+    await renderCategoryPageWith(townVisualCategory);
+
+    const areaHeading = screen.getByRole("heading", {
+      level: 2,
+      name: LONG_AREA_NAME,
+    });
+    expect(areaHeading).toHaveClass("ruby-text");
+
+    const card = screen.getByRole("link", {
+      name: new RegExp(LONG_LOCATION_NAME),
+    });
+    expect(card).not.toHaveClass("ruby-text");
+
+    const title = within(card).getByRole("heading", {
+      level: 3,
+      name: LONG_LOCATION_NAME,
+    });
+    expect(title).toHaveClass("ruby-text");
+
+    expect(within(card).getByText(LONG_AREA_NAME, { exact: true })).toHaveClass(
+      "ruby-text",
+    );
+  });
+
   it("does not render the auxiliary origin/dev carousel", async () => {
     await renderCategoryPage();
 

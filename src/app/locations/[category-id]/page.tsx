@@ -320,13 +320,13 @@ function LocationSummary({
         </figure>
       )}
       <div className="card-body min-w-0 text-left">
-        <h3 className="card-title inline gap-0 break-words text-xl">
+        <h3 className="card-title inline gap-0 break-words text-xl ruby-text">
           {location.name}
         </h3>
         <div className="flex items-center justify-between gap-2">
           <BarrierBadge wheelchair={location.wheelchair} />
           {displayArea && (
-            <span className="break-words text-base">{displayArea}</span>
+            <span className="break-words text-base ruby-text">{displayArea}</span>
           )}
         </div>
         {image !== null && (
@@ -366,7 +366,7 @@ function TownLocationList({ groups }: { groups: readonly LocationAreaGroup[] }) 
     <div className="mt-6 space-y-8">
       {groups.map((group) => (
         <section key={group.name} aria-labelledby={`area-${group.name}`}>
-          <h2 id={`area-${group.name}`} className="text-xl font-bold">
+          <h2 id={`area-${group.name}`} className="text-xl font-bold ruby-text">
             {group.name}
           </h2>
           <LocationGrid locations={group.locations} areaName={group.name} />

@@ -107,6 +107,27 @@ description: 説明
     ]);
   });
 
+  it("目次の項目にも見出しのルビを出す", () => {
+    const markdown = `---
+title: 使いかた
+description: 説明
+---
+
+## {風|かざ}ぐるまってなに？
+
+本文です。
+`;
+    renderGuide(markdown);
+
+    const tocHeading = screen.getByRole("heading", { level: 2, name: "目次" });
+    const tocCard = tocHeading.closest("section") as HTMLElement;
+    const link = within(tocCard).getByRole("link", {
+      name: /風ぐるまってなに/,
+    });
+    const rt = link.querySelector("ruby rt");
+    expect(rt?.textContent).toBe("かざ");
+  });
+
   it("目次を本文より前に置く", () => {
     const { container } = renderGuide();
 

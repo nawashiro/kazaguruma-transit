@@ -52,6 +52,14 @@ describe("AwardPage", () => {
     );
   });
 
+  it("説明の風ぐるまを、風だけの既存ルビで表示する", () => {
+    const { container } = render(<AwardPage />);
+
+    const ruby = container.querySelector("p.ruby-text ruby");
+    expect(ruby?.querySelector("rt")).toHaveTextContent("かざ");
+    expect(ruby?.textContent).toBe("風かざ");
+  });
+
   it("見出しを直接ルビ対象にし、低コントラストなテーマ色を使わない", () => {
     const { container } = render(<AwardPage />);
 

@@ -9,7 +9,7 @@ export default function AwardPage() {
         title="受賞について"
         description={
           <>
-          「風ぐるま乗換案内」の取組が、行政課題解決賞を受賞しました。
+          「<ruby>風<rt>かざ</rt></ruby>ぐるま乗換案内」の取組が、行政課題解決賞を受賞しました。
           </>
         }
       />

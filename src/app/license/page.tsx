@@ -1,5 +1,20 @@
+import { Fragment, type ReactNode } from "react";
 import { getLicensePagePayload } from "@/lib/license/licensePayload";
 import PageHeader from "@/components/layouts/PageHeader";
+
+function renderKazaguruma(text: string): ReactNode {
+  const parts = text.split("風ぐるま");
+  return parts.map((part, index) => (
+    <Fragment key={`${index}-${part}`}>
+      {part}
+      {index < parts.length - 1 && (
+        <>
+          <ruby>風<rt>かざ</rt></ruby>ぐるま
+        </>
+      )}
+    </Fragment>
+  ));
+}
 
 export default async function LicensePage() {
   const payload = await getLicensePagePayload();
@@ -78,7 +93,7 @@ export default async function LicensePage() {
                 <tbody>
                   {payload.openData.map((entry) => (
                     <tr key={entry.id}>
-                      <th scope="row" className="break-words whitespace-normal"><a href={entry.sourceUrl} className="link">{entry.name}</a></th>
+                      <th scope="row" className="break-words whitespace-normal"><a href={entry.sourceUrl} className="link">{renderKazaguruma(entry.name)}</a></th>
                       <td className="whitespace-normal"><a href={entry.licenseUrl} className="badge badge-primary badge-md h-auto max-w-full break-words py-1 text-center whitespace-normal"><span>{entry.licenseName}</span></a></td>
                     </tr>
                   ))}

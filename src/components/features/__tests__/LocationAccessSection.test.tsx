@@ -50,9 +50,10 @@ describe("LocationAccessSection", () => {
 
     const distance = row("徒歩距離");
     expect(distance).toHaveTextContent("640m");
-    const badge = within(distance).getByText("バス停から遠い");
-    expect(badge).toHaveClass("badge", "badge-warning");
-    expect(badge).not.toHaveClass("badge-outline");
+    const label = within(distance).getByText("バス停から遠い");
+    expect(label).toHaveClass("ruby-text");
+    expect(label.closest(".badge")).toHaveClass("badge", "badge-warning");
+    expect(label.closest(".badge")).not.toHaveClass("badge-outline");
   });
 
   it("階段と坂道を結果ページと同じバッジと説明文で示す", () => {

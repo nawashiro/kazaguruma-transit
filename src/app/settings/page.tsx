@@ -172,7 +172,7 @@ export default function SettingsPage() {
                 <div className="flex flex-col sm:flex-row gap-3">
                   <button
                     onClick={handleLogout}
-                    className="btn text-base btn-warning ruby-text gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+                    className="btn text-base btn-warning gap-0 min-h-[44px] rounded-full dark:rounded-sm"
                     disabled={isLoggingOut}
                   >
                     {isLoggingOut ? (
@@ -180,7 +180,7 @@ export default function SettingsPage() {
                     ) : (
                       <>
                         <LogOut className="w-4 h-4" aria-hidden="true" />
-                        ログアウト
+                        <span className="ruby-text">ログアウト</span>
                       </>
                     )}
                   </button>

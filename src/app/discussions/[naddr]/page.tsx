@@ -548,7 +548,7 @@ export default function DiscussionDetailPage() {
                           (group, index) => (
                             <button
                               key={group.groupId}
-                              className={`btn text-base border px-3 py-1 h-auto min-h-0 rounded-md font-medium ruby-text gap-0 ${
+                              className={`btn text-base border px-3 py-1 h-auto min-h-0 rounded-md font-medium gap-0 ${
                                 consensusTab ===
                                 `group-${String.fromCharCode(97 + index)}`
                                   ? "btn-primary border-primary text-primary-content"
@@ -568,7 +568,9 @@ export default function DiscussionDetailPage() {
                                 65 + index
                               )}タブ`}
                             >
-                              グループ {String.fromCharCode(65 + index)}
+                              <span className="ruby-text">
+                                グループ {String.fromCharCode(65 + index)}
+                              </span>
                             </button>
                           )
                         )}

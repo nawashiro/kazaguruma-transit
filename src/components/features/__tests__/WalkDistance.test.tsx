@@ -20,12 +20,16 @@ describe("WalkWarning", () => {
 
   it("500mを超えるとバス停から遠いと示す", () => {
     render(<WalkWarning walkMeters={537} />);
-    expect(screen.getByText("バス停から遠い")).toHaveClass("badge", "badge-warning", "ruby-text");
+    const label = screen.getByText("バス停から遠い");
+    expect(label).toHaveClass("ruby-text");
+    expect(label.closest(".badge")).toHaveClass("badge", "badge-warning");
   });
 
   it("750mを超えるとバス停から遠すぎと示す", () => {
     render(<WalkWarning walkMeters={939} />);
-    expect(screen.getByText("バス停から遠すぎ")).toHaveClass("badge", "badge-neutral", "ruby-text");
+    const label = screen.getByText("バス停から遠すぎ");
+    expect(label).toHaveClass("ruby-text");
+    expect(label.closest(".badge")).toHaveClass("badge", "badge-neutral");
   });
 });
 

@@ -331,7 +331,8 @@ function LocationSummary({
         </div>
         {image !== null && (
           <p className="text-base">
-            写真 {image.creator !== undefined ? image.creator : "作者不明"}・
+            <span className="ruby-text">写真</span>{" "}
+            {image.creator !== undefined ? image.creator : "作者不明"}・
             {imageLicenseLabel(image.license)}
           </p>
         )}
@@ -488,7 +489,7 @@ export default async function CategoryPage({
       <>
         {parsedOrigin.originState === "invalid" && <OriginErrorState />}
         <p
-          className="mt-4"
+          className="mt-4 ruby-text"
           role="status"
           aria-live="polite"
           aria-label="町字ごとに表示しています。"

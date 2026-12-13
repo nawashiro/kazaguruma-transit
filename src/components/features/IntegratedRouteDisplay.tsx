@@ -114,11 +114,11 @@ function WalkNode() {
 }
 
 function RouteName({ routeName }: { routeName: string }) {
-  return <p className="py-1 font-bold text-secondary-content dark:text-secondary">{routeName}</p>;
+  return <p className="py-1 font-bold text-secondary-content dark:text-secondary ruby-text">{routeName}</p>;
 }
 
 function TransferLabel() {
-  return <p className="py-1">ここで乗り換え</p>;
+  return <p className="py-1 ruby-text">ここで乗り換え</p>;
 }
 
 function WalkLink({
@@ -133,11 +133,11 @@ function WalkLink({
   containsSteepSlope?: boolean;
 }) {
   if (walkMeters === undefined && !containsSteps && !containsSteepSlope) {
-    return <a href={href} target="_blank" rel="noopener noreferrer" className="link">徒歩で移動(Googleマップ)</a>;
+    return <a href={href} target="_blank" rel="noopener noreferrer" className="link ruby-text">徒歩で移動(Googleマップ)</a>;
   }
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <a href={href} target="_blank" rel="noopener noreferrer" className="link">徒歩で移動(Googleマップ)</a>
+      <a href={href} target="_blank" rel="noopener noreferrer" className="link ruby-text">徒歩で移動(Googleマップ)</a>
       {walkMeters !== undefined && (
         <p className="flex flex-wrap items-center gap-2 text-base">
           {hasWalkWarning(walkMeters) && <WalkWarning walkMeters={walkMeters} />}
@@ -169,18 +169,18 @@ export default function IntegratedRouteDisplay({
     const place = ROUTE_PLACE_ROLE_LABEL[blockedBy.field];
     const distance = `${Math.round(blockedBy.meters)}m`;
     return <section className="text-base">
-      <h2 className="mb-2 text-xl font-bold">バス停が遠すぎます</h2>
-      <p>{`${place}は最寄りのバス停から徒歩${distance}離れています。`}</p>
-      <p className="mt-2">
+      <h2 className="mb-2 text-xl font-bold ruby-text">バス停が遠すぎます</h2>
+      <p className="ruby-text">{`${place}は最寄りのバス停から徒歩${distance}離れています。`}</p>
+      <p className="mt-2 ruby-text">
         {`バス停から${blockedBy.limitMeters}m以内の地点を選んでください。`}
       </p>
     </section>;
   }
 
   if (type === "none") return <section className="text-base">
-    <h2 className="mb-2 text-xl font-bold">ルートが見つかりません</h2>
-    <p>この2つの地点を結ぶルートが見つかりませんでした</p>
-    <p className="mt-2">別の交通手段をご検討ください</p>
+    <h2 className="mb-2 text-xl font-bold ruby-text">ルートが見つかりません</h2>
+    <p className="ruby-text">この2つの地点を結ぶルートが見つかりませんでした</p>
+    <p className="mt-2 ruby-text">別の交通手段をご検討ください</p>
   </section>;
 
   const originStopLat = originStop.stop_lat || originStop.lat || 0;

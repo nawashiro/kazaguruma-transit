@@ -277,7 +277,7 @@ export function BusStopDiscussion({
                 maxLength={POST_CONTENT_MAX_LENGTH}
               />
               <div className="text-base-content mt-1 ruby-text">
-                {postForm.content.length}/{POST_CONTENT_MAX_LENGTH}文字
+                <span className="ruby-text">{postForm.content.length}/{POST_CONTENT_MAX_LENGTH}文字</span>
               </div>
             </div>
 

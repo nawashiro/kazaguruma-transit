@@ -368,9 +368,12 @@ describe("server category page", () => {
       return;
     }
 
-    const attribution = screen.getByText("写真 さくら・Public domain");
-    expect(attribution.tagName).toBe("P");
-    expect(attribution.querySelector("a")).toBeNull();
+    const attribution = Array.from(document.querySelectorAll("p")).find(
+      (candidate) => candidate.textContent === "写真 さくら・Public domain",
+    );
+    expect(attribution).toBeDefined();
+    expect(attribution?.tagName).toBe("P");
+    expect(attribution?.querySelector("a")).toBeNull();
   });
 
   it("shows 作者不明 on a card when the image has no creator", async () => {
@@ -399,8 +402,11 @@ describe("server category page", () => {
       return;
     }
 
-    const attribution = screen.getByText("写真 作者不明・CC BY 4.0");
-    expect(attribution.tagName).toBe("P");
+    const attribution = Array.from(document.querySelectorAll("p")).find(
+      (candidate) => candidate.textContent === "写真 作者不明・CC BY 4.0",
+    );
+    expect(attribution).toBeDefined();
+    expect(attribution?.tagName).toBe("P");
   });
 
   it.each([

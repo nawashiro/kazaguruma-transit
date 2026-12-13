@@ -626,10 +626,12 @@ describe("category page origin/dev visual contract", () => {
       throw new Error("location card has no card-body");
     }
 
-    const attribution = within(cardBody).getByText(
-      /写真 さくら・CC BY-SA 4\.0/,
+    const attribution = Array.from(cardBody.querySelectorAll("p")).find(
+      (candidate) =>
+        candidate.textContent === "写真 さくら・CC BY-SA 4.0",
     );
-    expect(attribution.tagName).toBe("P");
+    expect(attribution).toBeDefined();
+    expect(attribution?.tagName).toBe("P");
     expect(attribution).toHaveClass("text-base");
     expect(cardBody.querySelector("dl")).toBeNull();
     expect(cardBody).not.toHaveTextContent("ライセンス");

@@ -335,7 +335,7 @@ function BasicInfoSection({ location }: { location: LocationWithArea }) {
                   {nextText !== undefined && (
                     <>
                       {" "}
-                      <span className="text-base">{nextText}</span>
+                      <span className="text-base ruby-text">{nextText}</span>
                     </>
                   )}
                 </div>
@@ -471,8 +471,8 @@ function LocationDetailContent({
     <div className="space-y-8">
       {areaName !== null && (
         <dl className="text-base join space-x-2">
-          <dt className="font-bold join-item">地域</dt>
-          <dd className="join-item">{areaName}</dd>
+          <dt className="font-bold join-item ruby-text">地域</dt>
+          <dd className="join-item ruby-text">{areaName}</dd>
         </dl>
       )}
 

@@ -15,7 +15,7 @@ export default function RouteSearchResults({ result }: RouteSearchResultsProps) 
     <div className="flex min-w-0 flex-col gap-4 text-base break-words">
       {result.status === "error" ? (
         <div role="alert" className="alert alert-error alert-soft text-base-content!">
-          <p>{result.message}</p>
+          <p className="ruby-text">{result.message}</p>
         </div>
       ) : <>
         {result.routeInfo.directWalkSuggestion !== undefined && (

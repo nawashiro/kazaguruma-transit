@@ -304,7 +304,7 @@ export default function DiscussionCreatePage() {
                     autoComplete="off"
                   />
                   <div className="text-base-content mt-1">
-                    {formData.title.length}/100文字
+                    <span className="ruby-text">{formData.title.length}/100文字</span>
                   </div>
                 </div>
 
@@ -329,8 +329,9 @@ export default function DiscussionCreatePage() {
                     autoComplete="off"
                   />
                   <div className="text-base-content mt-1">
-                    {formData.description.length}/
-                    {DISCUSSION_DESCRIPTION_MAX_LENGTH}文字
+                    <span className="ruby-text">
+                      {formData.description.length}/{DISCUSSION_DESCRIPTION_MAX_LENGTH}文字
+                    </span>
                   </div>
                 </div>
 

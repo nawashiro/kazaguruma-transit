@@ -54,7 +54,7 @@ function ObstacleWarning({
       <span className="badge badge-lg shrink-0 whitespace-nowrap badge-warning ruby-text">
         {badge}
       </span>
-      <span>{description}</span>
+      <span className="ruby-text">{description}</span>
     </>
   );
 }

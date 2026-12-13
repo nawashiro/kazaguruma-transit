@@ -517,7 +517,13 @@ export default async function CategoryPage({
           />
         </Card>
 
-        <Card title="並べ替え">
+        <Card
+          title={
+            <span aria-label="並べ替え">
+              並べ<ruby>替<rt>か</rt></ruby>え
+            </span>
+          }
+        >
           <LocationSortControls />
         </Card>
 

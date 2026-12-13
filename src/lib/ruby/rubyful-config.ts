@@ -5,6 +5,7 @@
 export const CUSTOM_READINGS: Record<string, string> = {
   神保町: "じんぼうちょう",
   岩本町: "いわもとちょう",
+  内神田: "うちかんだ",
   平河町: "ひらかわちょう",
   三崎町: "みさきちょう",
   佐久間町: "さくまちょう",
@@ -45,9 +46,6 @@ export const CUSTOM_READINGS: Record<string, string> = {
   "25日": "にじゅうごにち",
   区内中: "くないじゅう",
   街区: "がいく",
-  替: "か",
-  両替: "りょうがえ",
-  代替: "だいたい",
 };
 
 export function buildRubyfulOptions(defaultDisplay: boolean) {

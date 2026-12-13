@@ -412,11 +412,14 @@ describe("category page origin/dev visual contract", () => {
 
     const cardRegions = getCardRegions();
     expect(cardRegions).toHaveLength(CARD_TITLES.length);
-    expect(
-      cardRegions.map((card) =>
-        within(card).getByRole("heading", { level: 2 }).textContent?.trim(),
-      ),
-    ).toEqual(CARD_TITLES);
+    CARD_TITLES.forEach((title, index) => {
+      expect(
+        within(cardRegions[index]).getByRole("heading", {
+          level: 2,
+          name: title,
+        }),
+      ).toBeInTheDocument();
+    });
 
     const [categoryCard, nearbyCard, providerCard] = cardRegions;
     if (!categoryCard || !nearbyCard || !providerCard) {
@@ -507,6 +510,14 @@ describe("category page origin/dev visual contract", () => {
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
     }
+  });
+
+  it("shows the sort card title with 替(か) ruby", async () => {
+    await renderCategoryPage();
+
+    const title = screen.getByRole("heading", { level: 2, name: "並べ替え" });
+    const rt = title.querySelector("ruby rt");
+    expect(rt).toHaveTextContent("か");
   });
 
   it("applies ruby to the area heading, card title, and area label, but not the card link", async () => {

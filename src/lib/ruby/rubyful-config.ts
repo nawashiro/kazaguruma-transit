@@ -50,6 +50,10 @@ export const CUSTOM_READINGS: Record<string, string> = {
   町字: "ちょうじ",
   "10月": "じゅうがつ",
   "25日": "にじゅうごにち",
+  支払方法: "しはらいほうほう",
+  支払い: "しはらい",
+  区内中: "くないじゅう",
+  街区: "がいく",
 };
 
 export function buildRubyfulOptions(defaultDisplay: boolean) {

@@ -37,7 +37,7 @@ function SelectedLocationWarnings({ location }: { location: Location }) {
   if (isOutsideServiceArea(location)) {
     return (
       <>
-        <span className="badge badge-lg whitespace-nowrap badge-neutral">
+        <span className="badge badge-lg whitespace-nowrap badge-neutral ruby-text">
           {OUTSIDE_SERVICE_AREA_WARNING.badge}
         </span>
         <span role="alert" className="mt-1 block text-base">

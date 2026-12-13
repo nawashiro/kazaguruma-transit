@@ -108,7 +108,7 @@ export function EvaluationComponent({
       >
         {currentPost.busStopTag && (
           <div className="mb-3">
-            <span className="badge badge-primary badge-md">
+            <span className="badge badge-primary badge-md ruby-text">
               {currentPost.busStopTag}
             </span>
           </div>

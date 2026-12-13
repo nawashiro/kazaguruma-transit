@@ -29,8 +29,8 @@ export function WalkWarning({ walkMeters }: { walkMeters?: number }) {
     <span
       className={
         level === "tooFar"
-          ? "badge badge-lg whitespace-nowrap badge-neutral"
-          : "badge badge-lg whitespace-nowrap badge-warning"
+          ? "badge badge-lg whitespace-nowrap badge-neutral ruby-text"
+          : "badge badge-lg whitespace-nowrap badge-warning ruby-text"
       }
     >
       {WALK_WARNING_LABEL[level]}
@@ -51,7 +51,7 @@ function ObstacleWarning({
 }) {
   return (
     <>
-      <span className="badge badge-lg shrink-0 whitespace-nowrap badge-warning">
+      <span className="badge badge-lg shrink-0 whitespace-nowrap badge-warning ruby-text">
         {badge}
       </span>
       <span>{description}</span>

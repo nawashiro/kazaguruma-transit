@@ -130,7 +130,7 @@ export default function DiscussionsPage() {
                                   discussion.moderators.some(
                                     (m) => m.pubkey === user.pubkey
                                   )) && (
-                                  <p className="badge badge-primary badge-md">参加中</p>
+                                  <p className="badge badge-primary badge-md ruby-text">参加中</p>
                                 )}
                                 <p className="text-base">
                                   {discussion.moderators.length + 1}

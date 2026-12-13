@@ -346,7 +346,7 @@ export default function PostApprovalPage() {
                             <div className="flex-1">
                               {post.busStopTag && (
                                 <div className="mb-2">
-                                  <span className="badge badge-outline badge-md">
+                                  <span className="badge badge-outline badge-md ruby-text">
                                     {post.busStopTag}
                                   </span>
                                 </div>
@@ -421,7 +421,7 @@ export default function PostApprovalPage() {
                             <div className="flex-1">
                               {post.busStopTag && (
                                 <div className="mb-2">
-                                  <span className="badge badge-outline badge-md">
+                                  <span className="badge badge-outline badge-md ruby-text">
                                     {post.busStopTag}
                                   </span>
                                 </div>

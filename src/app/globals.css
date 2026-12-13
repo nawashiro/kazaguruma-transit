@@ -177,12 +177,9 @@ rt {
   top: -0.3em;
 }
 
-.badge:has(ruby) {
-  height: auto;
-}
-
-.badge:has(.hidden) {
-  height: var(--size);
+.badge rt,
+.btn rt {
+  color: var(--color-base-content);
 }
 
 .btn:has(ruby) {

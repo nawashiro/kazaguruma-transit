@@ -25,14 +25,16 @@
 
 ## 5. 状態バッジと操作ボタンへのルビ
 
-- [x] 5.1 `BarrierAccessibility.test.tsx` を、状態バッジの文字と参照リンクのラベルが `ruby-text` を持ち、バッジ本体とリンク本体は持たない契約へ書き換える。`page.visual-contract.test.tsx` に営業状態バッジが `ruby-text` を持ち、「ここへ行く」「編集する」のラベルが `ruby-text` を持つ契約を足す。`ruby-accessibility-contract.test.ts` に `.badge:has(ruby)` の高さ自動と、ルビOFF時の高さ復帰のCSS契約を足す。対象テストを実行して RED を確かめる。
-- [x] 5.2 `globals.css` に `.badge:has(ruby)` と `.badge:has(.hidden)` を足す。`WheelchairStatusBadge` の状態文字、営業状態のバッジ、`DestinationLink`・`EditLocationLink`・車いす情報の参照リンクのラベルに `ruby-text` を付ける。5.1 のテストを GREEN にする。
-- [x] 5.3 `DATA_STATE_DIR=.jest/state NODE_ENV=test npx jest --selectProjects unit --runTestsByPath src/components/features/__tests__/BarrierAccessibility.test.tsx "src/app/locations/location-detail/[id]/__tests__/page.visual-contract.test.tsx" src/app/__tests__/ruby-accessibility-contract.test.ts` を実行し、`npx eslint src/components/features/BarrierAccessibility.tsx "src/app/locations/location-detail/[id]/page.tsx"` と `npm run typecheck` が通ることを確かめる。
+- [x] 5.1 `BarrierAccessibility.test.tsx` を、状態バッジの文字と参照リンクのラベルが `ruby-text` を持ち、バッジ本体とリンク本体は持たない契約へ書き換える。`page.visual-contract.test.tsx` に営業状態バッジが `ruby-text` を持ち、「ここへ行く」「編集する」のラベルが `ruby-text` を持つ契約を足す。対象テストを実行して RED を確かめる。
+- [x] 5.2 `WheelchairStatusBadge` の状態文字、営業状態のバッジ、`DestinationLink`・`EditLocationLink`・車いす情報の参照リンクのラベルに `ruby-text` を付ける。バッジの高さを変えるCSSは足さない。5.1 のテストを GREEN にする。
+- [x] 5.3 `DATA_STATE_DIR=.jest/state NODE_ENV=test npx jest --selectProjects unit --runTestsByPath src/components/features/__tests__/BarrierAccessibility.test.tsx "src/app/locations/location-detail/[id]/__tests__/page.visual-contract.test.tsx"` を実行し、`npx eslint src/components/features/BarrierAccessibility.tsx "src/app/locations/location-detail/[id]/page.tsx"` と `npm run typecheck` が通ることを確かめる。
+- [x] 5.4 バッジとボタンのルビが白背景で白くならないよう、`.badge rt` と `.btn rt` の色を本文色にし、CSS契約テストと実レンダリングでコントラストを確かめる。
 
 ## 6. 統合確認
 
 - [x] 6.1 `npm test` を実行し、単体・サーバーの全テストが通ることを確かめる。
 - [x] 6.2 `openspec validate add-custom-reading-dictionary --strict` を実行し、仕様差分とタスクの形式に指摘がないことを確かめる。
+- [x] 6.3 ローカルのNext.jsを起動し、Puppeteerで場所詳細・場所一覧・施設選択・住所候補をルビONで開き、バッジ・ボタン・カードの実レンダリングを確認する。バッジからルビがはみ出しても文字が欠けず、注釈のコントラストが保たれることを確かめる。
 
 ## Workflow follow-up
 

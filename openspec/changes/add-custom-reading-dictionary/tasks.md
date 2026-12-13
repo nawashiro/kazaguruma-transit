@@ -30,13 +30,19 @@
 - [x] 5.3 `DATA_STATE_DIR=.jest/state NODE_ENV=test npx jest --selectProjects unit --runTestsByPath src/components/features/__tests__/BarrierAccessibility.test.tsx "src/app/locations/location-detail/[id]/__tests__/page.visual-contract.test.tsx"` を実行し、`npx eslint src/components/features/BarrierAccessibility.tsx "src/app/locations/location-detail/[id]/page.tsx"` と `npm run typecheck` が通ることを確かめる。
 - [x] 5.4 バッジとボタンのルビが白背景で白くならないよう、`.badge rt` と `.btn rt` の色を本文色にし、CSS契約テストと実レンダリングでコントラストを確かめる。
 
-## 6. 統合確認
+## 6. サイト情報ページの辞書とカードの2列化
 
-- [x] 6.1 `npm test` を実行し、単体・サーバーの全テストが通ることを確かめる。
-- [x] 6.2 `openspec validate add-custom-reading-dictionary --strict` を実行し、仕様差分とタスクの形式に指摘がないことを確かめる。
-- [x] 6.3 ローカルのNext.jsを起動し、Puppeteerで場所詳細・場所一覧・施設選択・住所候補をルビONで開き、バッジ・ボタン・カードの実レンダリングを確認する。バッジからルビがはみ出しても文字が欠けず、注釈のコントラストが保たれることを確かめる。
+- [x] 6.1 `rubyful-config.test.ts` に「風ぐるま」「低床」「前払い」「スロープ板」「町名」「並べ替え」「町字」「10月」「25日」の読みを足す。`page.visual-contract.test.tsx` のグリッド契約を `lg:grid-cols-2` に変える。対象テストを実行して RED を確かめる。
+- [x] 6.2 `CUSTOM_READINGS` に9語を加え、場所一覧のグリッドを `lg:grid-cols-2` にする。6.1 のテストを GREEN にする。
+- [x] 6.3 `DATA_STATE_DIR=.jest/state NODE_ENV=test npx jest --selectProjects unit --runTestsByPath src/lib/ruby/__tests__/rubyful-config.test.ts "src/app/locations/[category-id]/__tests__/page.visual-contract.test.tsx"` を実行し、Puppeteerで `/beginners-guide`・`/usage`・`/award`・`/license`・`/locations/1304` をルビONで開いて、追加した語の読みと2列のカードを確認する。
+
+## 7. 統合確認
+
+- [x] 7.1 `npm test` を実行し、単体・サーバーの全テストが通ることを確かめる。
+- [x] 7.2 `openspec validate add-custom-reading-dictionary --strict` を実行し、仕様差分とタスクの形式に指摘がないことを確かめる。
+- [x] 7.3 ローカルのNext.jsを起動し、Puppeteerで場所詳細・場所一覧・施設選択・住所候補をルビONで開き、バッジ・ボタン・カードの実レンダリングを確認する。バッジからルビがはみ出しても文字が欠けず、注釈のコントラストが保たれることを確かめる。
 
 ## Workflow follow-up
 
-- デプロイ後、ルビONで場所詳細（千代田区神保町出張所・区民館）、結果ページの施設名（和泉橋出張所）、コミュニティによるアドバイスのバス停名（神田神保町一丁目）を開き、読みと行の崩れを確認する。パンくずの施設名ラベルが1行のままで、語間に隙間が入らないことも確認する。場所一覧のカード、施設選択、住所候補で、画像・アイコン・状態バッジがルビONでも残ることを確認する。
+- デプロイ後、ルビONで場所詳細（千代田区神保町出張所・区民館）、結果ページの施設名（和泉橋出張所）、コミュニティによるアドバイスのバス停名（神田神保町一丁目）を開き、読みと行の崩れを確認する。パンくずの施設名ラベルが1行のままで、語間に隙間が入らないことも確認する。場所一覧のカード、施設選択、住所候補で、画像・アイコン・状態バッジがルビONでも残ることを確認する。案内ページと受賞ページで、風ぐるま・低床・前払い・スロープ板・町名・並べ替え・町字・日付の読みを確認する。
 - レビュー後に変更をアーカイブし、`ruby-readings` の新規仕様と `location-ui`・`route-search-results`・`route-search-form`・`breadcrumb-navigation` の差分が main spec へ反映されたことを確かめる。

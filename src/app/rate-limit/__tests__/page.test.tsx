@@ -11,6 +11,13 @@ type RateLimitPageModule = {
   metadata: { title: string };
 };
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 const publicPageModulePath = ["..", "page"].join("/");
 
 function isMissingPublicPageModule(error: unknown): boolean {
@@ -79,9 +86,14 @@ describe("/rate-limit public page contract (T032)", () => {
         name: "リクエスト制限に達しました",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/1時間.*600/)).toBeInTheDocument();
-    expect(screen.getByText(/1時間待/)).toBeInTheDocument();
-    expect(screen.getByText(/ブラウザを閉じても/)).toBeInTheDocument();
+    const [limitText, waitText, persistenceText] = Array.from(
+      screen
+        .getByRole("region", { name: "リクエスト制限の説明" })
+        .querySelectorAll("p"),
+    );
+    expect(baseText(limitText)).toMatch(/1時間.*600/);
+    expect(baseText(waitText)).toMatch(/1時間待/);
+    expect(baseText(persistenceText)).toMatch(/ブラウザを閉じても/);
 
     const returnLink = screen.getByRole("link");
     expect(returnLink).toHaveAccessibleName();

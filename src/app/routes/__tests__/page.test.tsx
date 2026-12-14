@@ -13,6 +13,35 @@ function success(name = "サーバー路線") {
   return { status: "success" as const, query, routeInfo: createRouteResultViewModel({ journeys: [{ from: "始発", to: "終点", departure: "09:30", arrival: "10:00", duration: 30, transfers: 0, route: name }], stops: [] }, query.origin, query.destination) };
 }
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
+function plainServerText(html: string): string {
+  return html
+    .replace(/<rt\b[^>]*>[\s\S]*?<\/rt>/gi, "")
+    .replace(/<[^>]+>/g, "");
+}
+
+function deepestElementByBaseText(
+  root: ParentNode,
+  selector: string,
+  text: string,
+): Element {
+  const elements = Array.from(root.querySelectorAll(selector)).filter(
+    (element) => baseText(element).trim() === text,
+  );
+  const leaves = elements.filter(
+    (element) =>
+      !elements.some((other) => other !== element && element.contains(other)),
+  );
+  expect(leaves).toHaveLength(1);
+  return leaves[0]!;
+}
+
 function successWithPlaces() {
   return {
     ...success(),
@@ -40,7 +69,7 @@ describe("RoutesPage server HTML", () => {
       (candidate) => candidate.getAttribute("href") === "/",
     );
     expect(topLink).toHaveAccessibleName("トップ");
-    expect(nav.querySelector('[aria-current="page"]')).toHaveTextContent("経路検索結果");
+    expect(baseText(nav.querySelector('[aria-current="page"]'))).toBe("経路検索結果");
     expect(nav).not.toHaveClass("ruby-text");
     for (const anchor of Array.from(nav.querySelectorAll("a"))) {
       expect(anchor).not.toHaveClass("inline-flex");
@@ -60,13 +89,13 @@ describe("RoutesPage server HTML", () => {
   it("条件不正・検索失敗はサーバーのエラーと戻るリンクを表示する", async () => {
     jest.mocked(searchRoutes).mockResolvedValue({ status: "error", message: "検索条件が正しくありません" });
     render(await RoutesPage({ searchParams: Promise.resolve({}) }));
-    expect(screen.getByRole("alert")).toHaveTextContent("検索条件");
+    expect(baseText(screen.getByRole("alert"))).toContain("検索条件");
     expect(screen.getByRole("navigation", { name: "パンくずリスト" })).toBeInTheDocument();
   });
   it("経路なしもHTML表示し出力操作は付けない", async () => {
     jest.mocked(searchRoutes).mockResolvedValue({ status: "success", query, routeInfo: createRouteResultViewModel(undefined, query.origin, query.destination) });
     render(await RoutesPage({ searchParams: Promise.resolve({}) }));
-    expect(screen.getByText("ルートが見つかりません")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "ルートが見つかりません" })).toBeInTheDocument();
     expect(screen.queryByTestId("actions")).toBeNull();
   });
   it("地点行の住所をサーバーHTMLに含め、役割の語は画面の文字にしない", async () => {
@@ -76,8 +105,9 @@ describe("RoutesPage server HTML", () => {
       await RoutesPage({ searchParams: Promise.resolve({}) }),
     );
 
-    expect(html).toContain("千代田区麹町1丁目3番");
-    expect(html).toContain("千代田区九段南1丁目2番");
+    const text = plainServerText(html);
+    expect(text).toContain("千代田区麹町1丁目3番");
+    expect(text).toContain("千代田区九段南1丁目2番");
     expect(html).toContain('class="sr-only"');
     expect(html).toContain("出発地 ");
   });
@@ -98,10 +128,15 @@ describe("RoutesPage server HTML", () => {
 
     render(await RoutesPage({ searchParams: Promise.resolve({}) }));
 
-    expect(screen.getByText("神田警察署")).not.toHaveClass("ruby-text");
-    expect(screen.getByText(/千代田区神田錦町三丁目10番/u)).toHaveClass(
-      "ruby-text",
+    const label = deepestElementByBaseText(document, "span", "神田警察署");
+    const address = deepestElementByBaseText(
+      document,
+      "span",
+      "千代田区神田錦町三丁目10番",
     );
+
+    expect(label.querySelector("ruby")).toBeNull();
+    expect(address.querySelector("ruby")).not.toBeNull();
   });
   it("施設情報の見出しは、OSM要素の名前をルビ対象にせず、施設データの施設名をルビ対象にする", async () => {
     const base = success();
@@ -114,8 +149,10 @@ describe("RoutesPage server HTML", () => {
     const osm = render(await RoutesPage({ searchParams: Promise.resolve({}) }));
 
     expect(
-      screen.getByRole("heading", { level: 2, name: "神田警察署" }),
-    ).not.toHaveClass("ruby-text");
+      screen.getByRole("heading", { level: 2, name: "神田警察署" }).querySelector(
+        "ruby",
+      ),
+    ).toBeNull();
     osm.unmount();
 
     jest.mocked(searchRoutes).mockResolvedValue({
@@ -134,8 +171,10 @@ describe("RoutesPage server HTML", () => {
     render(await RoutesPage({ searchParams: Promise.resolve({}) }));
 
     expect(
-      screen.getByRole("heading", { level: 2, name: "千代田区役所" }),
-    ).toHaveClass("ruby-text");
+      screen.getByRole("heading", { level: 2, name: "千代田区役所" }).querySelector(
+        "ruby",
+      ),
+    ).not.toBeNull();
   });
   it("施設IDの目的地は経路の下に施設情報としてHTMLへ含める", async () => {
     jest.mocked(searchRoutes).mockResolvedValue({
@@ -155,9 +194,10 @@ describe("RoutesPage server HTML", () => {
       await RoutesPage({ searchParams: Promise.resolve({}) }),
     );
 
-    expect(html).toContain("千代田区役所");
-    expect(html).toContain("車いす情報");
-    expect(html.indexOf("車いす情報")).toBeGreaterThan(html.indexOf("始発"));
+    const text = plainServerText(html);
+    expect(text).toContain("千代田区役所");
+    expect(text).toContain("車いす情報");
+    expect(text.indexOf("車いす情報")).toBeGreaterThan(text.indexOf("始発"));
   });
   it("制限時はredirectを検索エラーとして捕捉しない", async () => {
     jest.mocked(searchRoutes).mockResolvedValue({ status: "limited" });

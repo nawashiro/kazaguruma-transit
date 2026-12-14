@@ -5,6 +5,7 @@ import { CircleCheck, ThumbsDown, ThumbsUp } from "lucide-react";
 import type { PostWithStats } from "@/types/discussion";
 import { shuffleArray, filterUnevaluatedPosts } from "@/lib/nostr/nostr-utils";
 import { logger } from "@/utils/logger";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface EvaluationComponentProps {
   posts: PostWithStats[];
@@ -51,15 +52,15 @@ export function EvaluationComponent({
 
   if (limitedPosts.length === 0) {
     return (
-      <div className="py-8 ruby-text">
-        <CircleCheck className="h-12 w-12 text-gray-400" aria-hidden="true" />
+      <div className="py-8">
+        <RubyText><CircleCheck className="h-12 w-12 text-gray-400" aria-hidden="true" />
         <h3 className="mt-4 text-lg font-medium text-gray-900 dark:text-gray-100">
           評価可能な投稿がありません
         </h3>
         <p className="mt-2 text-base text-base-content">
           すべての投稿を評価済みか、承認された投稿がありません。
         </p>
-      </div>
+      </RubyText></div>
     );
   }
 
@@ -74,15 +75,15 @@ export function EvaluationComponent({
 
   if (!currentPost) {
     return (
-      <div className="py-8 ruby-text">
-        <CircleCheck className="h-12 w-12 text-green-400" aria-hidden="true" />
+      <div className="py-8">
+        <RubyText><CircleCheck className="h-12 w-12 text-green-400" aria-hidden="true" />
         <h3 className="mt-4 text-lg font-medium text-gray-900 dark:text-gray-100">
           評価完了
         </h3>
         <p className="mt-2 text-base text-base-content">
           すべての投稿の評価が完了しました。
         </p>
-      </div>
+      </RubyText></div>
     );
   }
 
@@ -94,9 +95,9 @@ export function EvaluationComponent({
       aria-labelledby="evaluation-title"
     >
       <div className="flex justify-between items-center">
-        <h2 id="evaluation-title" className="text-xl font-bold ruby-text">
-          {title}
-        </h2>
+        <h2 id="evaluation-title" className="text-xl font-bold">
+          <RubyText>{title}
+        </RubyText></h2>
       </div>
       <div id="current-post-label" className="sr-only">
         現在評価中の投稿
@@ -108,7 +109,7 @@ export function EvaluationComponent({
       >
         {currentPost.busStopTag && (
           <div className="mb-3">
-            <span className="badge badge-primary badge-md"><span className="ruby-text">{currentPost.busStopTag}</span></span>
+            <span className="badge badge-primary badge-md"><RubyText>{currentPost.busStopTag}</RubyText></span>
           </div>
         )}
 
@@ -145,10 +146,10 @@ export function EvaluationComponent({
             aria-hidden="true"
           />
           <span
-            className={`ruby-text ${evaluatingPost === currentPost.id ? "sr-only" : ""}`}
+            className={` ${evaluatingPost === currentPost.id ? "sr-only" : ""}`}
           >
-            はい
-          </span>
+            <RubyText>はい
+          </RubyText></span>
         </button>
         <button
           onClick={() => handleEvaluate(currentPost.id, "-")}
@@ -162,10 +163,10 @@ export function EvaluationComponent({
             aria-hidden="true"
           />
           <span
-            className={`ruby-text ${evaluatingPost === currentPost.id ? "sr-only" : ""}`}
+            className={` ${evaluatingPost === currentPost.id ? "sr-only" : ""}`}
           >
-            いいえ
-          </span>
+            <RubyText>いいえ
+          </RubyText></span>
         </button>
       </div>
 

@@ -1,14 +1,14 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import React from "react";
-import Button, { ButtonLabel } from "../Button";
+import Button from "../Button";
+import Ruby from "@/lib/ruby/Ruby";
 
-function replaceRubyTargets(container: HTMLElement) {
-  // Rubyful v2 (t=20250507022654) replaces innerHTML and names ruby nodes with readings.
-  container.querySelectorAll(".ruby-text").forEach((target) => {
-    const text = target.textContent;
-    target.innerHTML = `<ruby aria-label="よみ" role="text">${text}<rt class="rubyful-rt" aria-hidden="true">よみ</rt></ruby>`;
-  });
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
 }
 
 describe("Button", () => {
@@ -44,7 +44,6 @@ describe("Button", () => {
     const button = screen.getByTestId("test-button");
     expect(button).toBeDisabled();
 
-    // 無効状態ではクリックイベントが発火しないことを確認
     fireEvent.click(button);
     expect(mockOnClick).not.toHaveBeenCalled();
   });
@@ -58,11 +57,7 @@ describe("Button", () => {
 
     const button = screen.getByTestId("test-button");
     expect(button).toBeDisabled();
-
-    // ローディング状態のアクセシビリティ
     expect(button).toHaveAttribute("aria-busy", "true");
-
-    // 色コントラストを損なうopacityに依存せず、操作不能状態を示す
     expect(button).not.toHaveClass("opacity-70");
     expect(button).toHaveClass("cursor-not-allowed");
   });
@@ -74,23 +69,17 @@ describe("Button", () => {
       </Button>
     );
 
-    const button = screen.getByTestId("test-button");
-    expect(button).toHaveClass("w-full");
+    expect(screen.getByTestId("test-button")).toHaveClass("w-full");
   });
 
   it("カスタムクラス名が適用されること", () => {
     render(
-      <Button
-        onClick={mockOnClick}
-        className="flex-1"
-        testId="test-button"
-      >
+      <Button onClick={mockOnClick} className="flex-1" testId="test-button">
         カスタムボタン
       </Button>
     );
 
-    const button = screen.getByTestId("test-button");
-    expect(button).toHaveClass("flex-1");
+    expect(screen.getByTestId("test-button")).toHaveClass("flex-1");
   });
 
   it("型にないclassNameは受け付けない", () => {
@@ -123,8 +112,7 @@ describe("Button", () => {
       </Button>
     );
 
-    const button = screen.getByTestId("test-button");
-    expect(button).toHaveAttribute("type", "submit");
+    expect(screen.getByTestId("test-button")).toHaveAttribute("type", "submit");
   });
 
   it("アクセシビリティのためのタッチターゲットサイズが確保されていること", () => {
@@ -139,7 +127,7 @@ describe("Button", () => {
     expect(button).toHaveClass("min-w-[44px]");
   });
 
-  it("操作とアイコンをルビ置換の外に保つこと", () => {
+  it("文字の子を1つのインライン要素のルビとして組むこと", () => {
     render(
       <Button testId="test-button">
         内容
@@ -154,20 +142,19 @@ describe("Button", () => {
       "gap-0",
     );
     expect(button).not.toHaveClass("ruby-text");
-    expect(button.querySelector("span.ruby-text")).toHaveTextContent("内容");
+    expect(button.querySelectorAll(":scope > span")).toHaveLength(1);
+    expect(button.querySelector("span ruby")).toHaveTextContent("内容");
+    expect(button.querySelector("span rt")).toHaveTextContent("ないよう");
+    expect(button).toHaveAccessibleName("内容");
   });
 
-  it("ルビ置換後もアイコン、可変ラベル、無効状態とクリックを更新できること", () => {
+  it("アイコン、可変ラベル、無効状態とクリックを更新できること", () => {
     const view = render(
       <Button onClick={mockOnClick}>
         <svg aria-hidden="true" data-testid="icon" className="visible" />
         確認
       </Button>
     );
-    // Rubyful v2 (t=20250507022654) replaces each target's innerHTML.
-    view.container.querySelectorAll(".ruby-text").forEach((target) => {
-      target.innerHTML = target.innerHTML.replace("確認", '<ruby aria-label="かくにん" role="text">確認<rt class="rubyful-rt" aria-hidden="true">かくにん</rt></ruby>');
-    });
     fireEvent.click(screen.getByRole("button", { name: "確認" }));
     expect(mockOnClick).toHaveBeenCalledTimes(1);
 
@@ -185,58 +172,54 @@ describe("Button", () => {
     view.unmount();
   });
 
-  it("入れ子とfragmentの全文をルビ変換し、名前を一部で上書きしないこと", () => {
+  it("入れ子とfragmentの文字をルビにし、名前を一部で上書きしないこと", () => {
     const view = render(
       <Button>削除 <strong><><span>施設名</span>{0}</></strong></Button>
     );
-    const button = screen.getByRole("button", { name: "削除 施設名 0" });
+    const button = screen.getByRole("button", { name: "削除 施設名0" });
+
     expect(button).not.toHaveAttribute("aria-label");
-    expect([...button.querySelectorAll(".ruby-text")].map((node) => node.textContent))
-      .toEqual(["削除 ", "施設名", "0"]);
-    replaceRubyTargets(view.container);
-    expect(button).toHaveAccessibleName("削除 施設名 0");
-    expect(button.querySelector("strong span.ruby-text ruby")).toBeInTheDocument();
+    expect([...button.querySelectorAll("span > ruby")].map((node) => baseText(node)))
+      .toEqual(["削除", "施設"]);
+    expect(button).toHaveAccessibleName("削除 施設名0");
     view.unmount();
   });
 
-  it("独自コンポーネントを解析せず、明示したラベル境界だけを変換すること", () => {
+  it("独自コンポーネントの中の文字を組まず、そのコンポーネントのRubyを使うこと", () => {
     function Facility({ name }: { name: string }) {
-      return <strong><ButtonLabel>{name}</ButtonLabel></strong>;
+      return <strong><Ruby text={name} /></strong>;
     }
     function PlainLabel() {
-      return <span>詳細</span>;
+      return <span>かながな</span>;
     }
     const view = render(<Button>削除 <Facility name="施設名" /><PlainLabel /></Button>);
-    const button = screen.getByRole("button", { name: "削除 施設名 詳細" });
-    expect(button).not.toHaveAttribute("aria-label");
-    expect(button.querySelectorAll(".ruby-text")).toHaveLength(2);
-    replaceRubyTargets(view.container);
-    expect(button).toHaveAccessibleName("削除 施設名 詳細");
+    const button = screen.getByRole("button", { name: "削除 施設名 かながな" });
+
+    expect(baseText(button.querySelector("strong"))).toBe("施設名");
+    expect(button.querySelector("strong ruby rt")).toHaveTextContent("しせつ");
+    expect(button.querySelector("strong + span ruby")).toBeNull();
     view.rerender(<Button>削除 <Facility name="別の施設" /><PlainLabel /></Button>);
-    expect(button).toHaveAccessibleName("削除 別の施設 詳細");
-    expect(button.querySelector("strong .ruby-text")).toHaveTextContent("別の施設");
+    expect(button).toHaveAccessibleName("削除 別の施設 かながな");
+    expect(baseText(button.querySelector("strong"))).toBe("別の施設");
     view.unmount();
   });
 
-  it("ルビ切替後も入れ子ラベルとアイコンを置換せず状態を更新できること", () => {
+  it("再描画しても入れ子のラベルとアイコンを保つこと", () => {
     const content = (name: string, hidden: boolean) => (
       <Button onClick={mockOnClick} loading={hidden}>
-        <><svg aria-hidden="true" data-testid="nested-icon" className={hidden ? "hidden" : "visible"}><path d="M0 0" /></svg>
-          <span><strong>{name}</strong></span></>
+        <>
+          <svg aria-hidden="true" data-testid="nested-icon" className={hidden ? "hidden" : "visible"}>
+            <path d="M0 0" />
+          </svg>
+          <span><strong>{name}</strong></span>
+        </>
       </Button>
     );
     const view = render(content("確認", false));
     const icon = screen.getByTestId("nested-icon");
     const path = icon.querySelector("path");
     const button = screen.getByRole("button", { name: "確認" });
-    for (let i = 0; i < 2; i++) {
-      replaceRubyTargets(view.container);
-      expect(button).toHaveAccessibleName("確認");
-      view.container.querySelectorAll(".ruby-text").forEach((target) => {
-        target.textContent = "確認";
-      });
-    }
-    replaceRubyTargets(view.container);
+
     fireEvent.click(button);
     expect(mockOnClick).toHaveBeenCalledTimes(1);
     view.rerender(content("処理中", true));
@@ -245,18 +228,17 @@ describe("Button", () => {
     expect(screen.getByTestId("nested-icon")).toBe(icon);
     expect(icon.querySelector("path")).toBe(path);
     expect(icon).toHaveClass("hidden");
-    replaceRubyTargets(view.container);
     view.rerender(content("完了", false));
     expect(button).toHaveAccessibleName("完了");
-    expect(button.querySelector(".ruby-text")).toHaveTextContent("完了");
+    expect(button.querySelector("ruby")).toHaveTextContent("完了");
     fireEvent.click(button);
     expect(mockOnClick).toHaveBeenCalledTimes(2);
     view.unmount();
   });
 
-  it("明示したボタン名をルビ変換後も優先すること", () => {
-    const view = render(<Button aria-label="施設を削除">削除 <strong>施設名</strong></Button>);
-    replaceRubyTargets(view.container);
+  it("明示したボタン名をルビより優先すること", () => {
+    render(<Button aria-label="施設を削除">削除 <strong>施設名</strong></Button>);
+
     expect(screen.getByRole("button")).toHaveAccessibleName("施設を削除");
   });
 
@@ -267,8 +249,7 @@ describe("Button", () => {
       </Button>
     );
 
-    const button = screen.getByTestId("test-button");
-    expect(button.id).toBe("");
+    expect(screen.getByTestId("test-button").id).toBe("");
   });
 
   it("アイコンのみのボタンで警告に依存しないこと", () => {
@@ -303,7 +284,6 @@ describe("Button", () => {
       </Button>
     );
 
-    const button = screen.getByTestId("test-button");
-    expect(button).toHaveClass("leading-relaxed");
+    expect(screen.getByTestId("test-button")).toHaveClass("leading-relaxed");
   });
 });

@@ -49,7 +49,9 @@
     "update-walk-network": "tsx scripts/update-walk-network.ts",
     "postinstall": "prisma generate",
     "prepare-data": "tsx scripts/prepare-data.ts && tsx scripts/prepare-print-fonts.ts",
-    "prepare-print-fonts": "tsx scripts/prepare-print-fonts.ts"
+    "prepare-print-fonts": "tsx scripts/prepare-print-fonts.ts",
+    "readings:generate": "tsx scripts/generate-ruby-readings.ts",
+    "readings:report": "tsx scripts/report-ruby-readings.ts"
   },
   "dependencies": {
     "@nostr-dev-kit/ndk": "latest",
@@ -97,6 +99,7 @@
     "jest": "^29.7.0",
     "jest-environment-jsdom": "^29.7.0",
     "jest-fetch-mock": "^3.0.3",
+    "kuromojin": "^3.1.0",
     "lighthouse": "^13.4.1",
     "postcss": "^8.5.28",
     "puppeteer": "^25.19.0",

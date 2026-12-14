@@ -5,6 +5,13 @@ import { track } from "@/lib/analytics/tracking";
 
 jest.mock("@/lib/analytics/tracking", () => ({ track: jest.fn() }));
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 // モックデータ
 const mockOriginStop = {
   stopId: "origin123",
@@ -254,7 +261,7 @@ describe("RoutePdfExport", () => {
     // エラー表示に余分な操作を追加せず、再試行は本来の操作から行える。
     await waitFor(() => {
       const alert = screen.getByRole("alert");
-      expect(alert).toHaveTextContent(
+      expect(baseText(alert)).toContain(
         "PDF生成エラー: サーバーエラーが発生しました"
       );
       expect(alert).toHaveClass(

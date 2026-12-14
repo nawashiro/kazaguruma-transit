@@ -42,6 +42,8 @@ export interface PdfPlaceDisplay {
   label: string;
   /** 主表示と別に示す住所。 */
   address?: string;
+  /** 主表示が地点索引（OSM）から得た名前か。読みを保証できないため、ルビを振らない。 */
+  labelFromLocationIndex?: boolean;
 }
 
 export interface GeneratePdfRequest {

@@ -8,6 +8,7 @@ import type { RoutePlaceDisplay } from "@/lib/transit/route-place-display";
 import type { PostWithStats } from "@/types/discussion";
 import Button from "@/components/ui/Button";
 import { Download } from "lucide-react";
+import RubyText from "@/lib/ruby/RubyText";
 
 // IntegratedRouteDisplayと同様の型定義を使用
 interface StopInfo {
@@ -112,8 +113,12 @@ const RoutePdfExport: React.FC<RoutePdfExportProps> = (props) => {
           selectedDateTime: props.selectedDateTime,
           walkPaths: props.walkPaths,
           memoData: props.memoData ? Object.fromEntries(props.memoData) : undefined,
-          originPlace: props.originPlace,
-          destinationPlace: props.destinationPlace,
+          originPlace: props.originPlace
+            ? { ...props.originPlace }
+            : undefined,
+          destinationPlace: props.destinationPlace
+            ? { ...props.destinationPlace }
+            : undefined,
           originWalkMeters: props.originWalkMeters,
           destinationWalkMeters: props.destinationWalkMeters,
           originWalkHasSteps: props.originWalkHasSteps,
@@ -172,7 +177,7 @@ const RoutePdfExport: React.FC<RoutePdfExportProps> = (props) => {
           role="alert"
           className="alert alert-error alert-soft mt-4 text-base-content!"
         >
-          <p className="ruby-text">PDF生成エラー: {pdfError}</p>
+          <p><RubyText>PDF生成エラー: {pdfError}</RubyText></p>
         </div>
       )}
       <Button

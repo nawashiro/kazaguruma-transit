@@ -7,6 +7,13 @@ type InputFieldPropsWithLabel = ComponentProps<typeof InputField> & {
   label: string;
 };
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 describe("InputField", () => {
   const mockOnChange = jest.fn();
 
@@ -121,18 +128,21 @@ describe("InputField", () => {
     );
 
     const input = screen.getByTestId("test-input");
-    const description = screen.getByText("入力の説明テキスト");
+    const description =
+      input.closest(".form-control")?.querySelector("p") ?? null;
     const error = screen.getByRole("alert");
     const describedByIds =
       input.getAttribute("aria-describedby")?.split(/\s+/) ?? [];
 
-    expect(description.tagName).toBe("P");
+    expect(description).not.toBeNull();
+    expect(description?.tagName).toBe("P");
+    expect(baseText(description)).toBe("入力の説明テキスト");
     expect(describedByIds).toHaveLength(2);
     describedByIds.forEach((id) => {
       expect(id).not.toBe("");
       expect(document.getElementById(id)).not.toBeNull();
     });
-    expect(describedByIds).toContain(description.id);
+    expect(describedByIds).toContain(description?.id);
     expect(describedByIds).toContain(error.id);
   });
 
@@ -194,6 +204,8 @@ describe("InputField", () => {
 
     const input = screen.getByTestId("test-input");
     const label = screen.getByText("公開ラベル", { selector: "label" });
+    const description =
+      input.closest(".form-control")?.querySelector("p") ?? null;
     const describedByIds = input.getAttribute("aria-describedby")?.split(/\s+/) ?? [];
 
     expect(input.tagName).toBe("INPUT");
@@ -204,7 +216,8 @@ describe("InputField", () => {
       expect(id.trim()).not.toBe("");
       expect(document.getElementById(id)).not.toBeNull();
     });
-    expect(describedByIds).toContain(screen.getByText("公開説明").id);
+    expect(baseText(description)).toBe("公開説明");
+    expect(describedByIds).toContain(description?.id);
     expect(describedByIds).toContain(screen.getByRole("alert").id);
   });
 });

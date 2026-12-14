@@ -1,6 +1,13 @@
 import { render, screen } from "@testing-library/react";
 import StopTimeDisplay from "../StopTimeDisplay";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 it("時刻をテーマ本文色と背景色の組み合わせで表示する", () => {
   render(<StopTimeDisplay stopName="千代田区役所" time="09時57分" dateTime="09:57:00" />);
   const time = screen.getByText("09時57分").closest("time")!;
@@ -20,7 +27,7 @@ it("住所を主表示の隣に並べる", () => {
   );
 
   const label = document.querySelector(".break-words");
-  expect(label).toHaveTextContent("千代田区役所 千代田区九段南1丁目2番");
+  expect(baseText(label)).toBe("千代田区役所 千代田区九段南1丁目2番");
 });
 
 it("名前と住所をルビ対象にする", () => {
@@ -32,8 +39,13 @@ it("名前と住所をルビ対象にする", () => {
     />,
   );
 
-  expect(screen.getByText("千代田区役所")).toHaveClass("ruby-text");
-  expect(screen.getByText(/千代田区九段南1丁目2番/u)).toHaveClass("ruby-text");
+  const label = document.querySelector(".break-words")!;
+  const name = label.querySelector<HTMLElement>(".break-words");
+  const address = name?.nextElementSibling ?? null;
+  expect(baseText(name)).toBe("千代田区役所");
+  expect(name?.querySelector("ruby")).not.toBeNull();
+  expect(baseText(address)).toBe(" 千代田区九段南1丁目2番");
+  expect(address?.querySelector("ruby")).not.toBeNull();
 });
 
 it("rubyStopNameがfalseのときは名前だけをルビ対象から外す", () => {
@@ -46,8 +58,13 @@ it("rubyStopNameがfalseのときは名前だけをルビ対象から外す", ()
     />,
   );
 
-  expect(screen.getByText("神田警察署")).not.toHaveClass("ruby-text");
-  expect(screen.getByText(/千代田区神田錦町三丁目10番/u)).toHaveClass("ruby-text");
+  const label = document.querySelector(".break-words")!;
+  const name = label.querySelector<HTMLElement>(".break-words");
+  const address = name?.nextElementSibling ?? null;
+  expect(baseText(name)).toBe("神田警察署");
+  expect(name?.querySelector("ruby")).toBeNull();
+  expect(baseText(address)).toBe(" 千代田区神田錦町三丁目10番");
+  expect(address?.querySelector("ruby")).not.toBeNull();
 });
 
 it("役割の語を画面に表示せず、地点表記の読み上げ名にだけ加える", () => {
@@ -63,7 +80,7 @@ it("役割の語を画面に表示せず、地点表記の読み上げ名にだ�
   const hidden = document.querySelector(".sr-only");
   expect(hidden).toHaveTextContent("出発地");
   expect(
-    screen.getByRole("link", { name: "出発地 千代田区麹町1丁目3番" }),
+    screen.getByRole("link", { name: /出発地\s*千代田区麹町1丁目3番/u }),
   ).toHaveAttribute("href", "https://www.google.com/maps?q=35,139");
 });
 
@@ -86,7 +103,7 @@ it("地点表記を折り返し、時刻は折り返さない", () => {
 it("時刻を行の右端に置く", () => {
   render(<StopTimeDisplay stopName="千代田区役所" time="09時57分" />);
 
-  const row = screen.getByText("千代田区役所").closest(".flex");
+  const row = document.querySelector(".break-words")?.closest(".flex");
   if (!(row instanceof HTMLElement)) {
     throw new Error("expected the row");
   }
@@ -94,5 +111,5 @@ it("時刻を行の右端に置く", () => {
 
   expect(row).toHaveClass("w-full", "justify-between");
   expect(row.lastElementChild).toBe(time);
-  expect(screen.getByText("千代田区役所").closest("div")).toHaveClass("flex-1");
+  expect(document.querySelector(".break-words")).toHaveClass("flex-1");
 });

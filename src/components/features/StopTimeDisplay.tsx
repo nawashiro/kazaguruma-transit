@@ -1,4 +1,5 @@
 import React from "react";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface StopTimeDisplayProps {
   stopName: string;
@@ -28,11 +29,11 @@ const StopTimeDisplay: React.FC<StopTimeDisplayProps> = ({
       {roleLabel !== undefined && (
         <span className="sr-only">{`${roleLabel} `}</span>
       )}
-      <span className={rubyStopName ? "ruby-text break-words" : "break-words"}>
-        {stopName}
+      <span className="break-words">
+        {rubyStopName ? <RubyText>{stopName}</RubyText> : stopName}
       </span>
       {address !== undefined && (
-        <span className="font-normal break-words ruby-text">{` ${address}`}</span>
+        <span className="font-normal break-words"><RubyText>{` ${address}`}</RubyText></span>
       )}
     </>
   );
@@ -49,7 +50,7 @@ const StopTimeDisplay: React.FC<StopTimeDisplayProps> = ({
           place
         )}
       </div>
-      <time className="badge badge-md bg-base-200 text-base-content h-auto shrink-0 p-3 text-base" dateTime={dateTime}><span className="ruby-text">{time}</span></time>
+      <time className="badge badge-md bg-base-200 text-base-content h-auto shrink-0 p-3 text-base" dateTime={dateTime}>{time}</time>
     </div>
   );
 };

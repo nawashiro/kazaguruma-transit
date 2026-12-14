@@ -4,6 +4,13 @@ import "@testing-library/jest-dom";
 import type { DiscussionManagementModel } from "../DiscussionManagementProvider";
 import { DiscussionManagementTabLayout } from "../DiscussionManagementTabLayout";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 const usePathname = jest.fn(() => "/discussions/manage");
 const mockUseDiscussionManagement = jest.fn<DiscussionManagementModel, []>();
 let mockUserPubkey: string | null = null;
@@ -100,16 +107,21 @@ describe("DiscussionManagementTabLayout", () => {
       </DiscussionManagementTabLayout>,
     );
 
-    expect(
-      screen.getByRole("heading", { level: 1, name: "管理モデルの掲載一覧" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "意見交換を行うために自由に利用していい場所です。誰でも新しい会話を作成できます。",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("管理モデルから取得した説明")).not.toBeInTheDocument();
-    expect(screen.getByText("あなたはモデレーターです。")).toBeInTheDocument();
+    const title = screen.getByRole("heading", {
+      level: 1,
+      name: "管理モデルの掲載一覧",
+    });
+    expect(title).toBeInTheDocument();
+    const description = title.closest("header")?.querySelector("p") ?? null;
+    expect(baseText(description)).toBe(
+      "意見交換を行うために自由に利用していい場所です。誰でも新しい会話を作成できます。",
+    );
+    expect(baseText(document.body)).not.toContain(
+      "管理モデルから取得した説明",
+    );
+    expect(baseText(screen.getByRole("status"))).toContain(
+      "あなたはモデレーターです。",
+    );
     expect(screen.getByRole("tablist")).toHaveClass("tabs", "tabs-box");
     expect(screen.getByRole("tab", { name: "会話一覧" })).toHaveAttribute(
       "href",
@@ -151,8 +163,10 @@ describe("DiscussionManagementTabLayout", () => {
 
     render(<DiscussionManagementTabLayout><div>content</div></DiscussionManagementTabLayout>);
 
-    expect(screen.getByRole("status")).toHaveTextContent("会話データを読み込み中...");
-    expect(screen.queryByText("あなたはユーザーです。")).not.toBeInTheDocument();
+    expect(baseText(screen.getByRole("status"))).toContain(
+      "会話データを読み込み中...",
+    );
+    expect(baseText(document.body)).not.toContain("あなたはユーザーです。");
     expect(screen.getAllByRole("tab")).toHaveLength(3);
   });
 
@@ -168,9 +182,9 @@ describe("DiscussionManagementTabLayout", () => {
 
     render(<DiscussionManagementTabLayout><div>content</div></DiscussionManagementTabLayout>);
 
-    expect(
-      screen.getByText("一部のrelayからの取得が完了していません。表示内容は暫定です。"),
-    ).toBeInTheDocument();
+    expect(baseText(document.body)).toContain(
+      "一部のrelayからの取得が完了していません。表示内容は暫定です。",
+    );
     fireEvent.click(screen.getByRole("button", { name: "再読み込み" }));
     expect(reload).toHaveBeenCalledTimes(1);
   });
@@ -189,7 +203,9 @@ describe("DiscussionManagementTabLayout", () => {
 
     render(<DiscussionManagementTabLayout><div>content</div></DiscussionManagementTabLayout>);
 
-    expect(screen.getByRole("status")).toHaveTextContent("管理モデルの取得に失敗しました。");
+    expect(baseText(screen.getByRole("status"))).toContain(
+      "管理モデルの取得に失敗しました。",
+    );
     fireEvent.click(screen.getByRole("button", { name: "再読み込み" }));
     expect(reload).toHaveBeenCalledTimes(1);
   });

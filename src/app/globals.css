@@ -151,6 +151,17 @@ textarea:focus-visible {
   padding-bottom: max(5rem, calc(4rem + env(safe-area-inset-bottom)));
 }
 
+@media print {
+  .my-toggle {
+    display: none;
+  }
+
+  #main-content {
+    padding-bottom: 0;
+  }
+}
+
+
 /* DaisyUI's muted inactive-tab rule must not override the contrast-safe token. */
 .tabs.tabs-box>.tab.text-base-content {
   color: var(--color-base-content);
@@ -167,14 +178,23 @@ ruby {
   line-height: 2.5;
 }
 
-ruby:has(.hidden) {
+html[data-ruby="off"] ruby {
   line-height: 1.5;
+}
+
+html[data-ruby="off"] rt {
+  display: none;
 }
 
 rt {
   font-size: 0.7em;
   position: relative;
   top: -0.3em;
+}
+
+html[data-ruby="off"] .ruby-toggle-on,
+html:not([data-ruby="off"]) .ruby-toggle-off {
+  display: none;
 }
 
 .badge rt,
@@ -186,16 +206,8 @@ rt {
   padding-top: 0.5em;
 }
 
-.btn:has(.hidden) {
-  padding-top: 0;
-}
-
 .tab:has(ruby) {
   padding-top: 0.2em;
-}
-
-.tab:has(.hidden) {
-  padding-top: 0;
 }
 
 .menu li a:has(ruby) {

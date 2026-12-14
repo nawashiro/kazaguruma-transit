@@ -1,6 +1,13 @@
 import { render, screen } from "@testing-library/react";
 import Breadcrumbs, { type BreadcrumbItem } from "../Breadcrumbs";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 describe("Breadcrumbs", () => {
   const items: BreadcrumbItem[] = [
     { label: "場所一覧", href: "/locations" },
@@ -25,35 +32,41 @@ describe("Breadcrumbs", () => {
   it("最終段を現在位置として示し、リンクにしない", () => {
     render(<Breadcrumbs items={items} />);
 
-    const current = screen.getByText("千代田公園").closest(
-      "[aria-current='page']",
-    );
+    const current = document.querySelector("[aria-current='page']");
     expect(current).not.toBeNull();
+    expect(baseText(current)).toBe("千代田公園");
     expect(current?.closest("a")).toBeNull();
-    expect(screen.queryByRole("link", { name: "千代田公園" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "千代田公園" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("各ラベルを単一のspanで包み、そのspanだけをRubyfulの対象にする", () => {
+  it("各ラベルの文字にルビを組み、nav自体にはルビの対象を付けない", () => {
     render(<Breadcrumbs items={items} />);
 
     const nav = screen.getByRole("navigation", { name: "パンくずリスト" });
     expect(nav).not.toHaveClass("ruby-text");
-    expect(nav.querySelector("ruby")).toBeNull();
 
-    for (const label of ["場所一覧", "公園", "千代田公園"]) {
-      const target = screen.getByText(label);
-      expect(target.tagName).toBe("SPAN");
-      expect(target).toHaveClass("ruby-text");
-      expect(target.closest("li")?.firstElementChild).toBe(target.parentElement);
+    for (const label of ["場所一覧", "公園"]) {
+      const link = screen.getByRole("link", { name: label });
+      expect(link.querySelector("ruby")).not.toBeNull();
+      expect(link.querySelector("rt")).toHaveAttribute("aria-hidden", "true");
+      expect(baseText(link)).toBe(label);
     }
+
+    const current = document.querySelector("[aria-current='page']");
+    expect(current?.querySelector("ruby")).not.toBeNull();
+    expect(baseText(current)).toBe("千代田公園");
   });
 
   it("単一段のパンくずでも現在位置を示す", () => {
     render(<Breadcrumbs items={[{ label: "経路検索結果" }]} />);
 
-    expect(
-      screen.getByText("経路検索結果").closest("[aria-current='page']"),
-    ).not.toBeNull();
-    expect(screen.getByRole("navigation", { name: "パンくずリスト" }).querySelectorAll("li")).toHaveLength(1);
+    const nav = screen.getByRole("navigation", { name: "パンくずリスト" });
+    const current = document.querySelector("[aria-current='page']");
+
+    expect(current).not.toBeNull();
+    expect(baseText(current)).toBe("経路検索結果");
+    expect(nav.querySelectorAll("li")).toHaveLength(1);
   });
 });

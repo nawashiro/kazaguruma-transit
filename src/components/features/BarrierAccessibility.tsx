@@ -7,6 +7,7 @@ import {
   type WheelchairState,
   type WheelchairTag,
 } from "@/lib/location/wheelchair-status";
+import RubyText from "@/lib/ruby/RubyText";
 
 function WheelchairStatusBadge({ state }: { state: WheelchairState }) {
   return (
@@ -23,7 +24,7 @@ function WheelchairStatusBadge({ state }: { state: WheelchairState }) {
     >
       <Accessibility aria-hidden="true" className="size-6" />
       <span className="sr-only">車いす</span>
-      <span className="text-xl ruby-text">{state}</span>
+      <span className="text-xl"><RubyText>{state}</RubyText></span>
     </span>
   );
 }
@@ -43,10 +44,10 @@ function SectionHeading({
   return (
     <Tag
       id={id}
-      className={`mb-4 ${level === "h2" ? "text-xl font-bold" : "text-lg font-medium"} ruby-text`}
+      className={`mb-4 ${level === "h2" ? "text-xl font-bold" : "text-lg font-medium"}`}
     >
-      {children}
-    </Tag>
+      <RubyText>{children}
+    </RubyText></Tag>
   );
 }
 
@@ -68,7 +69,7 @@ export function WheelchairInfoBlock({
       </SectionHeading>
       <div className="flex flex-wrap items-center gap-2">
         <WheelchairStatusBadge state={status.state} />
-        <p className="text-base ruby-text">{status.description}</p>
+        <p className="text-base"><RubyText>{status.description}</RubyText></p>
       </div>
       <p className="mt-2">
         <a
@@ -77,10 +78,10 @@ export function WheelchairInfoBlock({
           rel="noopener noreferrer"
           className="btn btn-secondary h-auto min-h-[44px] gap-0 rounded-full px-4 whitespace-normal text-base dark:rounded-sm"
         >
-          <span className="text-base ruby-text">
-            {status.linkLabelMain}
+          <span className="text-base">
+            <RubyText>{status.linkLabelMain}
             {status.linkLabelSub}
-          </span>
+          </RubyText></span>
           <span className="sr-only">（新しいタブで開きます）</span>
         </a>
       </p>
@@ -114,7 +115,7 @@ export function BarrierInfoBlock({
               rel="noopener noreferrer"
               className="link text-base"
             >
-              <span className="ruby-text">{page.name}</span>
+              <RubyText>{page.name}</RubyText>
               <span className="sr-only">（新しいタブで開きます）</span>
             </a>
           </li>

@@ -3,6 +3,13 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import DiscussionManagePage from "../page";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 const mockUseAuth = jest.fn();
 const mockUseDiscussionMeta = jest.fn();
 const mockUseDiscussionManagement = jest.fn();
@@ -310,7 +317,7 @@ describe("DiscussionManagePage", () => {
     const status = screen.getByRole("status");
     expect(status).toHaveAttribute("aria-live", "polite");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(status).toHaveTextContent("管理モデルの取得に失敗しました。");
+    expect(baseText(status)).toContain("管理モデルの取得に失敗しました。");
     expect(status).toHaveClass(
       "alert",
       "alert-error",
@@ -347,7 +354,9 @@ describe("DiscussionManagePage", () => {
     expect(
       screen.queryByText("旧メタデータのエラーは管理画面を置き換えない。"),
     ).not.toBeInTheDocument();
-    expect(screen.getByText("新モデルで保留中の参照会話")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 3, name: "新モデルで保留中の参照会話" }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "再読み込み" })).not.toBeInTheDocument();
   });
 
@@ -356,14 +365,13 @@ describe("DiscussionManagePage", () => {
 
     await screen.findByRole("tab", { name: "承認待ちタブを開く" });
 
-    expect(
-      screen.getByText(
-        "掲載依頼を承認するにはモデレーターになる必要があります。"
-      )
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "モデレーターになる" })
-    ).toHaveAttribute(
+    const becomeModerator = screen.getByRole("link", {
+      name: "モデレーターになる",
+    });
+    expect(baseText(becomeModerator.closest("p"))).toContain(
+      "掲載依頼を承認するにはモデレーターになる必要があります。",
+    );
+    expect(becomeModerator).toHaveAttribute(
       "href",
       "/discussions/moderator#become-moderator"
     );
@@ -412,9 +420,7 @@ describe("DiscussionManagePage", () => {
 
       await screen.findByRole("tab", { name: "承認待ちタブを開く" });
       expect(
-        screen.queryByText(
-          "掲載依頼を承認するにはモデレーターになる必要があります。"
-        )
+        screen.queryByRole("link", { name: "モデレーターになる" })
       ).not.toBeInTheDocument();
     }
   );
@@ -446,12 +452,21 @@ describe("DiscussionManagePage", () => {
     render(<DiscussionManagePage />);
 
     expect(mockUseDiscussionManagement).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("新モデルで保留中の参照会話")).toBeInTheDocument();
-    expect(screen.queryByText("新モデルで承認済みの参照会話")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 3, name: "新モデルで保留中の参照会話" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", {
+        level: 3,
+        name: "新モデルで承認済みの参照会話",
+      }),
+    ).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: "承認済みタブを開く" }));
 
-    expect(screen.getByText("新モデルで承認済みの参照会話")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 3, name: "新モデルで承認済みの参照会話" }),
+    ).toBeInTheDocument();
   });
 
   it("publishes approval and sends the result to the management model action", async () => {

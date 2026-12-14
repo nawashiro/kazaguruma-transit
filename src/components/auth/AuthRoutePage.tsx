@@ -10,6 +10,7 @@ import {
 import PageHeader from "@/components/layouts/PageHeader";
 import { resolveSafeReturnTarget } from "@/lib/navigation/safe-return-target";
 import { buildLoginRoute, buildSignupRoute } from "@/lib/navigation/auth-route";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface AuthRoutePageProps {
   mode: AuthenticationMode;
@@ -46,8 +47,8 @@ export default function AuthRoutePage({ mode }: AuthRoutePageProps) {
 
         <AuthenticationForm mode={mode} onSuccess={handleSuccess} />
 
-        <p className="text-base ruby-text">
-          {isLogin ? "アカウントをお持ちでない方は" : "すでにアカウントをお持ちの方は"}{" "}
+        <p className="text-base">
+          <RubyText>{isLogin ? "アカウントをお持ちでない方は" : "すでにアカウントをお持ちの方は"}{" "}
           <Link
             href={
               returnTo !== null
@@ -62,7 +63,7 @@ export default function AuthRoutePage({ mode }: AuthRoutePageProps) {
           >
             {isLogin ? "アカウント作成" : "ログイン"}
           </Link>
-        </p>
+        </RubyText></p>
       </section>
     </div>
   );

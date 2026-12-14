@@ -25,6 +25,7 @@ import { buildLoginRoute } from "@/lib/navigation/auth-route";
 import { getCurrentRoute } from "@/lib/navigation/current-route";
 import { useSessionDraft } from "@/lib/forms/use-session-draft";
 import { POST_CONTENT_MAX_LENGTH } from "@/lib/discussion/limits";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface BusStopDiscussionProps {
   busStops: string[];
@@ -234,10 +235,10 @@ export function BusStopDiscussion({
 
       {/* Post form */}
       <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-        <h3 className="text-lg font-medium mb-4 ruby-text">利用者へのアドバイスを投稿</h3>
+        <h3 className="text-lg font-medium mb-4"><RubyText>利用者へのアドバイスを投稿</RubyText></h3>
         {streamError && (
           <div className="alert alert-error alert-soft text-base-content! mb-3" role="alert">
-            <p className="ruby-text">{streamError}</p>
+            <p><RubyText>{streamError}</RubyText></p>
           </div>
         )}
         {errors.length > 0 && (
@@ -250,16 +251,16 @@ export function BusStopDiscussion({
           </div>
         )}
         {!isStreamLoading && !streamError && postsWithStats.length === 0 && !isApprovalCheckPending && (
-          <p className="text-base text-base-content ruby-text mb-3">
-            承認済みの投稿はまだありません。
-          </p>
+          <p className="text-base text-base-content mb-3">
+            <RubyText>承認済みの投稿はまだありません。
+          </RubyText></p>
         )}
 
         {!showPreview ? (
           <div className="space-y-4">
             <div>
               <label htmlFor="post-content" className="label">
-                <span className="label-text"><span className="ruby-text">投稿内容 *</span></span>
+                <span className="label-text"><RubyText>投稿内容 *</RubyText></span>
               </label>
               <textarea
                 id="post-content"
@@ -276,14 +277,14 @@ export function BusStopDiscussion({
                 disabled={isSubmitting}
                 maxLength={POST_CONTENT_MAX_LENGTH}
               />
-              <div className="text-base-content mt-1 ruby-text">
-                <span className="ruby-text">{postForm.content.length}/{POST_CONTENT_MAX_LENGTH}文字</span>
-              </div>
+              <div className="text-base-content mt-1">
+                <RubyText><RubyText>{postForm.content.length}/{POST_CONTENT_MAX_LENGTH}文字</RubyText>
+              </RubyText></div>
             </div>
 
             <div>
               <label htmlFor="bus-stop-tag" className="label">
-                <span className="label-text"><span className="ruby-text">バス停 *</span></span>
+                <span className="label-text"><RubyText>バス停 *</RubyText></span>
               </label>
               <select
                 id="bus-stop-tag"

@@ -9,6 +9,7 @@ import {
   serializeLocationOrigin,
   type LocationCoordinates,
 } from "@/lib/location/location-origin-query";
+import RubyText from "@/lib/ruby/RubyText";
 
 const LOCATION_URL_BASE = "https://kazaguruma.invalid";
 const PERMISSION_DENIED_CODE = 1;
@@ -171,7 +172,7 @@ export default function LocationSortControls() {
           href={pathnameOnly(pathname)}
           className="btn btn-primary text-base gap-0 rounded-full dark:rounded-sm min-h-[44px] min-w-[44px] leading-relaxed font-medium inline-flex items-center justify-center flex-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           aria-current={isDistanceMode ? undefined : "page"}
-        ><span className="ruby-text">町字で並べる</span></Link>
+        ><RubyText>町字で並べる</RubyText></Link>
         <Button
           type="button"
           className="flex-1"

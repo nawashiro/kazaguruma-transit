@@ -30,7 +30,9 @@ import {
   shiftSheetTime,
   timeToMinutes,
   type GeneratePdfRequest,
+  type PdfPlaceDisplay,
 } from "./request";
+import { stripRuby, withoutRuby } from "./ruby";
 import { GLYPH_PLACEHOLDER } from "./icons";
 import { stepMarkPath } from "./step-marks";
 import { structureApi } from "./structure";
@@ -103,16 +105,18 @@ export interface RouteSheetOptions {
 
 /** 地名を得られないときに置く表記。結果ページの地点行と同じ関数で組み立てる。 */
 function placeNameOrCoordinates(
-  place: { label: string } | undefined,
+  place: PdfPlaceDisplay | undefined,
   lat: number | undefined,
   lng: number | undefined,
 ): string | undefined {
   if (place !== undefined) {
-    return place.label;
+    const plain =
+      place.labelFromLocationIndex === true || /^緯度: /.test(place.label);
+    return plain ? withoutRuby(place.label) : place.label;
   }
   return lat === undefined || lng === undefined
     ? undefined
-    : formatRoutePlaceCoordinates(lat, lng);
+    : withoutRuby(formatRoutePlaceCoordinates(lat, lng));
 }
 
 /** メモの本文を1行に収める文字数。本文の幅を14ptの和文で割った数から、省略記号の分を引く。 */
@@ -996,7 +1000,7 @@ export async function renderRouteSheet(
     lang: "ja-JP",
     displayTitle: true,
     info: {
-      Title: `乗換案内 ${originName} → ${destinationName}`,
+      Title: `乗換案内 ${stripRuby(originName)} → ${stripRuby(destinationName)}`,
       Author: "kazaguruma-transit",
     },
   });

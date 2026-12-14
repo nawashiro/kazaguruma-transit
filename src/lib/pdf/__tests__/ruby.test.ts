@@ -1,6 +1,12 @@
 /** @jest-environment node */
 
-import { RUBY_READINGS, rubySegments, stripRuby } from "../ruby";
+import { annotateRuby } from "@/lib/ruby/annotate";
+import { RUBY_OVERRIDES } from "@/lib/ruby/overrides";
+import {
+  rubySegments,
+  stripRuby,
+  withoutRuby,
+} from "../ruby";
 
 describe("rubySegments", () => {
   it("固定の文言を読みの区間へ分ける", () => {
@@ -12,10 +18,19 @@ describe("rubySegments", () => {
     );
   });
 
-  it("地名には読みを付けない。情報源の表記をそのまま置く", () => {
-    const segments = rubySegments("千代田区営東松下町住宅");
+  it("地名でも辞書の語には読みを添える", () => {
+    const readings = rubySegments("千代田区営東松下町住宅")
+      .filter((segment) => segment.ruby !== undefined)
+      .map((segment) => segment.ruby);
 
-    expect(segments.every((segment) => segment.ruby === undefined)).toBe(true);
+    expect(readings).toContain("ちよだ");
+    expect(readings).toContain("ひがしまつしたちょう");
+  });
+
+  it("目印で囲んだ区間には読みを添えない", () => {
+    const segments = rubySegments(withoutRuby("千代田区営東松下町住宅"));
+
+    expect(segments).toEqual([{ text: "千代田区営東松下町住宅" }]);
   });
 
   it("長い語を先に照合する", () => {
@@ -60,8 +75,7 @@ describe("rubySegments", () => {
     const segments = rubySegments("最寄りのバス停");
 
     expect(segments).toEqual([
-      { text: "最", ruby: "も" },
-      { text: "寄", ruby: "よ" },
+      { text: "最寄", ruby: "もよ" },
       { text: "りのバス" },
       { text: "停", ruby: "てい" },
     ]);
@@ -91,8 +105,34 @@ describe("rubySegments", () => {
     );
   });
 
+  it("数字と時刻には読みを添えない", () => {
+    expect(rubySegments("9時49分 2026年12月26日")).toEqual([
+      { text: "9時49分 2026年12月26日" },
+    ]);
+  });
+
   it("空の文は空の一覧を返す", () => {
     expect(rubySegments("")).toEqual([]);
+  });
+});
+
+describe("画面と紙面の読み", () => {
+  it.each([
+    "出発地 千代田区役所",
+    "乗車停留所 麹町出張所",
+    "最寄りのバス停",
+    "徒歩距離 道のり",
+    "区内中 街区",
+    "9時49分 2026年12月26日",
+  ])("%s の読みが画面と一致する", (text) => {
+    const web = annotateRuby(text)
+      .filter((run) => run.reading !== undefined)
+      .map((run) => [run.text, run.reading]);
+    const paper = rubySegments(text)
+      .filter((segment) => segment.ruby !== undefined)
+      .map((segment) => [segment.text, segment.ruby]);
+
+    expect(paper).toEqual(web);
   });
 });
 
@@ -101,31 +141,33 @@ describe("stripRuby", () => {
     const text = "出発地 千代田区営東松下町住宅 から 乗車 東日本銀行神田支店";
     expect(stripRuby(text)).toBe(text);
   });
+
+  it("ルビを振らない区間の目印も残さない", () => {
+    expect(stripRuby(withoutRuby("千代田区営東松下町住宅"))).toBe(
+      "千代田区営東松下町住宅",
+    );
+  });
 });
 
-describe("RUBY_READINGS", () => {
+describe("上書き辞書の区間", () => {
   it("読みはひらがなだけで書く", () => {
-    for (const [term, runs] of Object.entries(RUBY_READINGS)) {
-      expect(term).not.toBe("");
-      expect(runs.map((run) => run.text).join("")).toBe(term);
+    for (const [surface, reading] of Object.entries(RUBY_OVERRIDES)) {
+      const runs =
+        typeof reading === "string"
+          ? [{ text: surface, reading }]
+          : reading;
+      expect(runs.map((run) => run.text).join("")).toBe(surface);
       for (const run of runs) {
-        if (run.reading === undefined) {
-          continue;
-        }
+        if (run.reading === undefined) continue;
         expect(run.reading).toMatch(/^[\u3041-\u3096ー]+$/u);
       }
     }
   });
 
-  it("読みを持つ区間が1つ以上ある", () => {
-    for (const runs of Object.values(RUBY_READINGS)) {
-      expect(runs.some((run) => run.reading !== undefined)).toBe(true);
-    }
-  });
-
   it("区間は空にしない", () => {
-    for (const runs of Object.values(RUBY_READINGS)) {
-      for (const run of runs) {
+    for (const reading of Object.values(RUBY_OVERRIDES)) {
+      if (typeof reading === "string") continue;
+      for (const run of reading) {
         expect(run.text).not.toBe("");
       }
     }

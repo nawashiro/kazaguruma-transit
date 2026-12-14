@@ -10,6 +10,13 @@ jest.mock("@/lib/nostr/nostr-utils", () => ({
   hexToNpub: () => "npub1example",
 }));
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 const applicantPubkey = "a".repeat(64);
 const application = {
   id: "application-1",
@@ -47,6 +54,10 @@ describe("ModeratorManagementSection selection", () => {
         name: "あいうえお を許可対象にする",
       }),
     ).toBeVisible();
-    expect(screen.getByText("申請理由: 活動方針に共感したため")).toBeVisible();
+    const reasonParagraph = Array.from(document.querySelectorAll("p")).find(
+      (candidate) => baseText(candidate) === "申請理由: 活動方針に共感したため",
+    );
+    expect(reasonParagraph).toBeDefined();
+    expect(reasonParagraph).toBeVisible();
   });
 });

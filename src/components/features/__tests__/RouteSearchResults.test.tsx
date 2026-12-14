@@ -4,6 +4,13 @@ import { createRouteResultViewModel } from "@/lib/transit/route-result-model";
 import type { RouteDestinationFacility } from "@/types/route-facility";
 
 jest.mock("../RouteResultActions", () => function Actions() { return <button>PDF</button>; });
+
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
 const query = { origin: { lat: 35, lng: 139 }, destination: { lat: 36, lng: 140 }, time: "2026-07-18T09:30", isDeparture: true, prioritizeSpeed: false };
 
 const facility: RouteDestinationFacility = {
@@ -95,21 +102,21 @@ it("案内文の徒歩距離の上限は検索に使った優先条件の値か�
     query.destination,
   );
 
-  const { rerender } = render(
+  const { container, rerender } = render(
     <RouteSearchResults result={{ status: "success", query, routeInfo: walking }} />,
   );
-  expect(
-    screen.getByText("バス停から750m以内の地点を選んでください。"),
-  ).toBeInTheDocument();
-  expect(screen.getByText(/目的地は最寄りのバス停から徒歩939m/)).toBeInTheDocument();
+  expect(baseText(container)).toContain(
+    "バス停から750m以内の地点を選んでください。",
+  );
+  expect(baseText(container)).toContain("目的地は最寄りのバス停から徒歩939m");
 
   rerender(
     <RouteSearchResults result={{ status: "success", query, routeInfo: speedy }} />,
   );
-  expect(
-    screen.getByText("バス停から1500m以内の地点を選んでください。"),
-  ).toBeInTheDocument();
-  expect(screen.getByText(/目的地は最寄りのバス停から徒歩1600m/)).toBeInTheDocument();
+  expect(baseText(container)).toContain(
+    "バス停から1500m以内の地点を選んでください。",
+  );
+  expect(baseText(container)).toContain("目的地は最寄りのバス停から徒歩1600m");
 });
 
 it("歩いてもいいで上限を超えたときも、優先条件を変える案内は出さない", () => {
@@ -130,7 +137,7 @@ it("歩いてもいいで上限を超えたときも、優先条件を変える�
     />,
   );
 
-  expect(screen.queryByText(/優先条件を/)).not.toBeInTheDocument();
+  expect(baseText(document.body)).not.toContain("優先条件を");
 });
 
 it("階段を通る徒歩区間の警告を結果画面へ渡す", () => {
@@ -154,12 +161,15 @@ it("階段を通る徒歩区間の警告を結果画面へ渡す", () => {
     originWalkHasSteps: true,
     destinationWalkHasSteps: false,
   };
-  render(<RouteSearchResults result={{ status: "success", query, routeInfo: createRouteResultViewModel(data, query.origin, query.destination) }} />);
+  const { container } = render(<RouteSearchResults result={{ status: "success", query, routeInfo: createRouteResultViewModel(data, query.origin, query.destination) }} />);
 
-  expect(screen.getAllByText("階段")).toHaveLength(1);
-  expect(
-    screen.getByText("この道には1つ以上の階段があります。"),
-  ).toBeInTheDocument();
+  const stepsBadges = [...container.querySelectorAll(".badge")].filter(
+    (badge) => baseText(badge) === "階段",
+  );
+  expect(stepsBadges).toHaveLength(1);
+  expect(baseText(container)).toContain(
+    "この道には1つ以上の階段があります。",
+  );
 });
 
 it("経路の下に施設名と施設情報を並べる", () => {
@@ -217,7 +227,7 @@ it("経路が見つからない案内の下にも施設情報を並べる", () =
       result={{ status: "success", query, routeInfo: blocked, facility }}
     />,
   );
-  expect(screen.getByText(/目的地は最寄りのバス停から徒歩939m/)).toBeInTheDocument();
+  expect(baseText(container)).toContain("目的地は最寄りのバス停から徒歩939m");
   expect(facilitySection()).toBeInTheDocument();
 });
 
@@ -234,8 +244,8 @@ it("車いす対応が未登録でも追加する導線を出す", () => {
   );
 
   const section = facilitySection();
-  expect(section).toHaveTextContent("情報なし");
-  expect(section).toHaveTextContent("追加してください。");
+  expect(baseText(section)).toContain("情報なし");
+  expect(baseText(section)).toContain("追加してください。");
   expect(
     within(section).queryByRole("heading", { name: "バリアフリー情報" }),
   ).not.toBeInTheDocument();
@@ -272,11 +282,13 @@ it("OSM要素の目的地は、施設データに対応がなければ名前と�
   if (!(section instanceof HTMLElement)) {
     throw new Error("expected the OSM destination section");
   }
-  expect(section).toHaveTextContent("全面");
-  expect(heading).not.toHaveClass("ruby-text");
+  expect(baseText(section)).toContain("全面");
+  expect(heading.querySelector("ruby")).toBeNull();
   expect(
-    within(section).getByRole("heading", { level: 3, name: "車いす情報" }),
-  ).toHaveClass("ruby-text");
+    within(section)
+      .getByRole("heading", { level: 3, name: "車いす情報" })
+      .querySelector("ruby"),
+  ).not.toBeNull();
   expect(
     within(section).getByRole("link", { name: /編集する（WheelMapを開きます）/ }),
   ).toHaveAttribute("href", "https://wheelmap.org/nodes/3851695361");
@@ -305,7 +317,7 @@ it("relation のOSM要素はOpenStreetMapの要素ページを開く", () => {
   if (!(section instanceof HTMLElement)) {
     throw new Error("expected the OSM destination section");
   }
-  expect(section).toHaveTextContent("情報なし");
+  expect(baseText(section)).toContain("情報なし");
   expect(
     within(section).getByRole("link", { name: /編集する（OpenStreetMapを開きます）/ }),
   ).toHaveAttribute(
@@ -333,7 +345,7 @@ it("OSM要素の出発地は地点行にだけ名前を出し、施設情報の�
     />,
   );
 
-  expect(container).toHaveTextContent("千代田区役所");
+  expect(baseText(container)).toContain("千代田区役所");
   expect(
     screen.queryByRole("heading", { level: 2, name: "千代田区役所" }),
   ).not.toBeInTheDocument();
@@ -369,7 +381,9 @@ it("徒歩の提案を経路図より前に表示する", () => {
     heading.compareDocumentPosition(routeList) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   expect(screen.getByRole("button", { name: "PDF" })).toBeInTheDocument();
-  expect(screen.getByText("目的地まで徒歩で約23分・約740mです。")).toBeInTheDocument();
+  expect(baseText(heading.closest("section"))).toContain(
+    "目的地まで徒歩で約23分・約740mです。",
+  );
 });
 
 it("徒歩の提案が無ければ表示しない", () => {
@@ -392,7 +406,7 @@ it("階段を通る徒歩の提案は注記を添える", () => {
     directWalkSuggestion: { walkMinutes: 23, walkMeters: 740 },
     directWalkHasSteps: true,
   };
-  render(<RouteSearchResults result={{ status: "success", query, routeInfo }} />);
+  const { container } = render(<RouteSearchResults result={{ status: "success", query, routeInfo }} />);
 
-  expect(screen.getByText("この道には1つ以上の階段があります。")).toBeInTheDocument();
+  expect(baseText(container)).toContain("この道には1つ以上の階段があります。");
 });

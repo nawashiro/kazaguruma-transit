@@ -93,6 +93,13 @@ async function renderTownCategoryPage(): Promise<void> {
   render(<main>{pageElement}</main>);
 }
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 function getTownSection(town: string): HTMLElement {
   const heading = screen.getByRole("heading", { level: 2, name: town });
   const section = heading.closest("section");
@@ -122,10 +129,10 @@ describe("category page town-order public contract", () => {
     const townHeadings = screen
       .getAllByRole("heading", { level: 2 })
       .filter((heading) =>
-        expectedTownNames.includes(heading.textContent?.trim() ?? ""),
+        expectedTownNames.includes(baseText(heading).trim()),
       );
 
-    expect(townHeadings.map((heading) => heading.textContent?.trim())).toEqual(
+    expect(townHeadings.map((heading) => baseText(heading).trim())).toEqual(
       expectedTownNames,
     );
     expect(mockNotFound).not.toHaveBeenCalled();
@@ -150,7 +157,7 @@ describe("category page town-order public contract", () => {
             `/locations/location-detail/${encodeURIComponent(location.id)}`,
         ),
       );
-      expect(links.map((link) => link.textContent)).toEqual(
+      expect(links.map((link) => baseText(link))).toEqual(
         expectedLocations.map((location) =>
           expect.stringContaining(location.name),
         ),

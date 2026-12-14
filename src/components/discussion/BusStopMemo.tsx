@@ -12,6 +12,7 @@ import type { PostWithStats } from "@/types/discussion";
 import { projectBusStopSnapshot } from "@/lib/discussion/bus-stop-projection";
 import { logger } from "@/utils/logger";
 import type { Event } from "@/lib/nostr/nostr-service";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface BusStopMemoProps {
   busStops: string[];
@@ -78,7 +79,7 @@ export function BusStopMemo({ busStops }: BusStopMemoProps) {
   if (isLoading || error || isApprovalCheckPending) {
     return error ? (
       <div role="alert" className="alert alert-error alert-soft text-base-content!">
-        <p className="ruby-text">{error}</p>
+        <p><RubyText>{error}</RubyText></p>
       </div>
     ) : (
       <DiscussionReadStatus
@@ -96,17 +97,17 @@ export function BusStopMemo({ busStops }: BusStopMemoProps) {
     <section aria-labelledby="community-memo-heading" className="text-base">
       <h2
         id="community-memo-heading"
-        className="text-xl font-bold ruby-text break-words"
+        className="text-xl font-bold break-words"
       >
-        コミュニティによるアドバイス
-      </h2>
+        <RubyText>コミュニティによるアドバイス
+      </RubyText></h2>
       <div className="mt-4 space-y-6">
         {Array.from(topPostsByStop.entries()).map(([busStopName, topPost]) => (
           <div key={busStopName}>
-            <h3 className="text-lg font-medium ruby-text break-words">
-              {busStopName}
-            </h3>
-            <p className="mt-2 text-base ruby-text">{topPost.content}</p>
+            <h3 className="text-lg font-medium break-words">
+              <RubyText>{busStopName}
+            </RubyText></h3>
+            <p className="mt-2 text-base">{topPost.content}</p>
           </div>
         ))}
       </div>

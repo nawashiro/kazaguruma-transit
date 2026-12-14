@@ -12,6 +12,7 @@ import { useDiscussionDetail } from "@/components/discussion/DiscussionDetailPro
 import type { CompletionReason } from "@/lib/nostr/nostr-service";
 import { Info } from "lucide-react";
 import type { Discussion } from "@/types/discussion";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface DiscussionTabLayoutProps {
   /** タブナビゲーションのベースURL（例: "/discussions" または "/discussions/[naddr]"） */
@@ -192,27 +193,27 @@ function DiscussionTabLayoutContent({
               <div>
                 {isCreator ? (
                   <>
-                    <p className="font-semibold ruby-text">あなたは作成者です。</p>
-                    <ul className="list-disc pl-5 mt-2 space-y-1 ruby-text">
-                      <li>ユーザーとして、新しい意見を投稿できます。</li>
+                    <p className="font-semibold"><RubyText>あなたは作成者です。</RubyText></p>
+                    <ul className="list-disc pl-5 mt-2 space-y-1">
+                      <RubyText><li>ユーザーとして、新しい意見を投稿できます。</li>
                       <li>モデレーターとして、投稿を承認できます。</li>
                       <li>作成者として、会話を編集できます（説明を書く、モデレーターを指名するなど）。</li>
-                    </ul>
+                    </RubyText></ul>
                   </>
                 ) : isMod ? (
                   <>
-                    <p className="font-semibold ruby-text">あなたはモデレーターです。</p>
-                    <ul className="list-disc pl-5 mt-2 space-y-1 ruby-text">
-                      <li>ユーザーとして、新しい意見を投稿できます。</li>
+                    <p className="font-semibold"><RubyText>あなたはモデレーターです。</RubyText></p>
+                    <ul className="list-disc pl-5 mt-2 space-y-1">
+                      <RubyText><li>ユーザーとして、新しい意見を投稿できます。</li>
                       <li>モデレーターとして、投稿を承認できます。</li>
-                    </ul>
+                    </RubyText></ul>
                   </>
                 ) : (
                   <>
-                    <p className="font-semibold ruby-text">あなたはユーザーです。</p>
-                    <ul className="list-disc pl-5 mt-2 space-y-1 ruby-text">
-                      <li>ユーザーとして、新しい意見を投稿できます。</li>
-                    </ul>
+                    <p className="font-semibold"><RubyText>あなたはユーザーです。</RubyText></p>
+                    <ul className="list-disc pl-5 mt-2 space-y-1">
+                      <RubyText><li>ユーザーとして、新しい意見を投稿できます。</li>
+                    </RubyText></ul>
                   </>
                 )}
               </div>
@@ -240,7 +241,7 @@ function DiscussionTabLayoutContent({
               aria-current={tab.isActive ? "page" : undefined}
               tabIndex={tab.isActive ? 0 : -1}
               onKeyDown={(e) => handleKeyDown(e, index)}
-            ><span className="ruby-text">{tab.label}</span></Link>
+            ><RubyText>{tab.label}</RubyText></Link>
           ))}
         </nav>
 

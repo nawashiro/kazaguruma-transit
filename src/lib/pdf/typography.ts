@@ -17,7 +17,7 @@ import {
   type MapEndpointKind,
 } from "./icons";
 import { stepMarkPath } from "./step-marks";
-import { rubySegments } from "./ruby";
+import { isRubyMarker, rubySegments } from "./ruby";
 import { splitRuns, type TextRun } from "./text-runs";
 import type { PrintFonts } from "./font-set";
 
@@ -188,6 +188,12 @@ export function drawInlineLine(
 /** 行送りの、文字の大きさに対する比。 */
 export const LINE_HEIGHT = 1.7;
 
+function measurable(
+  width: (character: string) => number,
+): (character: string) => number {
+  return (character) => (isRubyMarker(character) ? 0 : width(character));
+}
+
 /** 段落を組む。禁則に合わせて折り返す。 */
 export function paragraph(
   doc: PDFKit.PDFDocument,
@@ -207,7 +213,7 @@ export function paragraph(
   const lines = breakLines(
     text,
     options.width,
-    widthFunction(fonts, font, options.fontSize),
+    measurable(widthFunction(fonts, font, options.fontSize)),
   );
   const lineHeight = (options.lineHeight ?? LINE_HEIGHT) * options.fontSize;
   const glyphs = [...(options.glyphs ?? [])];
@@ -242,7 +248,7 @@ export function paragraphHeight(
   const lines = breakLines(
     text,
     options.width,
-    widthFunction(fonts, font, options.fontSize),
+    measurable(widthFunction(fonts, font, options.fontSize)),
   );
   return (
     needsHeadroom(text, options.fontSize, options.glyphs) +

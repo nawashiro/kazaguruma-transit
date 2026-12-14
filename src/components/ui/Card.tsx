@@ -2,6 +2,8 @@
 
 import React from "react";
 
+import Ruby from "@/lib/ruby/Ruby";
+
 export interface CardProps {
   title?: React.ReactNode;
   children: React.ReactNode;
@@ -34,17 +36,13 @@ export default function Card({
             ? "mb-4 border-l-4 border-primary"
             : className === "shadow-md"
               ? "shadow-md"
-              : className === "ruby-text"
-                ? "ruby-text"
-                : "";
+              : "";
   const safeBodyClassName =
     bodyClassName === "p-4"
       ? "p-4"
       : bodyClassName === "items-center"
         ? "items-center"
-        : bodyClassName === "ruby-text"
-          ? "ruby-text"
-          : "";
+        : "";
 
   return (
     <section
@@ -53,7 +51,11 @@ export default function Card({
       id={id}
     >
       <div className={`card-body ${safeBodyClassName}`}>
-        {title && <h2 className="card-title inline gap-0"><span className="ruby-text">{title}</span></h2>}
+        {title && (
+          <h2 className="card-title inline gap-0">
+            {typeof title === "string" ? <Ruby text={title} /> : title}
+          </h2>
+        )}
         {children}
       </div>
     </section>

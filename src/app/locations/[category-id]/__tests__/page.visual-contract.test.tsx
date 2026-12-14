@@ -379,6 +379,34 @@ function getLocationDetailLinks(): HTMLAnchorElement[] {
   );
 }
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
+function elementsByBaseText(
+  root: ParentNode,
+  matcher: (text: string) => boolean,
+): HTMLElement[] {
+  const matches = Array.from(root.querySelectorAll<HTMLElement>("*")).filter(
+    (element) => matcher(baseText(element)),
+  );
+  return matches.filter(
+    (element) =>
+      !matches.some((other) => other !== element && element.contains(other)),
+  );
+}
+
+function getElementByBaseText(root: ParentNode, expected: string): HTMLElement {
+  const [element] = elementsByBaseText(root, (text) => text === expected);
+  if (element === undefined) {
+    throw new Error(`expected an element with base text: ${expected}`);
+  }
+  return element;
+}
+
 beforeEach(() => {
   mockNotFound.mockClear();
   mockUsePathname.mockReset();
@@ -403,8 +431,12 @@ describe("category page origin/dev visual contract", () => {
       screen.getByRole("heading", { level: 1, name: PAGE_TITLE }),
     ).toBeInTheDocument();
 
-    const description = screen.getByText(PAGE_DESCRIPTION, { exact: true });
-    expect(levelOneHeadings[0].closest("header")).toContainElement(description);
+    const header = levelOneHeadings[0]?.closest("header");
+    if (!(header instanceof HTMLElement)) {
+      throw new Error("expected the page heading inside a header");
+    }
+    const description = getElementByBaseText(header, PAGE_DESCRIPTION);
+    expect(header).toContainElement(description);
   });
 
   it("renders the required Card structure and public route composition in order", async () => {
@@ -527,23 +559,21 @@ describe("category page origin/dev visual contract", () => {
       level: 2,
       name: LONG_AREA_NAME,
     });
-    expect(areaHeading).toHaveClass("ruby-text");
+    expect(areaHeading.querySelector("ruby")).not.toBeNull();
 
     const card = screen.getByRole("link", {
       name: new RegExp(LONG_LOCATION_NAME),
     });
-    expect(card).not.toHaveClass("ruby-text");
+    expect(card.querySelector(":scope > ruby")).toBeNull();
 
     const title = within(card).getByRole("heading", {
       level: 3,
       name: LONG_LOCATION_NAME,
     });
-    expect(title).not.toHaveClass("ruby-text");
-    expect(title.querySelector(".ruby-text")).not.toBeNull();
+    expect(title.querySelector("ruby")).not.toBeNull();
 
-    expect(within(card).getByText(LONG_AREA_NAME, { exact: true })).toHaveClass(
-      "ruby-text",
-    );
+    const areaLabel = getElementByBaseText(card, LONG_AREA_NAME);
+    expect(areaLabel.querySelector("ruby")).not.toBeNull();
   });
 
   it("does not render the auxiliary origin/dev carousel", async () => {
@@ -628,15 +658,14 @@ describe("category page origin/dev visual contract", () => {
     }
 
     const attribution = Array.from(cardBody.querySelectorAll("p")).find(
-      (candidate) =>
-        candidate.textContent === "写真 さくら・CC BY-SA 4.0",
+      (candidate) => baseText(candidate) === "写真 さくら・CC BY-SA 4.0",
     );
     expect(attribution).toBeDefined();
     expect(attribution?.tagName).toBe("P");
     expect(attribution).toHaveClass("text-base");
     expect(cardBody.querySelector("dl")).toBeNull();
-    expect(cardBody).not.toHaveTextContent("ライセンス");
-    expect(card.textContent).not.toMatch(/写真:|ライセンス:/);
+    expect(baseText(cardBody)).not.toContain("ライセンス");
+    expect(baseText(card)).not.toMatch(/写真:|ライセンス:/);
     expect(card.querySelectorAll("a")).toHaveLength(0);
   });
 
@@ -646,7 +675,10 @@ describe("category page origin/dev visual contract", () => {
     const unknownCard = screen.getByRole("link", {
       name: /その他の視覚契約施設/,
     });
-    const unknownBadge = within(unknownCard).getByText("情報なし").closest(".badge");
+    const unknownBadge = getElementByBaseText(
+      unknownCard,
+      "情報なし",
+    ).closest(".badge");
     if (!(unknownBadge instanceof HTMLElement)) {
       throw new Error("expected the unknown state badge");
     }
@@ -655,7 +687,10 @@ describe("category page origin/dev visual contract", () => {
     const knownCard = screen.getByRole("link", {
       name: new RegExp(LONG_LOCATION_NAME),
     });
-    const knownBadge = within(knownCard).getByText("全面").closest(".badge");
+    const knownBadge = getElementByBaseText(
+      knownCard,
+      "全面",
+    ).closest(".badge");
     if (!(knownBadge instanceof HTMLElement)) {
       throw new Error("expected the known state badge");
     }
@@ -673,19 +708,25 @@ describe("category page origin/dev visual contract", () => {
     const locationHeading = within(card).getByRole("heading", {
       name: LONG_LOCATION_NAME,
     });
-    expect(locationHeading).toHaveTextContent(LONG_LOCATION_NAME);
+    expect(baseText(locationHeading)).toContain(LONG_LOCATION_NAME);
     expect(locationHeading.className).not.toMatch(
       /truncate|line-clamp|text-ellipsis|whitespace-nowrap/,
     );
 
-    const areaLabel = within(card).getByText(LONG_AREA_NAME, { exact: true });
+    const areaLabel = Array.from(
+      card.querySelectorAll<HTMLElement>("span.text-base"),
+    ).find((element) => baseText(element) === LONG_AREA_NAME);
+    expect(areaLabel).toBeDefined();
+    if (!areaLabel) {
+      throw new Error("expected the area label in the location card");
+    }
     expect(areaLabel).toHaveClass("text-base");
     expect(areaLabel.className).not.toMatch(
       /truncate|line-clamp|text-ellipsis|whitespace-nowrap/,
     );
     expect(
-      within(card).queryByText(LONG_AREA_SOURCE_NAME, { exact: true }),
-    ).not.toBeInTheDocument();
+      elementsByBaseText(card, (text) => text === LONG_AREA_SOURCE_NAME),
+    ).toHaveLength(0);
     expect(
       screen.queryByRole("heading", {
         level: 2,
@@ -714,7 +755,7 @@ describe("category page origin/dev visual contract", () => {
       });
       expect(locationLink).toBeInTheDocument();
       expect(
-        within(locationLink).getByText(areaName, { exact: true }),
+        getElementByBaseText(locationLink, areaName),
       ).toBeInTheDocument();
     }
 
@@ -755,10 +796,10 @@ describe("category page origin/dev visual contract", () => {
     const distanceHeadings = screen
       .getAllByRole("heading", { level: 2 })
       .filter((heading) =>
-        /^\d+キロ離れています$/.test(heading.textContent?.trim() ?? ""),
+        /^\d+キロ離れています$/u.test(baseText(heading).trim()),
       );
 
-    expect(distanceHeadings.map((heading) => heading.textContent?.trim())).toEqual(
+    expect(distanceHeadings.map((heading) => baseText(heading).trim())).toEqual(
       expectedDistanceBands.map(({ heading }) => heading),
     );
     expect(
@@ -782,7 +823,7 @@ describe("category page origin/dev visual contract", () => {
     );
     expect(allLocationLinks).toHaveLength(distanceVisualLocations.length);
     expect(
-      allLocationLinks.map((link) => link.textContent),
+      allLocationLinks.map((link) => baseText(link)),
     ).toEqual(expectedLocationOrder.map((name) => expect.stringContaining(name)));
     expect(allLocationLinks.map((link) => link.getAttribute("href"))).toEqual(
       distanceVisualLocations.map(
@@ -803,13 +844,12 @@ describe("category page origin/dev visual contract", () => {
         ),
       );
       expect(links).toHaveLength(locations.length);
-      expect(links.map((link) => link.textContent)).toEqual(
+      expect(links.map((link) => baseText(link))).toEqual(
         locations.map((name) => expect.stringContaining(name)),
       );
       expect(
         links.map((link, linkIndex) =>
-          within(link).getByText(areas[linkIndex] ?? "", { exact: true })
-            .textContent,
+          baseText(getElementByBaseText(link, areas[linkIndex] ?? "")),
         ),
       ).toEqual(areas);
       expect(distanceSection.querySelector(".grid")).toHaveClass(
@@ -820,8 +860,11 @@ describe("category page origin/dev visual contract", () => {
       );
     });
     expect(
-      screen.queryByText(LONG_AREA_SOURCE_NAME, { exact: true }),
-    ).not.toBeInTheDocument();
+      elementsByBaseText(
+        document.body,
+        (text) => text === LONG_AREA_SOURCE_NAME,
+      ),
+    ).toHaveLength(0);
   });
 
   it("keeps the data-provider Card description and every origin/dev link", async () => {
@@ -839,14 +882,20 @@ describe("category page origin/dev visual contract", () => {
     expectCardStructure(providerCard, "データ提供元");
 
     expect(
-      within(providerCard).getByText(/このデータは誰でも使うことができます。/),
-    ).toBeInTheDocument();
-    expect(within(providerCard).getByText(/誤りがあれば/)).toBeInTheDocument();
+      elementsByBaseText(providerCard, (text) =>
+        text.includes("このデータは誰でも使うことができます。"),
+      ),
+    ).not.toHaveLength(0);
     expect(
-      within(providerCard).getByText(/よくわからなかったら、/),
-    ).toBeInTheDocument();
+      elementsByBaseText(providerCard, (text) => text.includes("誤りがあれば")),
+    ).not.toHaveLength(0);
+    expect(
+      elementsByBaseText(providerCard, (text) =>
+        text.includes("よくわからなかったら、"),
+      ),
+    ).not.toHaveLength(0);
     const providerLinks = within(providerCard).getAllByRole("link");
-    expect(providerLinks.map((link) => link.textContent)).toEqual([
+    expect(providerLinks.map((link) => baseText(link))).toEqual([
       "千代田区区民施設向けデータ",
       "WheelMap",
       "OpenStreetMap",

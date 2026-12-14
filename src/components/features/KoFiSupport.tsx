@@ -1,5 +1,6 @@
 import { buildKoFiWidgetUrl } from "@/lib/config/ko-fi-config";
 import type { KoFiContent } from "@/types/ko-fi";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface KoFiSupportProps {
   username: string;
@@ -18,8 +19,8 @@ export default function KoFiSupport({
       aria-labelledby={headingId}
     >
       <div className="card-body gap-4 p-4 sm:p-6">
-        <h2 id={headingId} className="card-title inline gap-0"><span className="ruby-text">{content.heading}</span></h2>
-        <p className="ruby-text leading-relaxed">{content.message}</p>
+        <h2 id={headingId} className="card-title inline gap-0"><RubyText>{content.heading}</RubyText></h2>
+        <p className="leading-relaxed"><RubyText>{content.message}</RubyText></p>
         <iframe
           id="kofiframe"
           src={buildKoFiWidgetUrl(username)}

@@ -2,6 +2,7 @@ import { BarrierDetailBlock } from "./BarrierAccessibility";
 import { LocationImageFigure } from "./LocationImageFigure";
 import { isAbsoluteHttpUrl } from "@/lib/location/location-image";
 import type { RouteDestinationFacility } from "@/types/route-facility";
+import RubyText from "@/lib/ruby/RubyText";
 
 function hasNonEmptyText(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
@@ -24,10 +25,10 @@ export default function DestinationFacilitySection({
     <section aria-labelledby="destination-facility-heading" className="text-base">
       <h2
         id="destination-facility-heading"
-        className="text-xl font-bold ruby-text break-words"
+        className="text-xl font-bold break-words"
       >
-        {facility.name}
-      </h2>
+        <RubyText>{facility.name}
+      </RubyText></h2>
       <div className="mt-4 space-y-8">
         <LocationImageFigure location={facility} loading="lazy" compact />
         <BarrierDetailBlock

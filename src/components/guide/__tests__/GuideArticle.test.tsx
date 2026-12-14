@@ -21,6 +21,33 @@ description: かんたんに千代田区内を移動するために
 
 const NO_IMAGES = new Map<string, GuideImageDimensions>();
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
+function deepestMatches(root: ParentNode, text: string): Element[] {
+  const matches = [...root.querySelectorAll("*")].filter(
+    (element) => baseText(element) === text,
+  );
+  return matches.filter(
+    (element) =>
+      !matches.some(
+        (other) => other !== element && element.contains(other),
+      ),
+  );
+}
+
+function findText(root: ParentNode, text: string): Element | null {
+  return (
+    [...root.querySelectorAll("*")].find(
+      (element) => baseText(element) === text,
+    ) ?? null
+  );
+}
+
 function renderGuide(
   markdown = SOURCE,
   images: ReadonlyMap<string, GuideImageDimensions> = NO_IMAGES,
@@ -56,7 +83,9 @@ description: 説明
       throw new Error("expected the subheading inside a section card");
     }
     expect(
-      within(section).getAllByRole("listitem").map((item) => item.textContent),
+      within(section)
+        .getAllByRole("listitem")
+        .map((item) => baseText(item)),
     ).toEqual(["項目1", "項目2"]);
     const image = screen.getByRole("img", { name: "写真" });
     expect(image).toHaveAttribute("src", "/generated/guide/photo.webp");
@@ -73,9 +102,7 @@ description: 説明
     });
     const card = firstTitle.closest("section");
     expect(card).not.toBeNull();
-    expect(
-      within(card as HTMLElement).getByText("最初の本文です。"),
-    ).toBeInTheDocument();
+    expect(findText(card as HTMLElement, "最初の本文です。")).not.toBeNull();
   });
 
   it("見出しの文字を節のタイトルとして1回だけ出す", () => {
@@ -86,9 +113,7 @@ description: 説明
       name: "基本的な使いかた",
     });
     const card = firstTitle.closest("section") as HTMLElement;
-    expect(
-      within(card).getAllByText("基本的な使いかた"),
-    ).toHaveLength(1);
+    expect(deepestMatches(card, "基本的な使いかた")).toHaveLength(1);
   });
 
   it("目次を先頭に置き、深度2見出しだけを並べる", () => {
@@ -101,7 +126,7 @@ description: 説明
       "#基本的な使いかた",
       "#二番目の節",
     ]);
-    expect(links.map((link) => link.textContent)).toEqual([
+    expect(links.map((link) => baseText(link))).toEqual([
       "基本的な使いかた",
       "二番目の節",
     ]);
@@ -132,8 +157,8 @@ description: 説明
     const { container } = renderGuide();
 
     const cards = container.querySelectorAll("section");
-    expect(cards[0].querySelector("h2")?.textContent).toBe("目次");
-    expect(cards[1].querySelector("h2")?.textContent).toBe("基本的な使いかた");
+    expect(baseText(cards[0].querySelector("h2"))).toBe("目次");
+    expect(baseText(cards[1].querySelector("h2"))).toBe("基本的な使いかた");
   });
 
   it("節の見出しにアンカーのidを付ける", () => {

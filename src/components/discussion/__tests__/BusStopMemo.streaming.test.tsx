@@ -54,6 +54,13 @@ const mockUseBusStopModeration = jest.requireMock(
   "../useBusStopModeration",
 ).useBusStopModeration as jest.MockedFunction<typeof actualUseBusStopModeration>;
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 describe("BusStopMemo streaming", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -77,11 +84,13 @@ describe("BusStopMemo streaming", () => {
   });
 
   it("does not show the provisional approval warning when no post is associated with a stop", async () => {
-    const { queryByText } = render(<BusStopMemo busStops={["A"]} />);
+    render(<BusStopMemo busStops={["A"]} />);
 
     await waitFor(() => {
       expect(serviceMock.getEventsWithCompletion).toHaveBeenCalledTimes(1);
-      expect(queryByText("承認情報を確認中です。表示内容は暫定です。")).not.toBeInTheDocument();
+      expect(baseText(document.body)).not.toContain(
+        "承認情報を確認中です。表示内容は暫定です。",
+      );
     });
   });
 
@@ -115,7 +124,9 @@ describe("BusStopMemo streaming", () => {
     render(<BusStopMemo busStops={["A"]} />);
 
     return waitFor(() =>
-      expect(document.body).toHaveTextContent("承認情報を確認中です。表示内容は暫定です。")
+      expect(baseText(document.body)).toContain(
+        "承認情報を確認中です。表示内容は暫定です。",
+      )
     );
   });
 
@@ -131,7 +142,7 @@ describe("BusStopMemo streaming", () => {
     render(<BusStopMemo busStops={["A"]} />);
 
     const alert = screen.getByRole("alert");
-    expect(alert).toHaveTextContent(error);
+    expect(baseText(alert)).toContain(error);
     expect(alert).toHaveClass(
       "alert",
       "alert-error",

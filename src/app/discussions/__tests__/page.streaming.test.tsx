@@ -1,6 +1,18 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import DiscussionsPage from "../page";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
+function discussionList(): Element {
+  const list = screen.getByRole("region", { name: "会話一覧" });
+  return list;
+}
+
 const pubkey = "a".repeat(64);
 const pendingPubkey = "b".repeat(64);
 const pendingDiscussionId = `34550:${pendingPubkey}:pending`;
@@ -205,12 +217,16 @@ describe("DiscussionsPage shared data", () => {
 
     render(<DiscussionsPage />);
     expect(mockUseDiscussionManagement).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("新モデルで承認済みの会話")).toBeInTheDocument();
-    expect(screen.queryByText("新モデルで保留中の会話")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 3, name: "新モデルで承認済みの会話" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { level: 3, name: "新モデルで保留中の会話" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /新モデルで承認済みの会話/ })).toHaveAttribute("href", "/discussions/naddr1test");
   });
 
-  it("keeps Rubyful discussion titles inline inside card-title headings", () => {
+  it("keeps discussion title ruby inline inside card-title headings", () => {
     mockUseDiscussionManagement.mockReturnValue(
       createManagementModel({
         snapshot: {
@@ -229,7 +245,9 @@ describe("DiscussionsPage shared data", () => {
       name: "新モデルで承認済みの会話",
     });
     expect(title).toHaveClass("card-title", "text-lg", "gap-0", "inline");
-    expect(title.querySelector(".ruby-text")).not.toBeNull();
+    expect(title.querySelector("ruby")).not.toBeNull();
+    expect(title.querySelector("rt")).toHaveAttribute("aria-hidden", "true");
+    expect(baseText(title)).toBe("新モデルで承認済みの会話");
   });
 
   it("does not render an empty-state conclusion after a partial referenced-definition read", () => {
@@ -337,8 +355,10 @@ describe("DiscussionsPage shared data", () => {
     render(<DiscussionsPage />);
 
     expect(mockUseDiscussionManagement).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("会話がまだありません。")).toBeInTheDocument();
-    expect(screen.queryByText("旧管理データだけの会話")).not.toBeInTheDocument();
+    expect(baseText(discussionList())).toContain("会話がまだありません。");
+    expect(
+      screen.queryByRole("heading", { level: 3, name: "旧管理データだけの会話" }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(mockExecuteNostrRead).not.toHaveBeenCalled();
   });
@@ -382,8 +402,10 @@ describe("DiscussionsPage shared data", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "会話一覧を完全に取得できませんでした",
     );
-    expect(screen.queryByText("会話がまだありません。")).not.toBeInTheDocument();
-    expect(screen.queryByText("旧管理データだけの会話")).not.toBeInTheDocument();
+    expect(baseText(discussionList())).not.toContain("会話がまだありません。");
+    expect(
+      screen.queryByRole("heading", { level: 3, name: "旧管理データだけの会話" }),
+    ).not.toBeInTheDocument();
     expect(mockExecuteNostrRead).not.toHaveBeenCalled();
   });
 

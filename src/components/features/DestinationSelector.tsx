@@ -9,6 +9,7 @@ import LocationFieldset, { type LocationSelectionProps } from "./LocationFieldse
 import LocationCandidates from "./LocationCandidates";
 import { useGeocodingSearch } from "./useGeocodingSearch";
 import { track } from "@/lib/analytics/tracking";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface DestinationSelectorProps extends LocationSelectionProps {
   onDestinationSelected: (location: Location) => void;
@@ -28,7 +29,7 @@ export default function DestinationSelector({
   return (
     <LocationFieldset label="目的地" selectedLocation={selectedLocation} onEdit={onEdit} testId="selected-destination">
       <form onSubmit={async event => { event.preventDefault(); await search(); }} className="space-y-4 min-w-0">
-        <h3 className="text-lg font-bold ruby-text">名前で検索</h3>
+        <h3 className="text-lg font-bold"><RubyText>名前で検索</RubyText></h3>
         <InputField label="目的地" placeholder="神田駿河台" value={query}
           onChange={event => setQuery(event.target.value)} disabled={loading} testId="address-input"
           error={error || validationError} description="住所か建物名を入力してください。"

@@ -27,7 +27,7 @@ describe("GuideImage", () => {
 
   it("実寸の縦横比をそのまま渡す", () => {
     render(
-      <GuideImage src="/images/rubyful.gif" alt="ルビフルボタンの操作" width={608} height={1080} />,
+      <GuideImage src="/images/base-info.webp" alt="案内の図" width={608} height={1080} />,
     );
 
     const image = screen.getByRole("img");

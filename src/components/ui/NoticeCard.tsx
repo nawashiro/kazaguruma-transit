@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Info } from "lucide-react";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface NoticeCardProps {
   /** 見出しへの参照に使うID。省略時は見出しのIDを作らない。 */
@@ -25,7 +26,7 @@ export default function NoticeCard({
       <div className="card-body gap-4 p-4 sm:p-6">
         <h2 id={headingId} className="card-title flex gap-0">
           <Info className="mr-1 h-6 w-6 shrink-0 text-info" aria-hidden="true" />
-          <span className="ruby-text gap-0">{title}</span>
+          <span className="gap-0"><RubyText>{title}</RubyText></span>
         </h2>
         {children}
       </div>

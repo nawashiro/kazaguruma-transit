@@ -26,6 +26,7 @@ import {
   type OpeningDay,
 } from "@/lib/location/opening-hours";
 import { Pencil } from "lucide-react";
+import RubyText from "@/lib/ruby/RubyText";
 
 const LOCATION_DETAIL_FALLBACK_TITLE = "場所詳細 | 風ぐるま乗換案内";
 const LOCATION_DETAIL_DESCRIPTION = "風ぐるまで行ける場所の詳細情報";
@@ -183,7 +184,7 @@ function DestinationLink({ location }: { location: LocationWithArea }) {
       href={buildFacilityDestinationHref(location.id)}
       className="btn btn-primary inline-flex h-fit min-h-[44px] gap-0 rounded-full text-base dark:rounded-sm dark:text-white"
     >
-      <span className="ruby-text">ここへ行く</span>
+      <RubyText>ここへ行く</RubyText>
     </a>
   );
 }
@@ -202,7 +203,7 @@ function EditLocationLink({ location }: { location: LocationWithArea }) {
         className="btn btn-secondary h-auto min-h-[44px] w-full gap-0 whitespace-normal rounded-full px-4 text-base dark:rounded-sm sm:w-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         <Pencil aria-hidden="true" className="mr-2 size-4" />
-        <span className="text-base ruby-text">編集する（OpenStreetMapを開きます）</span>
+        <span className="text-base"><RubyText>編集する（OpenStreetMapを開きます）</RubyText></span>
         <span className="sr-only">（新しいタブで開きます）</span>
       </a>
     </p>
@@ -263,10 +264,10 @@ function BasicInfoSection({ location }: { location: LocationWithArea }) {
     <section aria-labelledby="basic-info-heading">
       <h2
         id="basic-info-heading"
-        className="mb-4 text-xl font-bold ruby-text"
+        className="mb-4 text-xl font-bold"
       >
-        基本情報
-      </h2>
+        <RubyText>基本情報
+      </RubyText></h2>
       {(phone !== undefined ||
         websiteUri !== null ||
         wikipediaUri !== null ||
@@ -274,7 +275,7 @@ function BasicInfoSection({ location }: { location: LocationWithArea }) {
         <dl className="list text-base">
           {phone !== undefined && (
             <div className="list-row items-center">
-              <dt className="text-base ruby-text">電話</dt>
+              <dt className="text-base"><RubyText>電話</RubyText></dt>
               <dd className="text-base">
                 <a
                   href={phone.tel}
@@ -287,7 +288,7 @@ function BasicInfoSection({ location }: { location: LocationWithArea }) {
           )}
           {websiteUri !== null && (
             <div className="list-row items-center">
-              <dt className="text-base ruby-text">ウェブサイト</dt>
+              <dt className="text-base"><RubyText>ウェブサイト</RubyText></dt>
               <dd className="text-base">
                 <a
                   href={websiteUri}
@@ -295,7 +296,7 @@ function BasicInfoSection({ location }: { location: LocationWithArea }) {
                   rel="noopener noreferrer"
                   className="link min-h-[44px] inline-flex items-center text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
-                  <span className="ruby-text">ウェブサイトを開く</span>
+                  <RubyText>ウェブサイトを開く</RubyText>
                   <span className="sr-only">（新しいタブで開きます）</span>
                 </a>
               </dd>
@@ -303,7 +304,7 @@ function BasicInfoSection({ location }: { location: LocationWithArea }) {
           )}
           {wikipediaUri !== null && (
             <div className="list-row items-center">
-              <dt className="text-base ruby-text">Wikipedia</dt>
+              <dt className="text-base"><RubyText>Wikipedia</RubyText></dt>
               <dd className="text-base">
                 <a
                   href={wikipediaUri}
@@ -311,7 +312,7 @@ function BasicInfoSection({ location }: { location: LocationWithArea }) {
                   rel="noopener noreferrer"
                   className="link min-h-[44px] inline-flex items-center text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
-                  <span className="ruby-text">Wikipediaを開く</span>
+                  <RubyText>Wikipediaを開く</RubyText>
                   <span className="sr-only">（新しいタブで開きます）</span>
                 </a>
               </dd>
@@ -319,7 +320,7 @@ function BasicInfoSection({ location }: { location: LocationWithArea }) {
           )}
           {showStatusRow && evaluation !== null && statusText !== undefined && (
             <div className="list-row items-start">
-              <dt className="text-base ruby-text">営業状態</dt>
+              <dt className="text-base"><RubyText>営業状態</RubyText></dt>
               <dd className="text-base">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
@@ -329,31 +330,31 @@ function BasicInfoSection({ location }: { location: LocationWithArea }) {
  ? "badge-success"
  : "badge-error"
  }`}
-                  ><span className="ruby-text">{statusText}</span></span>
+                  ><RubyText>{statusText}</RubyText></span>
                   {nextText !== undefined && (
                     <>
                       {" "}
-                      <span className="text-base ruby-text">{nextText}</span>
+                      <span className="text-base"><RubyText>{nextText}</RubyText></span>
                     </>
                   )}
                 </div>
                 {evaluation.showHolidayWarning && (
-                  <p className="mt-2 text-base ruby-text">{HOLIDAY_WARNING}</p>
+                  <p className="mt-2 text-base"><RubyText>{HOLIDAY_WARNING}</RubyText></p>
                 )}
-                <p className="mt-2 text-base ruby-text">{HOURS_NOTICE}</p>
+                <p className="mt-2 text-base"><RubyText>{HOURS_NOTICE}</RubyText></p>
               </dd>
             </div>
           )}
           {evaluation !== null && (
             <div className="list-row items-start">
-              <dt className="text-base ruby-text">営業時間</dt>
+              <dt className="text-base"><RubyText>営業時間</RubyText></dt>
               <dd className="text-base">
                 {evaluation.state === "unknown" ? (
                   <code>{evaluation.raw}</code>
                 ) : (
                   <WeekSchedule week={evaluation.week} />
                 )}
-                <p className="mt-2 text-base ruby-text">{HOURS_NOTICE}</p>
+                <p className="mt-2 text-base"><RubyText>{HOURS_NOTICE}</RubyText></p>
               </dd>
             </div>
           )}
@@ -469,8 +470,8 @@ function LocationDetailContent({
     <div className="space-y-8">
       {areaName !== null && (
         <dl className="text-base join space-x-2">
-          <dt className="font-bold join-item ruby-text">地域</dt>
-          <dd className="join-item ruby-text">{areaName}</dd>
+          <dt className="font-bold join-item"><RubyText>地域</RubyText></dt>
+          <dd className="join-item"><RubyText>{areaName}</RubyText></dd>
         </dl>
       )}
 

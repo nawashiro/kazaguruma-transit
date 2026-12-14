@@ -2,6 +2,7 @@
 
 import React, { useId, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth/auth-context";
+import RubyText from "@/lib/ruby/RubyText";
 
 export type AuthenticationMode = "login" | "signup";
 
@@ -142,10 +143,10 @@ export function AuthenticationForm({
           <div>
             <label
               htmlFor={passkeyNameId}
-              className="block text-base font-medium mb-2 ruby-text"
+              className="block text-base font-medium mb-2"
             >
-              パスキー名
-            </label>
+              <RubyText>パスキー名
+            </RubyText></label>
             <input
               id={passkeyNameId}
               type="text"
@@ -163,9 +164,9 @@ export function AuthenticationForm({
           </div>
 
           <fieldset className="space-y-3">
-            <legend className="text-base font-medium ruby-text">
-              利用規約とプライバシーポリシーへの同意
-            </legend>
+            <legend className="text-base font-medium">
+              <RubyText>利用規約とプライバシーポリシーへの同意
+            </RubyText></legend>
             <label
               htmlFor={termsId}
               className="flex items-start gap-3 cursor-pointer"
@@ -181,8 +182,8 @@ export function AuthenticationForm({
                 aria-describedby={attemptError ? errorId : undefined}
                 onInvalid={handleInvalid}
               />
-              <span className="text-base ruby-text">
-                <a
+              <span className="text-base">
+                <RubyText><a
                   href="https://halved-hamster-4a1.notion.site/1cf78db44c3d80019017cfc156b181e3"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -191,7 +192,7 @@ export function AuthenticationForm({
                   利用規約
                 </a>
                 に同意します
-              </span>
+              </RubyText></span>
             </label>
             <label
               htmlFor={privacyId}
@@ -208,8 +209,8 @@ export function AuthenticationForm({
                 aria-describedby={attemptError ? errorId : undefined}
                 onInvalid={handleInvalid}
               />
-              <span className="text-base ruby-text">
-                <a
+              <span className="text-base">
+                <RubyText><a
                   href="https://halved-hamster-4a1.notion.site/1cf78db44c3d80b2a6d4d045e850407c"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -218,7 +219,7 @@ export function AuthenticationForm({
                   プライバシーポリシー
                 </a>
                 に同意します
-              </span>
+              </RubyText></span>
             </label>
           </fieldset>
         </>
@@ -231,7 +232,7 @@ export function AuthenticationForm({
           role="alert"
           aria-live="polite"
         >
-          <p className="ruby-text">{attemptError}</p>
+          <p><RubyText>{attemptError}</RubyText></p>
         </div>
       )}
 
@@ -240,7 +241,7 @@ export function AuthenticationForm({
         className="btn text-base btn-primary gap-0 min-h-[44px] w-full rounded-full dark:rounded-sm"
         disabled={isSubmitting}
         aria-busy={isSubmitting}
-      ><span className="ruby-text">{mode === "login" ? "ログイン" : "アカウント作成"}</span></button>
+      ><RubyText>{mode === "login" ? "ログイン" : "アカウント作成"}</RubyText></button>
     </form>
   );
 }

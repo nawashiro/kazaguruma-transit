@@ -5,12 +5,10 @@ import { Menu } from "lucide-react";
 import Sidebar from "./Sidebar";
 import ThemeToggle from "../ui/ThemeToggle";
 import SkipToContent from "../ui/SkipToContent";
-import Script from "next/script";
-import { logger } from "@/utils/logger";
-import { loadRubyPreference, saveRubyPreference, observeRubyToggle } from "@/lib/preferences/ruby-preference";
-import { buildRubyfulOptions } from "@/lib/ruby/rubyful-config";
+import RubyToggle from "../ui/RubyToggle";
 import KoFiSupport from "@/components/features/KoFiSupport";
 import type { KoFiContent } from "@/types/ko-fi";
+import RubyText from "@/lib/ruby/RubyText";
 
 const PAGE_CONTAINER_CLASS_NAME = "mx-auto w-full max-w-4xl px-4";
 
@@ -29,29 +27,6 @@ export default function SidebarLayout({
     <>
       <SkipToContent />
     <div className="drawer lg:drawer-open">
-      {/* Rubyful v2 */}
-      {/* クライアントページのハイドレーション前にDOMを書き換えるとReactがツリーを再生成してルビが消えるため、load後に読み込む */}
-      <Script
-        src="https://rubyful-v2.s3.ap-northeast-1.amazonaws.com/v2/rubyful.js?t=20250507022654"
-        strategy="lazyOnload"
-        onLoad={() => {
-          // localStorageから設定を読み込む
-          const savedPreference = loadRubyPreference();
-
-          // RubyfulV2の初期化
-          window.RubyfulV2?.init(buildRubyfulOptions(savedPreference));
-
-          // トグル状態変更の監視を開始
-          // observeRubyToggleは内部でボタンの生成を待つリトライ機能を持つ
-          observeRubyToggle((newState) => {
-            logger.log('Ruby toggle callback called with state:', newState);
-            const saved = saveRubyPreference(newState);
-            logger.log('Save result:', saved);
-          });
-
-          logger.log("Rubyful v2 loaded with saved preference");
-        }}
-      />
       <input
         id="drawer"
         type="checkbox"
@@ -84,7 +59,7 @@ export default function SidebarLayout({
             onClick={() => setIsDrawerOpen(true)}
           >
             <Menu className="inline-block w-6 h-6 stroke-current" aria-hidden="true" />
-            <span className="ruby-text">メニュー</span>
+            <RubyText>メニュー</RubyText>
           </button>
           <ThemeToggle />
         </div>
@@ -106,30 +81,31 @@ export default function SidebarLayout({
               href="https://halved-hamster-4a1.notion.site/1cf78db44c3d80019017cfc156b181e3"
               target="_blank"
               rel="noopener noreferrer"
-              className="link inline-block text-base text-base-content hover:underline ruby-text"
+              className="link inline-block text-base text-base-content hover:underline"
             >
-              利用規約
-            </a>
+              <RubyText>利用規約
+            </RubyText></a>
             <a
               href="https://halved-hamster-4a1.notion.site/1cf78db44c3d80b2a6d4d045e850407c"
               target="_blank"
               rel="noopener noreferrer"
-              className="link inline-block text-base text-base-content hover:underline ruby-text"
+              className="link inline-block text-base text-base-content hover:underline"
             >
-              プライバシーポリシー
-            </a>
+              <RubyText>プライバシーポリシー
+            </RubyText></a>
             <a
               href="https://halved-hamster-4a1.notion.site/1cf78db44c3d80d0ba82d66f451b9ff1"
               target="_blank"
               rel="noopener noreferrer"
-              className="link inline-block text-base text-base-content hover:underline ruby-text"
+              className="link inline-block text-base text-base-content hover:underline"
             >
-              クッキーポリシー
-            </a>
+              <RubyText>クッキーポリシー
+            </RubyText></a>
           </div>
         </footer>
       </div>
     </div>
+      <RubyToggle />
     </>
   );
 }

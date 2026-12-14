@@ -8,6 +8,7 @@ import {
   WalkDistance,
   WalkWarning,
 } from "./WalkDistance";
+import RubyText from "@/lib/ruby/RubyText";
 
 const WALK_LINK_LABEL = "徒歩で移動(Googleマップ)";
 
@@ -28,18 +29,18 @@ export function LocationAccessSection({
 
   return (
     <section aria-labelledby="nearest-stop-heading">
-      <h2 id="nearest-stop-heading" className="mb-4 text-xl font-bold ruby-text">
-        最寄りのバス停
-      </h2>
+      <h2 id="nearest-stop-heading" className="mb-4 text-xl font-bold">
+        <RubyText>最寄りのバス停
+      </RubyText></h2>
       <dl className="list text-base">
         <div className="list-row items-center">
-          <dt className="text-base ruby-text">バス停</dt>
+          <dt className="text-base"><RubyText>バス停</RubyText></dt>
           <dd className="text-base">
-            <span className="ruby-text">{access.stop.name}</span>
+            <RubyText>{access.stop.name}</RubyText>
           </dd>
         </div>
         <div className="list-row items-center">
-          <dt className="text-base ruby-text">徒歩距離</dt>
+          <dt className="text-base"><RubyText>徒歩距離</RubyText></dt>
           <dd className="text-base">
             <span className="flex flex-wrap items-center gap-2">
               {hasWalkWarning(access.walkMeters) && (
@@ -51,7 +52,7 @@ export function LocationAccessSection({
         </div>
         {hasObstacle && (
           <div className="list-row items-start">
-            <dt className="text-base ruby-text">道のり</dt>
+            <dt className="text-base"><RubyText>道のり</RubyText></dt>
             <dd className="text-base">
               <ul className="flex flex-col gap-2">
                 {access.hasSteps && (
@@ -69,17 +70,17 @@ export function LocationAccessSection({
           </div>
         )}
         <div className="list-row items-start">
-          <dt className="text-base ruby-text">徒歩経路</dt>
+          <dt className="text-base"><RubyText>徒歩経路</RubyText></dt>
           <dd className="text-base">
             <a
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="link inline-flex min-h-[44px] items-center text-base ruby-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="link inline-flex min-h-[44px] items-center text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              {WALK_LINK_LABEL}
+              <RubyText>{WALK_LINK_LABEL}
               <span className="sr-only">（新しいタブで開きます）</span>
-            </a>
+            </RubyText></a>
             <span className="mt-2 block">
               <LocationAccessSheetExport
                 facilityName={facilityName}

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
+import RubyText from "@/lib/ruby/RubyText";
 
 type ApprovalStatusTab = "pending" | "approved";
 
@@ -64,7 +65,7 @@ export function ApprovalStatusTabs({
         onKeyDown={(event) => handleTabKeyDown(event, "pending")}
         type="button"
       >
-        <span className="ruby-text">承認待ち</span>
+        <RubyText>承認待ち</RubyText>
         {pendingCount > 0 && (
           <span
             className={`badge badge-warning ml-1 ${badgeSizeClassName}`}
@@ -88,7 +89,7 @@ export function ApprovalStatusTabs({
         onKeyDown={(event) => handleTabKeyDown(event, "approved")}
         type="button"
       >
-        <span className="ruby-text">承認済み</span>
+        <RubyText>承認済み</RubyText>
         {approvedCount > 0 && (
           <span
             className={`badge badge-success ml-1 ${badgeSizeClassName}`}

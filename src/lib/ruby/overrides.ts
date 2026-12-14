@@ -1,8 +1,10 @@
+import type { RubyReadings } from "./types";
+
 /**
- * 形態素解析による読みが誤る語の表記と読み。Rubyful APIの最長一致で、
- * より長い施設名・バス停名の内側にも適用される。
+ * 生成した辞書より優先する手書きの読み。誤読を確認できた語と、辞書の生成規則で
+ * 扱えない語だけを登録する。数字を含む固定の文言もここでだけ明示できる。
  */
-export const CUSTOM_READINGS: Record<string, string> = {
+export const RUBY_OVERRIDES: RubyReadings = {
   神保町: "じんぼうちょう",
   岩本町: "いわもとちょう",
   内神田: "うちかんだ",
@@ -42,25 +44,19 @@ export const CUSTOM_READINGS: Record<string, string> = {
   低床: "ていしょう",
   町名: "ちょうめい",
   町字: "ちょうじ",
-  "10月": "じゅうがつ",
-  "25日": "にじゅうごにち",
   区内中: "くないじゅう",
   街区: "がいく",
   移動: "いどう",
+  バス停: [{ text: "バス" }, { text: "停", reading: "てい" }],
+  "10月": "じゅうがつ",
+  "25日": "にじゅうごにち",
+  出発地: "しゅっぱつち",
+  目的地: "もくてきち",
+  乗り換え: [
+    { text: "乗", reading: "の" },
+    { text: "り" },
+    { text: "換", reading: "か" },
+    { text: "え" },
+  ],
+  道のり: [{ text: "道", reading: "みち" }, { text: "のり" }],
 };
-
-export function buildRubyfulOptions(defaultDisplay: boolean) {
-  return {
-    selector: ".ruby-text",
-    defaultDisplay,
-    observeChanges: true,
-    styles: {
-      toggleButtonClass: "my-toggle",
-      toggleButtonText: {
-        on: "ルビ ON",
-        off: "ルビ OFF",
-      },
-    },
-    customReadings: CUSTOM_READINGS,
-  };
-}

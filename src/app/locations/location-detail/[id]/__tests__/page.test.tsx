@@ -68,6 +68,54 @@ const mockLoadLocationAccess = jest.requireMock(
 const mockLoadLocationPageData = locationPageDataMock.loadLocationPageData;
 const mockResolveLocationDetail = locationDetailResolverMock.resolveLocationDetail;
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
+function elementsByBaseText(
+  root: ParentNode,
+  matcher: (text: string) => boolean,
+): HTMLElement[] {
+  const matches = Array.from(root.querySelectorAll<HTMLElement>("*")).filter(
+    (element) => matcher(baseText(element)),
+  );
+  return matches.filter(
+    (element) =>
+      !matches.some((other) => other !== element && element.contains(other)),
+  );
+}
+
+function getElementByBaseText(root: ParentNode, expected: string): HTMLElement {
+  const [element] = elementsByBaseText(root, (text) => text === expected);
+  if (element === undefined) {
+    throw new Error(`expected an element with base text: ${expected}`);
+  }
+  return element;
+}
+
+function findDefinitionTerm(label: string): HTMLElement | null {
+  return (
+    Array.from(document.querySelectorAll<HTMLElement>("dt")).find(
+      (term) => baseText(term) === label,
+    ) ?? null
+  );
+}
+
+function getHoursStatusBadge(): HTMLElement {
+  const badge = Array.from(
+    document.querySelectorAll<HTMLElement>(".badge"),
+  ).find((candidate) =>
+    /^(営業中|営業時間外|24時間営業)$/u.test(baseText(candidate)),
+  );
+  if (badge === undefined) {
+    throw new Error("expected the hours status badge");
+  }
+  return badge;
+}
+
 const detailCategory: LocationCategoryWithArea = {
   category: "市役所・東京都の区役所",
   categoryId: "1302",
@@ -351,7 +399,10 @@ function getBasicInfoSection(): HTMLElement {
 }
 
 function getRow(label: string): HTMLElement {
-  const term = screen.getByText(label, { selector: "dt" });
+  const term = findDefinitionTerm(label);
+  if (term === null) {
+    throw new Error(`expected a definition term named ${label}`);
+  }
   const row = term.closest(".list-row");
   if (!(row instanceof HTMLElement)) {
     throw new Error(`expected ${label} to be inside a list row`);
@@ -375,10 +426,10 @@ function expectDefinitionListPairs(
       throw new Error(`expected definition-list term at index ${index}`);
     }
 
-    expect(term).toHaveTextContent(expectedTerm);
+    expect(baseText(term)).toContain(expectedTerm);
     const followingElement = term.nextElementSibling;
     expect(followingElement?.tagName).toBe("DD");
-    expect(followingElement).toHaveTextContent(expectedDefinition);
+    expect(baseText(followingElement)).toContain(expectedDefinition);
   }
 }
 
@@ -386,7 +437,7 @@ function getCategoryBreadcrumbLink(): HTMLAnchorElement {
   const nav = screen.getByRole("navigation", { name: "パンくずリスト" });
   const link = Array.from(nav.querySelectorAll("a")).find(
     (candidate): candidate is HTMLAnchorElement =>
-      (candidate.textContent ?? "").includes(detailCategory.category),
+      baseText(candidate).includes(detailCategory.category),
   );
 
   if (!link) {
@@ -445,7 +496,9 @@ function expectSafeDataErrorState(
 
   for (const locationName of [completeLocation.name, ...additionalForbiddenLocationNames]) {
     expect(screen.queryByRole("heading", { level: 1, name: locationName })).not.toBeInTheDocument();
-    expect(screen.queryByText(locationName, { exact: true })).not.toBeInTheDocument();
+    expect(
+      elementsByBaseText(document.body, (text) => text === locationName),
+    ).toHaveLength(0);
   }
   expect(screen.queryByRole("heading", { level: 2, name: "提供" })).not.toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "ここへ行く" })).not.toBeInTheDocument();
@@ -499,7 +552,7 @@ describe("/locations/location-detail/[id] の最寄りのバス停", () => {
 
     const rows = Array.from(nearest.querySelectorAll(".list-row"));
     expect(rows).toHaveLength(4);
-    expect(rows.map((row) => row.querySelector("dt")?.textContent)).toEqual([
+    expect(rows.map((row) => baseText(row.querySelector("dt")))).toEqual([
       "バス停",
       "徒歩距離",
       "道のり",
@@ -515,7 +568,7 @@ describe("/locations/location-detail/[id] の最寄りのバス停", () => {
     const nearest = getSectionByHeading("最寄りのバス停");
     const rows = Array.from(nearest.querySelectorAll(".list-row"));
     expect(rows).toHaveLength(3);
-    expect(rows.map((row) => row.querySelector("dt")?.textContent)).toEqual([
+    expect(rows.map((row) => baseText(row.querySelector("dt")))).toEqual([
       "バス停",
       "徒歩距離",
       "徒歩経路",
@@ -567,7 +620,10 @@ describe("/locations/location-detail/[id] public server page", () => {
     if (typeof area !== "string") {
       throw new Error("completeLocation must include area for this case");
     }
-    const regionTerm = screen.getByText("地域", { selector: "dt" });
+    const regionTerm = findDefinitionTerm("地域");
+    if (regionTerm === null) {
+      throw new Error("expected a region definition term");
+    }
     const regionList = regionTerm.closest("dl");
     if (!(regionList instanceof HTMLElement)) {
       throw new Error("expected the region term to belong to a definition list");
@@ -608,13 +664,18 @@ describe("/locations/location-detail/[id] public server page", () => {
     expect(licenseLink).toHaveAttribute("rel", "noopener noreferrer");
 
     const wheelchairSection = getWheelchairSection();
-    expect(wheelchairSection).toHaveTextContent("全面");
-    expect(wheelchairSection).toHaveTextContent("入口には段がなく、全部の部屋に段がありません。");
-    expect(wheelchairSection).not.toHaveTextContent("情報源: OpenStreetMap");
-    expect(wheelchairSection).toHaveTextContent(
+    expect(baseText(wheelchairSection)).toContain("全面");
+    expect(baseText(wheelchairSection)).toContain(
+      "入口には段がなく、全部の部屋に段がありません。",
+    );
+    expect(baseText(wheelchairSection)).not.toContain("情報源: OpenStreetMap");
+    expect(baseText(wheelchairSection)).toMatch(
       /© OpenStreetMap contributors.*ODbL-1\.0/,
     );
-    const barrierBadge = within(wheelchairSection).getByText("全面").closest(".badge");
+    const barrierBadge = getElementByBaseText(
+      wheelchairSection,
+      "全面",
+    ).closest(".badge");
     if (!(barrierBadge instanceof HTMLElement)) {
       throw new Error("expected the wheelchair state to be inside a badge");
     }
@@ -643,7 +704,9 @@ describe("/locations/location-detail/[id] public server page", () => {
     );
     expect(categoryBreadcrumbLink.getAttribute("href")).not.toContain("origin=");
     const breadcrumbNav = screen.getByRole("navigation", { name: "パンくずリスト" });
-    expect(breadcrumbNav.querySelector('[aria-current="page"]')).toHaveTextContent(completeLocation.name);
+    expect(
+      baseText(breadcrumbNav.querySelector('[aria-current="page"]')),
+    ).toBe(completeLocation.name);
 
     const destinationLink = screen.getByRole("link", { name: "ここへ行く" });
     expect(destinationLink.tagName).toBe("A");
@@ -670,9 +733,10 @@ describe("/locations/location-detail/[id] public server page", () => {
       name: completeLocation.name,
     });
 
-    expect(heading).toHaveTextContent(completeLocation.name);
-    expect(heading).toHaveClass("ruby-text");
-    expect(heading.closest(".ruby-text")).toBe(heading);
+    expect(heading).toHaveAccessibleName(completeLocation.name);
+    expect(baseText(heading)).toBe(completeLocation.name);
+    expect(heading.querySelector("ruby")).not.toBeNull();
+    expect(heading.querySelector("rt")).not.toBeNull();
   });
 
   it("generates metadata from the resolved location name without exposing the raw route ID", async () => {
@@ -702,9 +766,11 @@ describe("/locations/location-detail/[id] public server page", () => {
     expect(container.querySelector("figcaption")).not.toBeInTheDocument();
 
     const wheelchairSection = getWheelchairSection();
-    expect(wheelchairSection).toHaveTextContent("情報なし");
-    expect(wheelchairSection).toHaveTextContent("追加してください。");
-    expect(wheelchairSection).not.toHaveTextContent("バリアフリー情報がありません。");
+    expect(baseText(wheelchairSection)).toContain("情報なし");
+    expect(baseText(wheelchairSection)).toContain("追加してください。");
+    expect(baseText(wheelchairSection)).not.toContain(
+      "バリアフリー情報がありません。",
+    );
     expect(
       screen.queryByRole("heading", { name: "バリアフリー情報" }),
     ).not.toBeInTheDocument();
@@ -838,7 +904,7 @@ describe("/locations/location-detail/[id] public server page", () => {
     const categoryLinks = within(categoryNav)
       .getAllByRole("link")
       .map((link) => ({
-        name: link.textContent,
+        name: baseText(link),
         href: link.getAttribute("href"),
       }));
     expect(categoryLinks).toEqual([
@@ -898,8 +964,8 @@ describe("/locations/location-detail/[id] public server page", () => {
     expect(breadcrumbLinks[0]).toHaveAttribute("href", "/locations");
     expect(breadcrumbLinks[0].getAttribute("href")).not.toContain("origin=");
     expect(
-      breadcrumbNav.querySelector('[aria-current="page"]'),
-    ).toHaveTextContent(completeLocation.name);
+      baseText(breadcrumbNav.querySelector('[aria-current="page"]')),
+    ).toBe(completeLocation.name);
   });
 
   it("decodes a percent-encoded urn before resolving the location", async () => {
@@ -1256,15 +1322,17 @@ describe("location opening hours", () => {
   it("shows open/closed status, next change, 7-day plan and notice in both rows", async () => {
     const { container } = await renderHoursLocation(openLocation);
     const basicInfo = getBasicInfoSection();
-    expect(within(basicInfo).getByText(/営業中|営業時間外/)).toBeInTheDocument();
-    expect(within(basicInfo).getAllByText(HOURS_NOTICE)).toHaveLength(2);
+    expect(basicInfo).toContainElement(getHoursStatusBadge());
+    expect(
+      elementsByBaseText(basicInfo, (text) => text === HOURS_NOTICE),
+    ).toHaveLength(2);
     const times = container.querySelectorAll("time");
     expect(times.length).toBeGreaterThanOrEqual(7);
   });
 
   it("shows 24-hour operation with seven days", async () => {
     const { container } = await renderHoursLocation(allDayLocation);
-    expect(screen.getByText("24時間営業")).toBeInTheDocument();
+    expect(getElementByBaseText(document.body, "24時間営業")).toBeInTheDocument();
     expect(container.querySelectorAll("time").length).toBeGreaterThanOrEqual(7);
   });
 
@@ -1282,7 +1350,7 @@ describe("location opening hours", () => {
       const { container } = await renderHoursLocation(wardOffice);
 
       const basicInfo = getBasicInfoSection();
-      expect(basicInfo).toHaveTextContent("営業時間外 明日08:30から");
+      expect(baseText(basicInfo)).toContain("営業時間外 明日08:30から");
       const today = container.querySelector('time[dateTime="2026-11-18"]');
       expect(today?.closest("div")).toHaveTextContent("08:30-17:00");
       expect(today?.closest("div")).not.toHaveTextContent("08:30-09:00");
@@ -1298,7 +1366,9 @@ describe("location opening hours", () => {
     jest.setSystemTime(new Date("2026-11-23T03:00:00Z"));
     try {
       await renderHoursLocation(openLocation);
-      expect(screen.getByText(HOLIDAY_WARNING)).toBeInTheDocument();
+      expect(
+        getElementByBaseText(document.body, HOLIDAY_WARNING),
+      ).toBeInTheDocument();
       cleanup();
     } finally {
       jest.useRealTimers();
@@ -1308,7 +1378,9 @@ describe("location opening hours", () => {
     jest.setSystemTime(new Date("2026-11-18T03:00:00Z"));
     try {
       await renderHoursLocation(openLocation);
-      expect(screen.queryByText(HOLIDAY_WARNING)).not.toBeInTheDocument();
+      expect(
+        elementsByBaseText(document.body, (text) => text === HOLIDAY_WARNING),
+      ).toHaveLength(0);
       cleanup();
     } finally {
       jest.useRealTimers();
@@ -1319,7 +1391,9 @@ describe("location opening hours", () => {
     try {
       const withPh = { ...openLocation, openingHours: "Mo-Fr 09:00-17:00; PH off", id: "urn:uuid:00000000-0000-4000-8000-000000000205" };
       await renderHoursLocation(withPh as LocationWithArea);
-      expect(screen.queryByText(HOLIDAY_WARNING)).not.toBeInTheDocument();
+      expect(
+        elementsByBaseText(document.body, (text) => text === HOLIDAY_WARNING),
+      ).toHaveLength(0);
     } finally {
       jest.useRealTimers();
     }
@@ -1329,13 +1403,19 @@ describe("location opening hours", () => {
     await renderHoursLocation(invalidLocation);
     const basicInfo = getBasicInfoSection();
     expect(within(basicInfo).getByText("not a rule")).toBeInTheDocument();
-    expect(within(basicInfo).queryByText(/営業中|営業時間外/)).not.toBeInTheDocument();
-    expect(within(basicInfo).queryByText(HOLIDAY_WARNING)).not.toBeInTheDocument();
-    expect(within(basicInfo).getAllByText(HOURS_NOTICE)).toHaveLength(1);
+    expect(
+      elementsByBaseText(basicInfo, (text) => /営業中|営業時間外/.test(text)),
+    ).toHaveLength(0);
+    expect(
+      elementsByBaseText(basicInfo, (text) => text === HOLIDAY_WARNING),
+    ).toHaveLength(0);
+    expect(
+      elementsByBaseText(basicInfo, (text) => text === HOURS_NOTICE),
+    ).toHaveLength(1);
     cleanup();
     await renderHoursLocation(noHoursLocation);
-    expect(screen.queryByText("営業時間", { selector: "dt" })).not.toBeInTheDocument();
-    expect(screen.queryByText("営業状態", { selector: "dt" })).not.toBeInTheDocument();
+    expect(findDefinitionTerm("営業時間")).toBeNull();
+    expect(findDefinitionTerm("営業状態")).toBeNull();
   });
 
   it("shows open, 24-hour and closed states as semantic badges", async () => {
@@ -1343,7 +1423,8 @@ describe("location opening hours", () => {
     jest.setSystemTime(new Date("2026-11-18T02:00:00Z"));
     try {
       await renderHoursLocation(openLocation);
-      const openBadge = screen.getByText("営業中").closest(".badge");
+      const openBadge = getHoursStatusBadge();
+      expect(baseText(openBadge)).toBe("営業中");
       expect(openBadge).toHaveClass("badge-success", "text-xl");
       expect(openBadge).not.toHaveClass("badge-outline");
       cleanup();
@@ -1355,7 +1436,8 @@ describe("location opening hours", () => {
     jest.setSystemTime(new Date("2026-11-18T09:00:00Z"));
     try {
       await renderHoursLocation(openLocation);
-      const closedBadge = screen.getByText("営業時間外").closest(".badge");
+      const closedBadge = getHoursStatusBadge();
+      expect(baseText(closedBadge)).toBe("営業時間外");
       expect(closedBadge).toHaveClass("badge-error", "text-xl");
       cleanup();
     } finally {
@@ -1363,9 +1445,9 @@ describe("location opening hours", () => {
     }
 
     await renderHoursLocation(allDayLocation);
-    expect(screen.getByText("24時間営業").closest(".badge")).toHaveClass(
-      "badge-success",
-    );
+    const allDayBadge = getHoursStatusBadge();
+    expect(baseText(allDayBadge)).toBe("24時間営業");
+    expect(allDayBadge).toHaveClass("badge-success");
   });
 
   it("does not render a status badge for an unparsable rule", async () => {

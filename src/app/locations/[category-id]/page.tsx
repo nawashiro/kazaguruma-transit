@@ -27,6 +27,7 @@ import {
   resolveLocationImage,
   toLocationImageSrcSet,
 } from "@/lib/location/location-image";
+import RubyText from "@/lib/ruby/RubyText";
 
 const LOCATION_CARD_IMAGE_SIZES =
   "(min-width: 1024px) 277px, (min-width: 768px) calc((100vw - 48px) / 2), calc(100vw - 32px)";
@@ -320,16 +321,16 @@ function LocationSummary({
         </figure>
       )}
       <div className="card-body min-w-0 text-left">
-        <h3 className="card-title inline gap-0 break-words text-xl"><span className="ruby-text">{location.name}</span></h3>
+        <h3 className="card-title inline gap-0 break-words text-xl"><RubyText>{location.name}</RubyText></h3>
         <div className="flex items-center justify-between gap-2">
           <BarrierBadge wheelchair={location.wheelchair} />
           {displayArea && (
-            <span className="break-words text-base ruby-text">{displayArea}</span>
+            <span className="break-words text-base"><RubyText>{displayArea}</RubyText></span>
           )}
         </div>
         {image !== null && (
           <p className="text-base">
-            <span className="ruby-text">写真</span>{" "}
+            <RubyText>写真</RubyText>{" "}
             {image.creator !== undefined ? image.creator : "作者不明"}・
             {imageLicenseLabel(image.license)}
           </p>
@@ -365,9 +366,9 @@ function TownLocationList({ groups }: { groups: readonly LocationAreaGroup[] }) 
     <div className="mt-6 space-y-8">
       {groups.map((group) => (
         <section key={group.name} aria-labelledby={`area-${group.name}`}>
-          <h2 id={`area-${group.name}`} className="text-xl font-bold ruby-text">
-            {group.name}
-          </h2>
+          <h2 id={`area-${group.name}`} className="text-xl font-bold">
+            <RubyText>{group.name}
+          </RubyText></h2>
           <LocationGrid locations={group.locations} areaName={group.name} />
         </section>
       ))}
@@ -398,8 +399,8 @@ function DistanceLocationList({ bands }: { bands: readonly DistanceBand[] }) {
 
 function DataProviderCard() {
   return (
-    <Card title="データ提供元" className="ruby-text">
-      <p>データは毎月いちど<a href="https://github.com/nawashiro/chiyoda_city_main_facilities" className="link">千代田区区民施設向けデータ</a>に取り込んでいます。このデータは誰でも使うことができます。</p>
+    <Card title="データ提供元">
+      <RubyText><p>データは毎月いちど<a href="https://github.com/nawashiro/chiyoda_city_main_facilities" className="link">千代田区区民施設向けデータ</a>に取り込んでいます。このデータは誰でも使うことができます。</p>
       <p>
         誤りがあれば<a href="https://wheelmap.org" className="link">WheelMap</a>または<a href="https://openstreetmap.org" className="link">OpenStreetMap</a>から修正できます。
       </p>
@@ -415,7 +416,7 @@ function DataProviderCard() {
         </a>
         からお知らせください。
       </p>
-    </Card>
+    </RubyText></Card>
   );
 }
 
@@ -487,13 +488,13 @@ export default async function CategoryPage({
       <>
         {parsedOrigin.originState === "invalid" && <OriginErrorState />}
         <p
-          className="mt-4 ruby-text"
+          className="mt-4"
           role="status"
           aria-live="polite"
           aria-label="町字ごとに表示しています。"
         >
-          町字ごとに表示しています。
-        </p>
+          <RubyText>町字ごとに表示しています。
+        </RubyText></p>
         <TownLocationList groups={areaGroups} />
       </>
     );

@@ -7,6 +7,7 @@ import {
   parseLocationOrigin,
   serializeLocationOrigin,
 } from "@/lib/location/location-origin-query";
+import RubyText from "@/lib/ruby/RubyText";
 
 export type LocationCategoryNavigationCategory = {
   category: string;
@@ -138,7 +139,7 @@ export default function LocationCategoryNavigation({
             ref={(element) => {
               linkRefs.current[index] = element;
             }}
-            className={`tab shrink-0 text-base px-4 text-base-content ruby-text gap-0 min-h-[44px] min-w-[44px] whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary${isCurrent ? " tab-active bg-base-100" : ""}`}
+            className={`tab shrink-0 text-base px-4 text-base-content gap-0 min-h-[44px] min-w-[44px] whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary${isCurrent ? " tab-active bg-base-100" : ""}`}
             role="tab"
             aria-selected={isCurrent}
             aria-current={isCurrent ? "page" : undefined}
@@ -146,10 +147,10 @@ export default function LocationCategoryNavigation({
             tabIndex={isCurrent ? 0 : -1}
             onKeyDown={(event) => handleKeyDown(event, index)}
           >
-            <span>
+            <RubyText><span>
               {category}
             </span>
-          </Link>
+          </RubyText></Link>
         );
       })}
     </nav>

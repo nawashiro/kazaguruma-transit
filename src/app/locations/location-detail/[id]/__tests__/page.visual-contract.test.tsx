@@ -112,6 +112,46 @@ function successfulData(): LocationPageDataResult {
   return successfulDataFor(detailLocation);
 }
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
+function elementsByBaseText(
+  root: ParentNode,
+  matcher: (text: string) => boolean,
+): HTMLElement[] {
+  const matches = Array.from(root.querySelectorAll<HTMLElement>("*")).filter(
+    (element) => matcher(baseText(element)),
+  );
+  return matches.filter(
+    (element) =>
+      !matches.some((other) => other !== element && element.contains(other)),
+  );
+}
+
+function findDefinitionTerm(label: string): HTMLElement | null {
+  return (
+    Array.from(document.querySelectorAll<HTMLElement>("dt")).find(
+      (term) => baseText(term) === label,
+    ) ?? null
+  );
+}
+
+function getHoursStatusBadge(): HTMLElement {
+  const badge = Array.from(
+    document.querySelectorAll<HTMLElement>(".badge"),
+  ).find((candidate) =>
+    /^(営業中|営業時間外|24時間営業)$/u.test(baseText(candidate)),
+  );
+  if (badge === undefined) {
+    throw new Error("expected the hours status badge");
+  }
+  return badge;
+}
+
 function getDetailPage(): LocationDetailPage {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- load the route after Jest mocks initialize
   const pageModule = require("../page") as { default?: unknown };
@@ -167,7 +207,10 @@ async function renderDetailPageFor(location: LocationWithArea): Promise<HTMLElem
 }
 
 function getRegionDefinition(): HTMLElement {
-  const regionTerm = screen.getByText("地域", { selector: "dt" });
+  const regionTerm = findDefinitionTerm("地域");
+  if (regionTerm === null) {
+    throw new Error("expected the region term");
+  }
   const regionDefinition = regionTerm.nextElementSibling;
   if (!(regionDefinition instanceof HTMLElement) || regionDefinition.tagName !== "DD") {
     throw new Error("expected the region term to be followed by a definition");
@@ -202,7 +245,7 @@ describe("location detail visual contract", () => {
     const breadcrumbNav = screen.getByRole("navigation", { name: "パンくずリスト" });
     expect(
       Array.from(breadcrumbNav.querySelectorAll("a")).find(
-        (candidate) => (candidate.textContent ?? "").includes(detailCategory.category),
+        (candidate) => baseText(candidate).includes(detailCategory.category),
       ),
     ).toHaveAttribute(
       "href",
@@ -233,10 +276,13 @@ describe("location detail region display visual contract", () => {
         name: FULL_LOCATION_ADDRESS,
       }),
     ).toBeInTheDocument();
-    expect(getRegionDefinition().textContent).toBe(NORMALIZED_DERIVED_AREA);
+    expect(baseText(getRegionDefinition())).toBe(NORMALIZED_DERIVED_AREA);
     expect(
-      screen.queryByText(DERIVED_AREA_WITH_PREFIX, { exact: true }),
-    ).not.toBeInTheDocument();
+      elementsByBaseText(
+        document.body,
+        (text) => text === DERIVED_AREA_WITH_PREFIX,
+      ),
+    ).toHaveLength(0);
     expect(screen.getByRole("link", { name: "ここへ行く" })).toHaveAttribute(
       "href",
       `/?destination_0f05_id=${encodeURIComponent(derivedAreaLocation.id)}`,
@@ -246,16 +292,19 @@ describe("location detail region display visual contract", () => {
   it("preserves a coordinate-derived region that has no configured prefix", async () => {
     await renderDetailPageFor(prefixFreeAreaLocation);
 
-    expect(getRegionDefinition().textContent).toBe(PREFIX_FREE_AREA);
+    expect(baseText(getRegionDefinition())).toBe(PREFIX_FREE_AREA);
     expect(
-      screen.queryByText(DERIVED_AREA_WITH_PREFIX, { exact: true }),
-    ).not.toBeInTheDocument();
+      elementsByBaseText(
+        document.body,
+        (text) => text === DERIVED_AREA_WITH_PREFIX,
+      ),
+    ).toHaveLength(0);
   });
 
   it("keeps the existing omitted-region behavior when coordinates do not resolve", async () => {
     await renderDetailPageFor(unknownAreaLocation);
 
-    expect(screen.queryByText("地域", { selector: "dt" })).not.toBeInTheDocument();
+    expect(findDefinitionTerm("地域")).toBeNull();
     expect(
       screen.getByRole("heading", {
         level: 1,
@@ -346,7 +395,7 @@ describe("location detail source visual contract", () => {
       throw new Error("expected the source line in basic information");
     }
     expect(source).toHaveTextContent(/© OpenStreetMap contributors.*ODbL-1\.0/);
-    expect(source.closest(".ruby-text")).toBeNull();
+    expect(source.querySelector("ruby")).toBeNull();
 
     const editLink = within(section).getByRole("link", {
       name: /編集する.*OpenStreetMap/,
@@ -366,8 +415,7 @@ describe("location detail action button visuals", () => {
 
     const destination = screen.getByRole("link", { name: "ここへ行く" });
     expect(destination).toHaveClass("rounded-full", "dark:rounded-sm");
-    expect(destination).not.toHaveClass("ruby-text");
-    expect(destination.querySelector(".ruby-text")).not.toBeNull();
+    expect(destination.querySelector("ruby")).not.toBeNull();
 
     const editLink = screen.getByRole("link", { name: /編集する.*OpenStreetMap/ });
     expect(editLink).toHaveClass(
@@ -379,8 +427,7 @@ describe("location detail action button visuals", () => {
       "text-base",
     );
     expect(editLink).not.toHaveClass("btn-outline");
-    expect(editLink).not.toHaveClass("ruby-text");
-    expect(editLink.querySelector(".ruby-text")).not.toBeNull();
+    expect(editLink.querySelector("ruby")).not.toBeNull();
 
     const barrierLink = screen.getByRole("link", {
       name: /編集する.*WheelMapを開きます/,
@@ -394,8 +441,7 @@ describe("location detail action button visuals", () => {
       "text-base",
     );
     expect(barrierLink).not.toHaveClass("btn-outline");
-    expect(barrierLink).not.toHaveClass("ruby-text");
-    expect(barrierLink.querySelector(".ruby-text")).not.toBeNull();
+    expect(barrierLink.querySelector("ruby")).not.toBeNull();
     expect(editLink).not.toHaveClass("py-2");
     expect(barrierLink).not.toHaveClass("py-2");
     expect(editLink).toHaveClass("h-auto", "min-h-[44px]");
@@ -415,16 +461,12 @@ describe("location detail hours visual contract", () => {
   it("shows the hours state as a semantic badge", async () => {
     await renderDetailPageFor(hoursVisualLocation as any);
 
-    const status = screen.getByText(/営業中|営業時間外/);
-    expect(status).toHaveClass("ruby-text");
-    expect(status.closest(".badge")).toHaveClass("badge-lg", "text-xl", "font-bold");
-    const badge = status.closest(".badge");
-    if (!(badge instanceof HTMLElement)) {
-      throw new Error("expected the hours status inside a badge");
-    }
+    const badge = getHoursStatusBadge();
+    expect(baseText(badge)).toMatch(/^(営業中|営業時間外)$/u);
+    expect(badge).toHaveClass("badge-lg", "text-xl", "font-bold");
     expect(badge.className).toMatch(/badge-(success|error)/);
     expect(badge).not.toHaveClass("badge-outline");
-    expect(status).toHaveClass("ruby-text");
+    expect(badge.querySelector("ruby")).not.toBeNull();
   });
 
   it("keeps hours status text, readable large text and time elements without color-only meaning", async () => {
@@ -440,19 +482,24 @@ describe("location detail hours visual contract", () => {
       screen.queryByRole("heading", { level: 2, name: "営業時間" }),
     ).not.toBeInTheDocument();
 
-    const status = screen.getByText(/営業中|営業時間外/);
-    expect(status).toHaveClass("ruby-text");
-    expect(status.closest(".badge")).toHaveClass("badge-lg", "text-xl", "font-bold");
-    const statusRow = screen.getByText("営業状態", { selector: "dt" }).closest(".list-row");
-    const hoursRow = screen.getByText("営業時間", { selector: "dt" }).closest(".list-row");
+    const badge = getHoursStatusBadge();
+    expect(badge).toHaveClass("badge-lg", "text-xl", "font-bold");
+    expect(badge.querySelector("ruby")).not.toBeNull();
+    const statusRow =
+      findDefinitionTerm("営業状態")?.closest(".list-row") ?? null;
+    const hoursRow = findDefinitionTerm("営業時間")?.closest(".list-row") ?? null;
     expect(statusRow).toHaveClass("items-start");
     expect(hoursRow).toHaveClass("items-start");
-    expect(statusRow).toHaveTextContent("目安なので、正確な時間は施設に問い合わせてください。");
-    expect(hoursRow).toHaveTextContent("目安なので、正確な時間は施設に問い合わせてください。");
+    expect(baseText(statusRow)).toContain(
+      "目安なので、正確な時間は施設に問い合わせてください。",
+    );
+    expect(baseText(hoursRow)).toContain(
+      "目安なので、正確な時間は施設に問い合わせてください。",
+    );
     const today = screen.getByText("今日", { selector: "time" });
     expect(today).toHaveAttribute("dateTime");
-    expect(today.closest(".ruby-text")).toBeNull();
-    expect(hoursRow?.querySelector("dl")?.closest(".ruby-text")).toBeNull();
+    expect(today.closest("ruby")).toBeNull();
+    expect(hoursRow?.querySelector("dl")?.closest("ruby")).toBeNull();
 
     const times = container.querySelectorAll("time");
     expect(times.length).toBeGreaterThanOrEqual(7);

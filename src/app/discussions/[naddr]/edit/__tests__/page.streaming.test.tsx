@@ -6,6 +6,13 @@ import type { Discussion } from "@/types/discussion";
 import type { NostrEventDTO } from "@/lib/nostr/discussion-ndk-gateway";
 import type { DiscussionDetailModel } from "@/components/discussion/DiscussionDetailProvider";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 const mockUseDiscussionMeta = jest.fn();
 const mockUseDiscussionDetail = jest.fn();
 
@@ -209,12 +216,10 @@ describe("DiscussionEditPage streaming", () => {
 
     render(<DiscussionEditPage />);
 
-    const warningText = await screen.findByText(/会話データの取得に時間がかかっています/);
-    const status = warningText.closest<HTMLElement>('[role="status"]');
-    expect(status).not.toBeNull();
-    if (!status) {
-      throw new Error('Expected the edit timeout to be rendered as a status');
-    }
+    const status = await screen.findByRole("status");
+    expect(baseText(status)).toContain(
+      "会話データの取得に時間がかかっています",
+    );
     expect(status).toHaveAttribute("aria-live", "polite");
     expect(status).toHaveClass(
       "alert",
@@ -222,7 +227,7 @@ describe("DiscussionEditPage streaming", () => {
       "alert-soft",
       "text-base-content!",
     );
-    expect(status).toHaveTextContent(/会話データの取得に時間がかかっています/);
+    expect(baseText(status)).toMatch(/会話データの取得に時間がかかっています/);
     expect(screen.getByRole("button", { name: "再読み込み" })).toBeInTheDocument();
   });
 
@@ -252,7 +257,9 @@ describe("DiscussionEditPage streaming", () => {
 
     render(<DiscussionEditPage />);
 
-    expect(await screen.findByText("会話が見つかりません")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "会話が見つかりません" }),
+    ).toBeInTheDocument();
   });
 
   it("renders detail errors with the public model and reload action", async () => {
@@ -268,9 +275,8 @@ describe("DiscussionEditPage streaming", () => {
 
     render(<DiscussionEditPage />);
 
-    expect(
-      await screen.findByText("詳細データの取得に失敗しました。"),
-    ).toBeInTheDocument();
+    const status = await screen.findByRole("status");
+    expect(baseText(status)).toContain("詳細データの取得に失敗しました。");
     expect(screen.getByRole("button", { name: "再読み込み" })).toBeInTheDocument();
   });
 });

@@ -3,6 +3,13 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import "@testing-library/jest-dom";
 import SettingsPage from "../page";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 const mockSettingsUser = {
   isLoggedIn: true,
   pubkey: "user-pubkey",
@@ -260,7 +267,7 @@ describe("SettingsPage streaming discussions", () => {
     render(<SettingsPage />);
 
     const warning = await screen.findByRole("status");
-    expect(warning).toHaveTextContent(/会話データの取得に時間がかかっています/);
+    expect(baseText(warning)).toMatch(/会話データの取得に時間がかかっています/);
     expect(warning).toHaveAttribute("aria-live", "polite");
     expect(warning).toHaveClass(
       "alert",
@@ -278,8 +285,8 @@ describe("SettingsPage streaming discussions", () => {
     render(<SettingsPage />);
 
     const warning = await screen.findByRole("status");
-    expect(warning).toHaveTextContent(/会話データの取得に時間がかかっています/);
-    expect(warning).toHaveTextContent(/hard-timeout/);
+    expect(baseText(warning)).toMatch(/会話データの取得に時間がかかっています/);
+    expect(baseText(warning)).toMatch(/hard-timeout/);
 
     fireEvent.click(within(warning).getByRole("button", { name: "再読み込み" }));
 

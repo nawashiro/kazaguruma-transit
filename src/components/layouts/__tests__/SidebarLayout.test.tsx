@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { LocationWithArea } from "@/lib/location/location-page-data";
 import SidebarLayout from "../SidebarLayout";
-import { CUSTOM_READINGS } from "@/lib/ruby/rubyful-config";
 
 const mockLoadLocationPageData = jest.fn();
 
@@ -41,18 +40,10 @@ function getLocationDetailPage(): LocationDetailPage {
   return page as LocationDetailPage;
 }
 
-const mockScript: { onLoad?: () => void } = {};
-jest.mock("next/script", () => ({
-  __esModule: true,
-  default: ({ onLoad }: { onLoad?: () => void }) => {
-    mockScript.onLoad = onLoad;
-    return null;
-  },
-}));
 jest.mock("@/lib/preferences/ruby-preference", () => ({
   loadRubyPreference: () => true,
   saveRubyPreference: () => true,
-  observeRubyToggle: () => () => {},
+  rubyDisplayAttribute: (enabled: boolean) => (enabled ? "on" : "off"),
 }));
 jest.mock("../Sidebar", () => ({
   __esModule: true,
@@ -68,9 +59,8 @@ jest.mock("../../ui/SkipToContent", () => ({
 }));
 
 describe("SidebarLayout", () => {
-  it("カスタム読み仮名辞書を渡してルビを初期化する", () => {
-    const init = jest.fn();
-    window.RubyfulV2 = { init };
+  it("ルビ表示の切り替えを置き、押すと属性と保存値を更新する", () => {
+    delete document.documentElement.dataset.ruby;
 
     render(
       <SidebarLayout
@@ -84,13 +74,13 @@ describe("SidebarLayout", () => {
       </SidebarLayout>,
     );
 
-    expect(mockScript.onLoad).toBeDefined();
-    mockScript.onLoad?.();
+    const toggle = screen.getByRole("button", { name: /ルビ/ });
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
 
-    expect(init).toHaveBeenCalledWith(
-      expect.objectContaining({ customReadings: CUSTOM_READINGS }),
-    );
-    delete window.RubyfulV2;
+    fireEvent.click(toggle);
+
+    expect(document.documentElement.dataset.ruby).toBe("off");
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
   });
 
   it("drawerの内部checkboxをTab順から除外し、メニューボタンでdrawerを制御する", () => {

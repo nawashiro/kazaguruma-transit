@@ -26,7 +26,6 @@ async function assertColorScope(page) {
       ["span", "badge badge-primary"],
       ["progress", "progress progress-secondary"],
       ["button", "btn btn-primary gap-0 leading-relaxed font-medium"],
-      ["button", "btn btn-primary ruby-text gap-0 leading-relaxed font-medium"],
     ];
     return probes.flatMap(([tag, className]) => {
       const probe = document.createElement(tag);
@@ -134,7 +133,7 @@ try {
     const ruby = await app.$(".my-toggle");
     const seen = new Set();
     for (let i = 0; i < 2; i++) {
-      const text = await ruby.evaluate((element) => element.textContent.trim());
+      const text = await ruby.evaluate((element) => element.getAttribute("aria-pressed"));
       seen.add(text);
       const controls = await app.$$(sharedSelector);
       assert.ok(controls.length > 0, "actual application shared Buttons must be rendered");
@@ -145,9 +144,9 @@ try {
       await ruby.click();
       await pause();
     }
-    assert.equal(seen.size, 2, "actual Rubyful toggle must change ON/OFF state");
-    assert.ok([...seen].some((text) => text.includes("ON")));
-    assert.ok([...seen].some((text) => text.includes("OFF")));
+    assert.equal(seen.size, 2, "the ruby toggle must change its pressed state");
+    assert.ok([...seen].includes("true"));
+    assert.ok([...seen].includes("false"));
   }
 
   // The integration fixture imports production Button, but is not an application screen.
@@ -157,14 +156,16 @@ try {
       contents: `import React from "react";
 import {createRoot} from "react-dom/client";
 import Button from "./src/components/ui/Button.tsx";
+import RubyToggle from "./src/components/ui/RubyToggle.tsx";
 const icon = <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 12h16M12 4v16"/></svg>;
 const cases = ["text", "icon", "joined-text", "joined-icon", "loading", "disabled"];
-createRoot(document.getElementById("component-fixture")).render(<>{[false,true].flatMap(secondary => cases.map(kind => <div key={secondary+kind} style={{padding:24,background:"var(--color-base-100)"}} className={kind.startsWith("joined") ? "join" : ""}>
+createRoot(document.getElementById("component-fixture")).render(<><RubyToggle />{[false,true].flatMap(secondary => cases.map(kind => <div key={secondary+kind} style={{padding:24,background:"var(--color-base-100)"}} className={kind.startsWith("joined") ? "join" : ""}>
 <Button secondary={secondary} iconOnly={kind.includes("icon")} joined={kind.startsWith("joined")} className={kind.startsWith("joined") ? "join-item h-11" : ""} loading={kind==="loading"} disabled={kind==="disabled"} testId={(secondary?"secondary":"primary")+"-"+kind} aria-label={kind.includes("icon")?"追加":undefined}>{kind.includes("icon") ? icon : "検索"}</Button>
 {kind.startsWith("joined") && <Button secondary={secondary} joined className="join-item h-11">隣接</Button>}
 </div>))}</>);`,
     },
-    bundle: true, write: false, platform: "browser", format: "iife", define: { "process.env.NODE_ENV": '"production"' },
+    bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic",
+    define: { "process.env.NODE_ENV": '"production"' },
   });
   const fixture = await browser.newPage();
   await fixture.setViewport({ width: 1280, height: 1000 });
@@ -173,15 +174,10 @@ createRoot(document.getElementById("component-fixture")).render(<>{[false,true].
     const root = document.createElement("section");
     root.id = "component-fixture";
     root.style.cssText = "position:relative;z-index:99999;display:flex;flex-wrap:wrap;background:var(--color-base-100)";
-    const toggle = document.querySelector(".my-toggle");
-    if (!toggle) throw new Error("actual Rubyful toggle is required for component integration");
-    document.body.replaceChildren(root, toggle);
+    document.body.replaceChildren(root);
   });
   await fixture.addScriptTag({ content: bundle.outputFiles[0].text });
   await fixture.waitForSelector("[data-testid=primary-text]");
-  await fixture.evaluate(() => {
-    for (const label of document.querySelectorAll("#component-fixture .ruby-text")) window.RubyfulV2.processElement(label);
-  });
   await fixture.waitForSelector("#component-fixture ruby rt");
   for (const value of ["default", "cupcake", "dark"]) {
     await theme(fixture, value);
@@ -189,7 +185,7 @@ createRoot(document.getElementById("component-fixture")).render(<>{[false,true].
     const ruby = await fixture.$(".my-toggle");
     const seen = new Set();
     for (let i = 0; i < 2; i++) {
-      const rubyState = await ruby.evaluate((element) => element.textContent.trim());
+      const rubyState = await ruby.evaluate((element) => element.getAttribute("aria-pressed"));
       seen.add(rubyState);
       for (const button of await fixture.$$("#component-fixture button[data-testid]")) {
         const id = await button.evaluate((element) => element.dataset.testid);
@@ -201,7 +197,7 @@ createRoot(document.getElementById("component-fixture")).render(<>{[false,true].
       await ruby.click();
       await pause();
     }
-    assert.equal(seen.size, 2, "component integration must exercise both actual Rubyful states");
+    assert.equal(seen.size, 2, "component integration must exercise both ruby states");
   }
   console.log("Coverage (measured control states):", counts);
   assert.deepEqual(failures, []);

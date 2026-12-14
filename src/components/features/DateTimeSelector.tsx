@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useId, useRef } from "react";
 import { TransitFormData } from "@/types/core";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface DateTimeSelectorProps {
   initialStopId?: string;
@@ -52,7 +53,7 @@ const DateTimeSelector: React.FC<DateTimeSelectorProps> = ({
 
   return (
     <fieldset className="fieldset min-w-0 w-full space-y-4 border border-base-300 rounded-box bg-base-200 p-4 text-base">
-        <legend className="fieldset-legend text-xl"><span className="ruby-text">日時</span></legend>
+        <legend className="fieldset-legend text-xl"><RubyText>日時</RubyText></legend>
         <div className="space-y-2">
           <label htmlFor={`departure-radio-${uniqueId}`} className="flex cursor-pointer items-center gap-2 text-base">
             <input
@@ -65,7 +66,7 @@ const DateTimeSelector: React.FC<DateTimeSelectorProps> = ({
               onChange={() => handleChange(dateTime, true)}
               disabled={disabled}
             />
-            <span className="ruby-text">出発</span>
+            <RubyText>出発</RubyText>
           </label>
           <label htmlFor={`arrival-radio-${uniqueId}`} className="flex cursor-pointer items-center gap-2 text-base">
             <input
@@ -78,12 +79,12 @@ const DateTimeSelector: React.FC<DateTimeSelectorProps> = ({
               onChange={() => handleChange(dateTime, false)}
               disabled={disabled}
             />
-            <span className="ruby-text">到着</span>
+            <RubyText>到着</RubyText>
           </label>
         </div>
       <div className="form-control">
         <label htmlFor={inputId} className="label text-base text-base-content">
-          <span className="font-medium mr-2 ruby-text">日時</span>
+          <span className="font-medium mr-2"><RubyText>日時</RubyText></span>
         </label>
         <input
           id={inputId}

@@ -1,6 +1,7 @@
 "use client";
 
 import type { CompletionReason } from "@/lib/nostr/nostr-service";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface DiscussionReadStatusProps {
   isLoading: boolean;
@@ -11,7 +12,7 @@ interface DiscussionReadStatusProps {
 }
 
 export function DiscussionReadStatus({ isLoading, completionReason, hasData, onReload, approvalState }: DiscussionReadStatusProps) {
-  if (isLoading) return <div role="status" aria-live="polite" className="flex items-center gap-2 text-base"><span className="loading loading-spinner loading-sm" aria-hidden="true" /><p className="ruby-text">会話データを読み込み中...</p></div>;
+  if (isLoading) return <div role="status" aria-live="polite" className="flex items-center gap-2 text-base"><span className="loading loading-spinner loading-sm" aria-hidden="true" /><p><RubyText>会話データを読み込み中...</RubyText></p></div>;
   if (approvalState === "unknown") {
     return (
       <div
@@ -19,14 +20,14 @@ export function DiscussionReadStatus({ isLoading, completionReason, hasData, onR
         aria-live="polite"
         className="alert alert-warning alert-soft text-base-content! my-4"
       >
-        <p className="ruby-text">承認情報を確認中です。表示内容は暫定です。</p>
+        <p><RubyText>承認情報を確認中です。表示内容は暫定です。</RubyText></p>
         {onReload && (
           <button
             type="button"
             aria-label="承認情報を再確認"
             className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
             onClick={onReload}
-          ><span className="ruby-text">再読み込み</span></button>
+          ><RubyText>再読み込み</RubyText></button>
         )}
       </div>
     );
@@ -41,14 +42,14 @@ export function DiscussionReadStatus({ isLoading, completionReason, hasData, onR
       aria-live="polite"
       className="alert alert-warning alert-soft text-base-content! my-4"
     >
-      <p className="ruby-text">{message}</p>
+      <p><RubyText>{message}</RubyText></p>
       {onReload && (
         <button
           type="button"
           aria-label="再読み込み"
           className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
           onClick={onReload}
-        ><span className="ruby-text">再読み込み</span></button>
+        ><RubyText>再読み込み</RubyText></button>
       )}
     </div>
   );

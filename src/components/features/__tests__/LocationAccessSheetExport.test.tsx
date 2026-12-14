@@ -7,6 +7,13 @@ import type { LocationAccess } from "@/lib/location/location-access";
 
 jest.mock("@/lib/analytics/tracking", () => ({ track: jest.fn() }));
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 const mockCreateObjectURL = jest.fn(() => "blob:access-sheet");
 const mockRevokeObjectURL = jest.fn();
 let mockAnchorClick: jest.SpyInstance;
@@ -146,7 +153,7 @@ describe("LocationAccessSheetExport", () => {
     });
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(
+    expect(baseText(alert)).toBe(
       "地図を描画できなかったため、PDFを生成できませんでした。",
     );
     expect(mockAnchorClick).not.toHaveBeenCalled();
@@ -163,6 +170,6 @@ describe("LocationAccessSheetExport", () => {
     });
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("PDFの生成に失敗しました。");
+    expect(baseText(alert)).toContain("PDFの生成に失敗しました。");
   });
 });

@@ -5,6 +5,7 @@ import { formatBip39JapaneseMnemonicPreviewFromPubkey } from "@/lib/nostr/mnemon
 import { formatRelativeTime } from "@/lib/nostr/nostr-utils";
 import type { DiscussionModerator } from "@/types/discussion";
 import { UserIdentity } from "@/components/ui/UserIdentity";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface Props {
   moderators: DiscussionModerator[];
@@ -30,7 +31,7 @@ function Selection({
 }) {
   return (
     <label className="flex shrink-0 flex-col items-center gap-2 text-base font-medium">
-      <span className="ruby-text">{label}</span>
+      <RubyText>{label}</RubyText>
       <input
         aria-label={`${formatBip39JapaneseMnemonicPreviewFromPubkey(pubkey)} を${label}対象にする`}
         className="checkbox checkbox-primary h-6 w-6 shrink-0"
@@ -45,18 +46,18 @@ function Selection({
 function Reason({ application }: { application?: ModeratorApplication }) {
   if (!application)
     return (
-      <p className="mt-3 text-base text-base-content ruby-text">
-        会話作成者による直接追加
-      </p>
+      <p className="mt-3 text-base text-base-content">
+        <RubyText>会話作成者による直接追加
+      </RubyText></p>
     );
   return (
     <div className="mt-3 space-y-1">
-      <p className="text-base whitespace-pre-wrap ruby-text">
-        申請理由: {application.reason || "未記入"}
-      </p>
-      <p className="text-base text-base-content ruby-text">
-        申請日時: {formatRelativeTime(application.createdAt)}
-      </p>
+      <p className="text-base whitespace-pre-wrap">
+        <RubyText>申請理由: {application.reason || "未記入"}
+      </RubyText></p>
+      <p className="text-base text-base-content">
+        <RubyText>申請日時: {formatRelativeTime(application.createdAt)}
+      </RubyText></p>
     </div>
   );
 }
@@ -81,11 +82,11 @@ export function ModeratorManagementSection({
           <h2
             id="active-moderators-title"
             className="card-title inline mb-4 gap-0"
-          ><span className="ruby-text">モデレーターをしているユーザー</span></h2>
+          ><RubyText>モデレーターをしているユーザー</RubyText></h2>
           {moderators.length === 0 ? (
-            <p className="text-base-content ruby-text">
-              モデレーターはいません。
-            </p>
+            <p className="text-base-content">
+              <RubyText>モデレーターはいません。
+            </RubyText></p>
           ) : (
             <div className="space-y-4">
               {moderators.map((moderator) => (
@@ -123,11 +124,11 @@ export function ModeratorManagementSection({
           <h2
             id="pending-moderators-title"
             className="card-title inline mb-4 gap-0"
-          ><span className="ruby-text">申請中のユーザー</span></h2>
+          ><RubyText>申請中のユーザー</RubyText></h2>
           {applications.length === 0 ? (
-            <p className="text-base-content ruby-text">
-              申請中のユーザーはいません。
-            </p>
+            <p className="text-base-content">
+              <RubyText>申請中のユーザーはいません。
+            </RubyText></p>
           ) : (
             <div className="space-y-4">
               {applications.map((application) => (

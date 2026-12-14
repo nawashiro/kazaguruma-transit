@@ -1,4 +1,5 @@
 import { Info } from "lucide-react";
+import RubyText from "@/lib/ruby/RubyText";
 
 export type DiscussionRole = "user" | "moderator" | "admin";
 
@@ -13,27 +14,27 @@ export function DiscussionRoleCard({ role }: DiscussionRoleCardProps) {
       <div>
         {role === "admin" ? (
           <>
-            <p className="font-semibold ruby-text">あなたは管理人です。</p>
-            <ul className="list-disc pl-5 mt-2 space-y-1 ruby-text">
-              <li>ユーザーとして、会話に参加できます。</li>
+            <p className="font-semibold"><RubyText>あなたは管理人です。</RubyText></p>
+            <ul className="list-disc pl-5 mt-2 space-y-1">
+              <RubyText><li>ユーザーとして、会話に参加できます。</li>
               <li>モデレーターとして、会話の掲載申請を承認できます。</li>
               <li>管理人として、モデレーターを指名できます。</li>
-            </ul>
+            </RubyText></ul>
           </>
         ) : role === "moderator" ? (
           <>
-            <p className="font-semibold ruby-text">あなたはモデレーターです。</p>
-            <ul className="list-disc pl-5 mt-2 space-y-1 ruby-text">
-              <li>ユーザーとして、会話に参加できます。</li>
+            <p className="font-semibold"><RubyText>あなたはモデレーターです。</RubyText></p>
+            <ul className="list-disc pl-5 mt-2 space-y-1">
+              <RubyText><li>ユーザーとして、会話に参加できます。</li>
               <li>モデレーターとして、会話の掲載申請を承認できます。</li>
-            </ul>
+            </RubyText></ul>
           </>
         ) : (
           <>
-            <p className="font-semibold ruby-text">あなたはユーザーです。</p>
-            <ul className="list-disc pl-5 mt-2 space-y-1 ruby-text">
-              <li>ユーザーとして、会話に参加できます。</li>
-            </ul>
+            <p className="font-semibold"><RubyText>あなたはユーザーです。</RubyText></p>
+            <ul className="list-disc pl-5 mt-2 space-y-1">
+              <RubyText><li>ユーザーとして、会話に参加できます。</li>
+            </RubyText></ul>
           </>
         )}
       </div>

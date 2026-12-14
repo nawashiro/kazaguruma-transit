@@ -2,6 +2,13 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import LocationFieldset from "../LocationFieldset";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 describe("LocationFieldset", () => {
   it("グループの見出しを本文より大きい20pxで表示する", () => {
     render(<LocationFieldset label="目的地" testId="selected"><input aria-label="目的地" /></LocationFieldset>);
@@ -79,7 +86,7 @@ describe("LocationFieldset", () => {
 
     const confirmed = screen.getByTestId("selected");
     expect(confirmed).toHaveTextContent("皇居三の丸尚蔵館");
-    expect(confirmed).toHaveTextContent("バス停から遠すぎ");
+    expect(baseText(confirmed)).toContain("バス停から遠すぎ");
     expect(confirmed).not.toHaveTextContent("963m");
   });
 
@@ -114,7 +121,7 @@ describe("確定済み地点の警告", () => {
     renderSelected({ lat: 35.6865, lng: 139.7589, address: "皇居三の丸尚蔵館", walkMeters: 963 });
 
     const confirmed = screen.getByTestId("selected");
-    expect(confirmed).toHaveTextContent("バス停から遠すぎ");
+    expect(baseText(confirmed)).toContain("バス停から遠すぎ");
     expect(confirmed).toHaveTextContent("ここから行くには遠すぎます！");
     expect(confirmed).not.toHaveTextContent("963m");
     expect(screen.getByRole("alert")).toHaveTextContent("ここから行くには遠すぎます！");
@@ -124,8 +131,8 @@ describe("確定済み地点の警告", () => {
     renderSelected({ lat: 35.6865, lng: 139.7589, address: "皇居三の丸尚蔵館", walkMeters: 537 });
 
     const confirmed = screen.getByTestId("selected");
-    expect(confirmed).toHaveTextContent("バス停から遠い");
-    expect(confirmed).not.toHaveTextContent("ここから行くには遠すぎます！");
+    expect(baseText(confirmed)).toContain("バス停から遠い");
+    expect(baseText(confirmed)).not.toContain("ここから行くには遠すぎます！");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -133,20 +140,22 @@ describe("確定済み地点の警告", () => {
     renderSelected({ lat: 35.66, lng: 139.7 }, "出発地");
 
     const confirmed = screen.getByTestId("selected");
-    expect(confirmed).toHaveTextContent("千代田区の範囲外");
-    expect(confirmed).toHaveTextContent(
+    expect(baseText(confirmed)).toContain("千代田区の範囲外");
+    expect(baseText(confirmed)).toContain(
       "千代田区の外の地点は経路を検索できません。住所か建物名で地点を選び直してください。",
     );
-    expect(confirmed).not.toHaveTextContent("バス停から");
+    expect(baseText(confirmed)).not.toContain("バス停から");
     expect(screen.getByRole("alert")).toHaveTextContent("千代田区の外の地点は経路を検索できません。");
   });
 
   it("範囲外のバッジをルビ対象にする", () => {
     renderSelected({ lat: 35.66, lng: 139.7 }, "出発地");
 
-    const label = screen.getByText("千代田区の範囲外");
-    expect(label).toHaveClass("ruby-text");
-    expect(label.closest(".badge")).not.toBeNull();
+    const badge = [...document.querySelectorAll<HTMLElement>(".badge")].find(
+      (element) => baseText(element) === "千代田区の範囲外",
+    );
+    expect(badge).toBeDefined();
+    expect(badge?.querySelector("ruby")).not.toBeNull();
   });
 
   it("緯度と経度を表示しない", () => {
@@ -163,7 +172,7 @@ describe("確定済み地点の警告", () => {
     renderSelected({ lat: 35.66, lng: 139.7 }, "出発地");
 
     const confirmed = screen.getByTestId("selected");
-    expect(confirmed).toHaveTextContent("千代田区の範囲外");
+    expect(baseText(confirmed)).toContain("千代田区の範囲外");
     expect(confirmed).not.toHaveTextContent("住所を特定できません");
     expect(confirmed).not.toHaveTextContent("現在地");
   });

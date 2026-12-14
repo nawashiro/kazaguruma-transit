@@ -69,6 +69,13 @@ import { extractDiscussionFromNaddr } from "@/lib/nostr/naddr-utils";
 import { parseDiscussionEvent } from "@/lib/nostr/nostr-utils";
 import type { Discussion } from "@/types/discussion";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 const discussionMetadata: Discussion = {
   id: "discussion-id",
   dTag: "topic",
@@ -383,13 +390,15 @@ describe("DiscussionTabLayout", () => {
         </DiscussionTabLayout>,
       );
 
-      expect(screen.getByText("あなたはユーザーです。")).toBeInTheDocument();
+      expect(baseText(screen.getByRole("status"))).toContain(
+        "あなたはユーザーです。",
+      );
       const status = screen.getByRole("status");
       expect(status).toHaveClass("alert", "alert-soft", "text-base-content!");
       expect(status.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument();
-      expect(
-        screen.getByText("ユーザーとして、新しい意見を投稿できます。"),
-      ).toBeInTheDocument();
+      expect(baseText(status)).toContain(
+        "ユーザーとして、新しい意見を投稿できます。",
+      );
     });
 
     it("renders detail loading state while preserving navigation", () => {
@@ -401,7 +410,7 @@ describe("DiscussionTabLayout", () => {
         </DiscussionTabLayout>,
       );
 
-      expect(screen.getByText("会話情報を読み込み中...")).toBeInTheDocument();
+      expect(baseText(document.body)).toContain("会話情報を読み込み中...");
       expect(screen.getAllByRole("tab")).toHaveLength(3);
     });
 
@@ -422,11 +431,12 @@ describe("DiscussionTabLayout", () => {
         </DiscussionTabLayout>,
       );
 
-      expect(
-        screen.getAllByText(
-          "一部のrelayからの取得が完了していません。表示内容は暫定です。",
-        ),
-      ).toHaveLength(2);
+      const partialMessage =
+        "一部のrelayからの取得が完了していません。表示内容は暫定です。";
+      const partialStatuses = screen
+        .getAllByRole("status")
+        .filter((status) => baseText(status).includes(partialMessage));
+      expect(partialStatuses).toHaveLength(2);
       expect(screen.getAllByRole("tab")).toHaveLength(3);
       fireEvent.click(screen.getAllByRole("button", { name: "再読み込み" })[0]);
       expect(reload).toHaveBeenCalledTimes(1);
@@ -448,7 +458,9 @@ describe("DiscussionTabLayout", () => {
         </DiscussionTabLayout>,
       );
 
-      expect(screen.getByText("詳細データの取得に失敗しました。")).toBeInTheDocument();
+      expect(baseText(document.body)).toContain(
+        "詳細データの取得に失敗しました。",
+      );
       expect(screen.getAllByRole("tab")).toHaveLength(3);
       fireEvent.click(screen.getByRole("button", { name: "再試行" }));
       expect(reload).toHaveBeenCalledTimes(1);

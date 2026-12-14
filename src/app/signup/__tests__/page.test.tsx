@@ -24,6 +24,13 @@ jest.mock("@/lib/auth/auth-context", () => ({
   useAuth: () => mockUseAuth(),
 }));
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 type PageModule = {
   default?: unknown;
   metadata?: unknown;
@@ -203,7 +210,11 @@ describe("/signup public page", () => {
     expect(screen.queryByText(reason)).not.toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByText("新しいパスキーでアカウントを作成します。")).toBeInTheDocument();
+    const description = screen
+      .getByRole("heading", { level: 1, name: /アカウント|作成/i })
+      .closest("header")
+      ?.querySelector("p");
+    expect(baseText(description ?? null)).toBe("新しいパスキーでアカウントを作成します。");
   });
 
   it.each([

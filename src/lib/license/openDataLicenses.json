@@ -65,5 +65,14 @@
     "licenseUrl": "https://www.digital.go.jp/resources/open_data/public_data_license_v1.0",
     "sourceUrl": "https://maps.gsi.go.jp/development/ichiran.html",
     "description": "経路検索の徒歩ネットワークへ勾配8%超の坂を記録するための標高の出典。地理院タイルの標高タイル（5mメッシュ、値がない画素は10mメッシュ）を読み、道に沿った20m区間の高低差から勾配を求めます。国土地理院の標高タイルを加工して作成しています。標高タイルは地理院タイル一覧の「基本測量成果以外で出典の記載のみで利用可能なもの」に分類され、測量法の承認申請は要りません。"
+  },
+  {
+    "id": "ipadic-readings",
+    "name": "IPADIC（mecab-ipadic-2.7.0-20070801）",
+    "provider": "奈良先端科学技術大学院大学 / kuromojin（textlint）",
+    "licenseName": "Apache-2.0 / NAIST License",
+    "licenseUrl": "https://github.com/textlint/kuromojin/blob/master/dict/NOTICE.md",
+    "sourceUrl": "https://github.com/takuyaa/kuromoji.js",
+    "description": "ビルド時に画面の文言・施設名・住所から読み仮名辞書を作るために使い、生成した語と読みだけをアプリに同梱します。形態素解析の結果そのものは実行時に使いません。"
   }
 ]

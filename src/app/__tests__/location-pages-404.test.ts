@@ -57,6 +57,12 @@ function requestHtml(pathname: string): Promise<HttpResponse> {
   });
 }
 
+function stripRuby(html: string): string {
+  return html
+    .replace(/<rt\b[^>]*>[\s\S]*?<\/rt>/gi, "")
+    .replace(/<\/?ruby\b[^>]*>/gi, "");
+}
+
 function stripExecutableHtml(body: string): string {
   return body
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
@@ -80,7 +86,7 @@ describe("runtime server-rendered location page boundary (T045 RED)", () => {
     const response = await requestHtml(KNOWN_CATEGORY_PATH);
 
     expect(response.statusCode).toBe(200);
-    const visibleHtml = stripExecutableHtml(response.body);
+    const visibleHtml = stripRuby(stripExecutableHtml(response.body));
 
     const mainStart = visibleHtml.indexOf('<main id="main-content"');
     expect(mainStart).toBeGreaterThanOrEqual(0);

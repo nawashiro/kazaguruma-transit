@@ -6,9 +6,28 @@ import {
   BarrierDetailBlock,
 } from "@/components/features/BarrierAccessibility";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
+function elementByBaseText(root: ParentNode, text: string): HTMLElement {
+  const match = [...root.querySelectorAll<HTMLElement>("*")].find(
+    (element) => baseText(element) === text,
+  );
+  if (match === undefined) {
+    throw new Error(`expected an element whose text is ${text}`);
+  }
+  return match;
+}
+
 function badgeFor(label: string): HTMLElement {
-  const badge = screen.getByText(label).closest(".badge");
-  if (!(badge instanceof HTMLElement)) {
+  const badge = [...document.body.querySelectorAll<HTMLElement>(".badge")].find(
+    (element) => baseText(element).endsWith(label),
+  );
+  if (badge === undefined) {
     throw new Error(`expected ${label} to be inside a badge`);
   }
   return badge;
@@ -48,7 +67,7 @@ describe("BarrierBadge", () => {
     );
 
     const badge = badgeFor("一部");
-    expect(screen.getByRole("link")).toHaveAccessibleName("車いす 一部");
+    expect(screen.getByRole("link")).toHaveAccessibleName(/車いす\s*一部/u);
 
     const alternative = within(badge).getByText("車いす");
     const label = within(badge).getByText("一部");
@@ -119,7 +138,8 @@ describe("BarrierDetailBlock", () => {
     );
 
     const badge = badgeFor("一部");
-    const description = screen.getByText(
+    const description = elementByBaseText(
+      document.body,
       "入口には最大7センチの1段の段差があります。ほとんどの部屋には段がありません。",
     );
     expect(badge.parentElement).toBe(description.parentElement);
@@ -136,7 +156,9 @@ describe("BarrierDetailBlock", () => {
     render(<BarrierDetailBlock wheelchair={undefined} />);
 
     expect(badgeFor("情報なし")).toHaveClass("badge-neutral");
-    expect(screen.getByText("追加してください。")).toBeInTheDocument();
+    expect(
+      elementByBaseText(document.body, "追加してください。"),
+    ).toBeInTheDocument();
     expect(
       screen.queryByText("バリアフリー情報がありません。"),
     ).not.toBeInTheDocument();
@@ -151,24 +173,26 @@ describe("BarrierDetailBlock", () => {
     );
 
     const badge = badgeFor("一部");
-    expect(badge).not.toHaveClass("ruby-text");
-    expect(within(badge).getByText("一部")).toHaveClass("ruby-text");
+    expect(baseText(badge)).toBe("車いす一部");
+    const stateRuby = badge.querySelector("ruby");
+    expect(stateRuby).not.toBeNull();
+    expect(baseText(stateRuby)).toBe("一部");
 
     const referenceLink = screen.getByRole("link", {
       name: /編集する（WheelMapを開きます）/,
     });
-    expect(referenceLink).not.toHaveClass("ruby-text");
-    expect(referenceLink.querySelector(".ruby-text")).not.toBeNull();
+    expect(referenceLink.querySelector("ruby")).not.toBeNull();
 
     expect(
-      screen.getByRole("heading", { name: "車いす情報" }).closest(".ruby-text"),
+      screen
+        .getByRole("heading", { name: "車いす情報" })
+        .querySelector("ruby"),
     ).not.toBeNull();
     expect(
-      screen
-        .getByText(
-          "入口には最大7センチの1段の段差があります。ほとんどの部屋には段がありません。",
-        )
-        .closest(".ruby-text"),
+      elementByBaseText(
+        document.body,
+        "入口には最大7センチの1段の段差があります。ほとんどの部屋には段がありません。",
+      ).querySelector("ruby"),
     ).not.toBeNull();
   });
 
@@ -187,9 +211,10 @@ describe("BarrierDetailBlock", () => {
       throw new Error("expected the source line");
     }
     expect(source).toHaveTextContent(/© OpenStreetMap contributors.*ODbL-1\.0/);
-    expect(source.closest(".ruby-text")).toBeNull();
+    expect(source.querySelector("ruby")).toBeNull();
 
-    const description = screen.getByText(
+    const description = elementByBaseText(
+      document.body,
       "入口には最大7センチの1段の段差があります。ほとんどの部屋には段がありません。",
     );
     const link = screen.getByRole("link", {

@@ -105,6 +105,13 @@ function renderLocationPage(): ReturnType<typeof render> {
   );
 }
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 function getTailwindUtilitySegment(classToken: string): string {
   let bracketDepth = 0;
 
@@ -231,7 +238,7 @@ describe("Location page responsive navigation contract (T052D correction)", () =
 
       const tabs = within(navigation).getAllByRole("tab");
       expect(tabs).toHaveLength(categories.length);
-      expect(tabs.map((tab) => tab.textContent)).toEqual(
+      expect(tabs.map((tab) => baseText(tab))).toEqual(
         categories.map(({ category }) => category),
       );
       expect(navigation.querySelectorAll('a[role="tab"]')).toHaveLength(

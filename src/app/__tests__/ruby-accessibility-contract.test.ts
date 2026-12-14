@@ -37,3 +37,27 @@ describe("ルビのアクセシビリティCSS契約", () => {
     );
   });
 });
+
+describe("ルビ表示の切り替えのCSS契約", () => {
+  it("無効のときだけ読みを隠し、既定では表示する", () => {
+    expect(globalsCss).toMatch(
+      /html\[data-ruby="off"\]\s+rt\s*\{[^}]*display:\s*none/,
+    );
+    expect(globalsCss).not.toMatch(/(?:^|\n)rt\s*\{[^}]*display:\s*none/m);
+  });
+
+  it("無効のときはルビの行の高さを本文に戻す", () => {
+    expect(globalsCss).toMatch(
+      /html\[data-ruby="off"\]\s+ruby\s*\{[^}]*line-height:\s*1\.5/,
+    );
+  });
+
+  it("切替ボタンは属性に応じてどちらか一方の文字だけを表示する", () => {
+    expect(globalsCss).toMatch(
+      /html\[data-ruby="off"\]\s+\.ruby-toggle-on[\s\S]*?display:\s*none/,
+    );
+    expect(globalsCss).toMatch(
+      /html:not\(\[data-ruby="off"\]\)\s+\.ruby-toggle-off[\s\S]*?display:\s*none/,
+    );
+  });
+});

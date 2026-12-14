@@ -2,6 +2,7 @@
 
 import React, { useId } from "react";
 import { TriangleAlert } from "lucide-react";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface InputFieldProps {
   value: string;
@@ -63,10 +64,10 @@ export default function InputField({
       {description && (
         <p
           id={descriptionId}
-          className="text-base leading-relaxed ruby-text"
+          className="text-base leading-relaxed"
         >
-          {description}
-        </p>
+          <RubyText>{description}
+        </RubyText></p>
       )}
       <input
         id={inputId}

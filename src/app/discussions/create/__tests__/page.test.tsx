@@ -3,6 +3,13 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import DiscussionCreatePage from "../page";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 const pushMock = jest.fn();
 const processDiscussionCreationFlowMock = jest.fn();
 const CREATE_DRAFT_KEY = "kazaguruma:draft:discussion-create";
@@ -96,20 +103,21 @@ describe("DiscussionCreatePage", () => {
   it("keeps the conversation title at 100 characters and the description at 1000 characters", () => {
     render(<DiscussionCreatePage />);
 
-    expect(screen.getByLabelText("タイトル *")).toHaveAttribute("maxLength", "100");
-    expect(screen.getByLabelText("説明 *")).toHaveAttribute("maxLength", "1000");
+    expect(screen.getByRole("textbox", { name: "タイトル *" })).toHaveAttribute("maxLength", "100");
+    expect(screen.getByRole("textbox", { name: "説明 *" })).toHaveAttribute("maxLength", "1000");
   });
 
   it("shows the description counter against the 1000-character limit", () => {
     render(<DiscussionCreatePage />);
 
-    fireEvent.change(screen.getByLabelText("説明 *"), {
+    fireEvent.change(screen.getByRole("textbox", { name: "説明 *" }), {
       target: { value: "a".repeat(1000) },
     });
 
-    expect(
-      screen.getByText("1000/1000文字", { selector: "span.ruby-text" }),
-    ).toBeInTheDocument();
+    const counter = screen
+      .getByRole("textbox", { name: "説明 *" })
+      .parentElement?.querySelector("div");
+    expect(baseText(counter ?? null)).toBe("1000/1000文字");
   });
 
   it("restores the title, description, moderator list, and in-progress moderator input", async () => {
@@ -126,9 +134,9 @@ describe("DiscussionCreatePage", () => {
     render(<DiscussionCreatePage />);
 
     await waitFor(() => {
-      expect(screen.getByLabelText("タイトル *")).toHaveValue("復元タイトル");
-      expect(screen.getByLabelText("説明 *")).toHaveValue("復元説明");
-      expect(screen.getByLabelText("モデレーター（任意）")).toHaveValue("npub1pending");
+      expect(screen.getByRole("textbox", { name: "タイトル *" })).toHaveValue("復元タイトル");
+      expect(screen.getByRole("textbox", { name: "説明 *" })).toHaveValue("復元説明");
+      expect(screen.getByRole("textbox", { name: "モデレーター（任意）" })).toHaveValue("npub1pending");
     });
     expect(
       screen.getByRole("button", { name: "モデレーター とんかつ やたい うごかす を削除" }),
@@ -141,17 +149,17 @@ describe("DiscussionCreatePage", () => {
   it("saves changed title, description, moderator list, and moderator input to sessionStorage", async () => {
     render(<DiscussionCreatePage />);
 
-    fireEvent.change(screen.getByLabelText("タイトル *"), {
+    fireEvent.change(screen.getByRole("textbox", { name: "タイトル *" }), {
       target: { value: "保存タイトル" },
     });
-    fireEvent.change(screen.getByLabelText("説明 *"), {
+    fireEvent.change(screen.getByRole("textbox", { name: "説明 *" }), {
       target: { value: "保存説明" },
     });
-    fireEvent.change(screen.getByLabelText("モデレーター（任意）"), {
+    fireEvent.change(screen.getByRole("textbox", { name: "モデレーター（任意）" }), {
       target: { value: "npub1added" },
     });
     fireEvent.click(screen.getByRole("button", { name: "追加" }));
-    fireEvent.change(screen.getByLabelText("モデレーター（任意）"), {
+    fireEvent.change(screen.getByRole("textbox", { name: "モデレーター（任意）" }), {
       target: { value: "npub1pending" },
     });
 
@@ -170,10 +178,10 @@ describe("DiscussionCreatePage", () => {
   it("creates discussion and shows success action with URL navigation", async () => {
     render(<DiscussionCreatePage />);
 
-    fireEvent.change(screen.getByLabelText("タイトル *"), {
+    fireEvent.change(screen.getByRole("textbox", { name: "タイトル *" }), {
       target: { value: "US2 Test Title" },
     });
-    fireEvent.change(screen.getByLabelText("説明 *"), {
+    fireEvent.change(screen.getByRole("textbox", { name: "説明 *" }), {
       target: { value: "US2 Test Description" },
     });
 
@@ -203,7 +211,9 @@ describe("DiscussionCreatePage", () => {
       /^discussion-/
     );
 
-    expect(await screen.findByText("会話作成完了")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "会話作成完了" }),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "会話を開始する" }));
     expect(pushMock).toHaveBeenCalledWith("/discussions/naddr1created");
   });
@@ -220,10 +230,10 @@ describe("DiscussionCreatePage", () => {
 
     render(<DiscussionCreatePage />);
 
-    fireEvent.change(screen.getByLabelText("タイトル *"), {
+    fireEvent.change(screen.getByRole("textbox", { name: "タイトル *" }), {
       target: { value: "入力したタイトル" },
     });
-    fireEvent.change(screen.getByLabelText("説明 *"), {
+    fireEvent.change(screen.getByRole("textbox", { name: "説明 *" }), {
       target: { value: "入力した説明" },
     });
     await waitFor(() => {
@@ -245,9 +255,9 @@ describe("DiscussionCreatePage", () => {
       "text-base-content!",
     );
     expect(alert.querySelectorAll("li")).toHaveLength(2);
-    for (const error of creationErrors) {
-      expect(alert).toHaveTextContent(error);
-    }
+    expect(Array.from(alert.querySelectorAll("li")).map(baseText)).toEqual(
+      creationErrors,
+    );
     expect(screen.getByDisplayValue("入力したタイトル")).toBeInTheDocument();
     expect(screen.getByDisplayValue("入力した説明")).toBeInTheDocument();
     expect(window.sessionStorage.getItem(CREATE_DRAFT_KEY)).not.toBeNull();
@@ -265,10 +275,10 @@ describe("DiscussionCreatePage", () => {
     window.history.replaceState({}, "", "/discussions/create?tab=recent");
     const view = render(<DiscussionCreatePage />);
 
-    fireEvent.change(screen.getByLabelText("タイトル *"), {
+    fireEvent.change(screen.getByRole("textbox", { name: "タイトル *" }), {
       target: { value: "保留したタイトル" },
     });
-    fireEvent.change(screen.getByLabelText("説明 *"), {
+    fireEvent.change(screen.getByRole("textbox", { name: "説明 *" }), {
       target: { value: "保留した説明" },
     });
     fireEvent.click(screen.getByRole("button", { name: "会話を作成する" }));

@@ -288,6 +288,71 @@ describe("Home", () => {
     expect(await screen.findByTestId(label === "目的地" ? "selected-destination" : "selected-origin")).toHaveTextContent(`確定${label}`);
   }
 
+  it("住所検索の候補は地点索引の名前にルビを付けず、住所に付ける", async () => {
+    browserFetchSpy.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        success: true,
+        results: [
+          {
+            name: "神田警察署",
+            address: "千代田区神田錦町三丁目10番",
+            lat: 35.693,
+            lng: 139.762,
+            kind: "public",
+          },
+        ],
+      }),
+    });
+    await renderPublicHome();
+    await userEvent
+      .setup()
+      .type(screen.getByRole("textbox", { name: "目的地" }), "神田警察署{Enter}");
+    const group = screen.getByRole("group", { name: "目的地" });
+    const list = await within(group).findByRole("list", {
+      name: "目的地の候補",
+    });
+    const button = within(list).getAllByRole("button")[0];
+
+    expect(
+      within(button).getByText("神田警察署", { selector: "span" }),
+    ).not.toHaveClass("ruby-text");
+    expect(
+      within(button).getByText("千代田区神田錦町三丁目10番", { selector: "span" }),
+    ).toHaveClass("ruby-text");
+  });
+
+  it("住所検索の住所の候補は、名前にルビを付ける", async () => {
+    browserFetchSpy.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        success: true,
+        results: [
+          {
+            name: "千代田区神田錦町三丁目10番",
+            address: "千代田区神田錦町三丁目10番",
+            lat: 35.693,
+            lng: 139.762,
+            kind: "address",
+          },
+        ],
+      }),
+    });
+    await renderPublicHome();
+    await userEvent
+      .setup()
+      .type(screen.getByRole("textbox", { name: "目的地" }), "神田錦町三丁目{Enter}");
+    const group = screen.getByRole("group", { name: "目的地" });
+    const list = await within(group).findByRole("list", {
+      name: "目的地の候補",
+    });
+    const button = within(list).getAllByRole("button")[0];
+
+    expect(
+      within(button).getByText("千代田区神田錦町三丁目10番", { selector: "span" }),
+    ).toHaveClass("ruby-text");
+  });
+
   it("4つのfieldsetを最初から順に表示し、フォームを入れ子にしない", async () => {
     const { container } = await renderPublicHome();
     expect(Array.from(container.querySelectorAll("fieldset > legend"), node => node.textContent)).toEqual(["目的地", "出発地", "日時", "優先条件"]);

@@ -74,7 +74,15 @@ export default function LocationCandidates({
                 onClick={unselectable ? undefined : () => onSelect(candidate)}
               >
                 <Icon className="mr-2 inline h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="font-bold ruby-text">{candidate.name}</span>
+                <span
+                  className={
+                    candidate.kind === "address"
+                      ? "font-bold ruby-text"
+                      : "font-bold"
+                  }
+                >
+                  {candidate.name}
+                </span>
                 {candidate.address && candidate.address !== candidate.name && (
                   <span className="ml-2 break-words ruby-text">{candidate.address}</span>
                 )}

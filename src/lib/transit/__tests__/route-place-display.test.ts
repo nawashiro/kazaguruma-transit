@@ -58,4 +58,33 @@ describe("地点表記", () => {
     expect(place.label).toBe("緯度: 35.694123, 経度: 139.752987");
     expect(place.address).toBeUndefined();
   });
+
+  it("地点索引から得た名前にはルビ対象にしない目印を付ける", () => {
+    expect(
+      createRoutePlaceDisplay(
+        "destination",
+        POINT,
+        "千代田区神田錦町三丁目10番",
+        "神田警察署",
+        true,
+      ),
+    ).toEqual({
+      role: "destination",
+      label: "神田警察署",
+      address: "千代田区神田錦町三丁目10番",
+      labelFromLocationIndex: true,
+    });
+  });
+
+  it("名前を主表示にしないときは目印を付けない", () => {
+    const place = createRoutePlaceDisplay(
+      "origin",
+      POINT,
+      "千代田区麹町1丁目3番",
+      undefined,
+      true,
+    );
+
+    expect(place.labelFromLocationIndex).toBeUndefined();
+  });
 });

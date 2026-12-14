@@ -205,6 +205,47 @@ describe("IntegratedRouteDisplay", () => {
     ).toHaveAttribute("href", "https://www.google.com/maps?q=36,140");
   });
 
+  it("地点索引から得た名前はルビ対象にせず、住所にはルビを付ける", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        destinationPlace={{
+          role: "destination",
+          label: "神田警察署",
+          address: "千代田区神田錦町三丁目10番",
+          labelFromLocationIndex: true,
+        }}
+      />
+    );
+
+    expect(screen.getByText("神田警察署")).not.toHaveClass("ruby-text");
+    expect(screen.getByText(/千代田区神田錦町三丁目10番/u)).toHaveClass("ruby-text");
+  });
+
+  it("カタログ施設の名前はルビ対象にする", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        destinationPlace={{
+          role: "destination",
+          label: "千代田区役所",
+          address: "千代田区九段南1丁目2番",
+        }}
+      />
+    );
+
+    expect(screen.getByText("千代田区役所")).toHaveClass("ruby-text");
+    expect(screen.getByText(/千代田区九段南1丁目2番/u)).toHaveClass("ruby-text");
+  });
+
   it("地点表記がないときは座標の表記に退避する", () => {
     render(
       <IntegratedRouteDisplay

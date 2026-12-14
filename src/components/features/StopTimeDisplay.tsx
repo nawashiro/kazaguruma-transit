@@ -10,6 +10,8 @@ interface StopTimeDisplayProps {
   address?: string;
   /** 地点の役割の語。画面に表示せず、地点表記の読み上げ名にだけ加える。 */
   roleLabel?: string;
+  /** 主表示をルビ対象にするか。地点索引から得た名前を出す地点行ではfalseにする。 */
+  rubyStopName?: boolean;
 }
 
 const StopTimeDisplay: React.FC<StopTimeDisplayProps> = ({
@@ -19,13 +21,16 @@ const StopTimeDisplay: React.FC<StopTimeDisplayProps> = ({
   href,
   address,
   roleLabel,
+  rubyStopName = true,
 }) => {
   const place = (
     <>
       {roleLabel !== undefined && (
         <span className="sr-only">{`${roleLabel} `}</span>
       )}
-      <span className="ruby-text break-words">{stopName}</span>
+      <span className={rubyStopName ? "ruby-text break-words" : "break-words"}>
+        {stopName}
+      </span>
       {address !== undefined && (
         <span className="font-normal break-words ruby-text">{` ${address}`}</span>
       )}

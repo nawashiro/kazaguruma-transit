@@ -15,6 +15,8 @@ export interface RoutePlaceDisplay {
   label: string;
   /** 主表示と別に示す住所。主表示と同じ値のときは持たない。 */
   address?: string;
+  /** 主表示が地点索引（OSM）から得た名前か。読みを保証できないため、ルビの対象にしない。 */
+  labelFromLocationIndex?: boolean;
 }
 
 export function formatRoutePlaceCoordinates(lat: number, lng: number): string {
@@ -38,14 +40,21 @@ export function createRoutePlaceDisplay(
   point: Pick<Location, "lat" | "lng">,
   address: string | null | undefined,
   name?: string | null,
+  nameFromLocationIndex = false,
 ): RoutePlaceDisplay {
-  const label = nonEmpty(name) ?? nonEmpty(address);
+  const nameLabel = nonEmpty(name);
+  const label = nameLabel ?? nonEmpty(address);
   const coordinates = formatRoutePlaceCoordinates(point.lat, point.lng);
   if (label === undefined) {
     return { role, label: coordinates };
   }
+  const display: RoutePlaceDisplay = { role, label };
   const secondary = nonEmpty(address);
-  return secondary === undefined || secondary === label
-    ? { role, label }
-    : { role, label, address: secondary };
+  if (secondary !== undefined && secondary !== label) {
+    display.address = secondary;
+  }
+  if (nameLabel !== undefined && nameFromLocationIndex) {
+    display.labelFromLocationIndex = true;
+  }
+  return display;
 }

@@ -81,6 +81,62 @@ describe("RoutesPage server HTML", () => {
     expect(html).toContain('class="sr-only"');
     expect(html).toContain("出発地 ");
   });
+  it("地点索引から得た目的地の名前をルビ対象にせず、住所にはルビを付ける", async () => {
+    const base = success();
+    jest.mocked(searchRoutes).mockResolvedValue({
+      ...base,
+      routeInfo: {
+        ...base.routeInfo,
+        destinationPlace: {
+          role: "destination",
+          label: "神田警察署",
+          address: "千代田区神田錦町三丁目10番",
+          labelFromLocationIndex: true,
+        },
+      },
+    });
+
+    render(await RoutesPage({ searchParams: Promise.resolve({}) }));
+
+    expect(screen.getByText("神田警察署")).not.toHaveClass("ruby-text");
+    expect(screen.getByText(/千代田区神田錦町三丁目10番/u)).toHaveClass(
+      "ruby-text",
+    );
+  });
+  it("施設情報の見出しは、OSM要素の名前をルビ対象にせず、施設データの施設名をルビ対象にする", async () => {
+    const base = success();
+    jest.mocked(searchRoutes).mockResolvedValue({
+      ...base,
+      osmElement: { type: "node", id: 1420792406 },
+      osmDestination: { name: "神田警察署" },
+    });
+
+    const osm = render(await RoutesPage({ searchParams: Promise.resolve({}) }));
+
+    expect(
+      screen.getByRole("heading", { level: 2, name: "神田警察署" }),
+    ).not.toHaveClass("ruby-text");
+    osm.unmount();
+
+    jest.mocked(searchRoutes).mockResolvedValue({
+      ...base,
+      facility: {
+        id: "urn:uuid:00000000-0000-4000-8000-000000000001",
+        name: "千代田区役所",
+        lat: 35.694,
+        lng: 139.753,
+        relatedPages: [],
+        osmElement: { type: "node", id: 1 },
+        wheelchair: "yes",
+      },
+    });
+
+    render(await RoutesPage({ searchParams: Promise.resolve({}) }));
+
+    expect(
+      screen.getByRole("heading", { level: 2, name: "千代田区役所" }),
+    ).toHaveClass("ruby-text");
+  });
   it("施設IDの目的地は経路の下に施設情報としてHTMLへ含める", async () => {
     jest.mocked(searchRoutes).mockResolvedValue({
       ...success(),

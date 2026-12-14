@@ -23,6 +23,33 @@ it("住所を主表示の隣に並べる", () => {
   expect(label).toHaveTextContent("千代田区役所 千代田区九段南1丁目2番");
 });
 
+it("名前と住所をルビ対象にする", () => {
+  render(
+    <StopTimeDisplay
+      stopName="千代田区役所"
+      address="千代田区九段南1丁目2番"
+      time="09時57分"
+    />,
+  );
+
+  expect(screen.getByText("千代田区役所")).toHaveClass("ruby-text");
+  expect(screen.getByText(/千代田区九段南1丁目2番/u)).toHaveClass("ruby-text");
+});
+
+it("rubyStopNameがfalseのときは名前だけをルビ対象から外す", () => {
+  render(
+    <StopTimeDisplay
+      stopName="神田警察署"
+      address="千代田区神田錦町三丁目10番"
+      time="09時57分"
+      rubyStopName={false}
+    />,
+  );
+
+  expect(screen.getByText("神田警察署")).not.toHaveClass("ruby-text");
+  expect(screen.getByText(/千代田区神田錦町三丁目10番/u)).toHaveClass("ruby-text");
+});
+
 it("役割の語を画面に表示せず、地点表記の読み上げ名にだけ加える", () => {
   render(
     <StopTimeDisplay

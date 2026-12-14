@@ -217,6 +217,7 @@ export default function IntegratedRouteDisplay({
             href={originPoint}
             time={formatTime(originDeparture)}
             dateTime={originDeparture}
+            rubyStopName={!originPlaceRow.labelFromLocationIndex}
           />
         </div>
         <AccentEdge />
@@ -326,6 +327,7 @@ export default function IntegratedRouteDisplay({
             href={destinationPoint}
             time={formatTime(destinationArrival)}
             dateTime={destinationArrival}
+            rubyStopName={!destinationPlaceRow.labelFromLocationIndex}
           />
         </div>
       </li>}

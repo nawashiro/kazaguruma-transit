@@ -15,7 +15,8 @@ export function resolveRoutePlace(
   role: RoutePlaceRole,
   point: Pick<Location, "lat" | "lng">,
   name?: string | null,
+  nameFromLocationIndex = false,
 ): RoutePlaceDisplay {
   const address = getGeocodeSearcher()?.reverse(point.lat, point.lng) ?? null;
-  return createRoutePlaceDisplay(role, point, address, name);
+  return createRoutePlaceDisplay(role, point, address, name, nameFromLocationIndex);
 }

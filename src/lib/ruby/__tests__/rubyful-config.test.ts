@@ -1,7 +1,7 @@
 import { CUSTOM_READINGS, buildRubyfulOptions } from "../rubyful-config";
 
 describe("rubyful-config", () => {
-  it("誤読が確認できた固有名詞だけを、表記とひらがなの読みで持つ", () => {
+  it("誤読が確認できた語だけを、表記とひらがなの読みで持つ", () => {
     const entries = Object.entries(CUSTOM_READINGS);
 
     expect(entries.length).toBeGreaterThan(0);
@@ -25,6 +25,7 @@ describe("rubyful-config", () => {
       "25日": "にじゅうごにち",
       区内中: "くないじゅう",
       街区: "がいく",
+      移動: "いどう",
     });
   });
 

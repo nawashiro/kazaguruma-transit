@@ -1,5 +1,5 @@
 /**
- * 形態素解析による読みが誤る固有名詞の表記と読み。Rubyful APIの最長一致で、
+ * 形態素解析による読みが誤る語の表記と読み。Rubyful APIの最長一致で、
  * より長い施設名・バス停名の内側にも適用される。
  */
 export const CUSTOM_READINGS: Record<string, string> = {
@@ -46,6 +46,7 @@ export const CUSTOM_READINGS: Record<string, string> = {
   "25日": "にじゅうごにち",
   区内中: "くないじゅう",
   街区: "がいく",
+  移動: "いどう",
 };
 
 export function buildRubyfulOptions(defaultDisplay: boolean) {

@@ -87,7 +87,7 @@ export default function DiscussionsPage() {
                 <>
                   {isPartialRead && (
                     <div className="alert alert-warning alert-soft text-base-content! mb-4" role="status" aria-live="polite">
-                      <p>会話一覧を完全に取得できませんでした。再読み込みしてください。</p>
+                      <p><RubyText>会話一覧を完全に取得できませんでした。再読み込みしてください。</RubyText></p>
                       <button
                         type="button"
                         className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
@@ -142,7 +142,7 @@ export default function DiscussionsPage() {
                 </>
               ) : isPartialRead ? (
                 <div className="alert alert-warning alert-soft text-base-content!" role="status" aria-live="polite">
-                  <p>会話一覧を完全に取得できませんでした。再読み込みしてください。</p>
+                  <p><RubyText>会話一覧を完全に取得できませんでした。再読み込みしてください。</RubyText></p>
                   <button
                     type="button"
                     className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"

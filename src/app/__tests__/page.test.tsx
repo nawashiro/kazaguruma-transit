@@ -271,6 +271,23 @@ describe("Home", () => {
     expect(link.getAttribute("href")).toBe(ANNOUNCEMENT_URL);
   });
 
+  it("お知らせの見出しにはルビを付け、本文には付けない", async () => {
+    await renderPublicHome();
+
+    const heading = screen.getByRole("heading", {
+      level: 2,
+      name: "運営からのお知らせ",
+    });
+    expect(heading.querySelector("ruby")).not.toBeNull();
+
+    const section = heading.closest("section");
+    expect(section).not.toBeNull();
+    const link = within(section as HTMLElement).getByRole("link", {
+      name: ANNOUNCEMENT_INFORMATION,
+    });
+    expect(link.querySelector("ruby")).toBeNull();
+  });
+
   it("Homeに旧受賞名と賞名を表示しない", async () => {
     await renderPublicHome();
 

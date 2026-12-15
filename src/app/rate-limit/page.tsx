@@ -36,7 +36,7 @@ export default async function RateLimitPage({
           href={returnPath}
           className="link"
         >
-          発生元の画面へ戻る
+          <RubyText>発生元の画面へ戻る</RubyText>
         </Link>
       </section>
     </RubyText></div>

@@ -54,7 +54,12 @@ function expectInputError() {
   const input = screen.getByRole("textbox", { name: "目的地" });
   expect(input).toHaveAttribute("aria-invalid", "true");
   const ids = input.getAttribute("aria-describedby")?.split(/\s+/) ?? [];
-  expect(ids.some(id => document.getElementById(id)?.textContent?.match(/失敗|見つかりません|ありません|確定/))).toBe(true);
+  expect(
+    ids.some((id) => {
+      const element = document.getElementById(id);
+      return element !== null && /失敗|見つかりません|ありません|確定/.test(baseText(element));
+    }),
+  ).toBe(true);
   expect(input).toHaveValue("神田駅");
 }
 
@@ -188,7 +193,9 @@ describe("DestinationSelector", () => {
   it("空の住所では取得せず入力のエラーを表示する", async () => {
     render(<Selector />);
     fireEvent.submit(screen.getByRole("textbox", { name: "目的地" }).closest("form")!);
-    expect(await screen.findByText("住所を入力してください")).toBeInTheDocument();
+    expect(baseText(await screen.findByRole("alert"))).toContain(
+      "住所を入力してください",
+    );
     expect(mockFetch).not.toHaveBeenCalled();
     expect(screen.getByRole("textbox", { name: "目的地" })).toHaveAttribute("aria-invalid", "true");
   });

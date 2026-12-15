@@ -80,13 +80,13 @@ export default function DiscussionManagePage() {
             if (management.state !== "ready") {
               return (
                 <div key={reference.discussionId} className="text-base text-base-content italic">
-                  会話の参照を取得中です。参照: {buildNaddrFromRef(reference.discussionId)}
+                  <RubyText>会話の参照を取得中です。参照: </RubyText>{buildNaddrFromRef(reference.discussionId)}
                 </div>
               );
             }
             return (
               <div key={reference.discussionId} className="text-base text-base-content italic">
-                会話が見つかりません。参照: {buildNaddrFromRef(reference.discussionId)}
+                <RubyText>会話が見つかりません。参照: </RubyText>{buildNaddrFromRef(reference.discussionId)}
               </div>
             );
           }
@@ -394,10 +394,10 @@ export default function DiscussionManagePage() {
                       className="h-12 w-12 text-base-content"
                     />
                     <h3 className="mt-4 text-lg font-medium text-gray-900 dark:text-gray-100">
-                      承認待ちの投稿はありません
+                      <RubyText>承認待ちの投稿はありません</RubyText>
                     </h3>
                     <p className="mt-2 text-base text-base-content">
-                      新しい投稿が投稿されると、ここに表示されます。
+                      <RubyText>新しい投稿が投稿されると、ここに表示されます。</RubyText>
                     </p>
                   </div>
                 </div>
@@ -459,10 +459,10 @@ export default function DiscussionManagePage() {
                       className="h-12 w-12 text-base-content"
                     />
                     <h3 className="mt-4 text-lg font-medium text-gray-900 dark:text-gray-100">
-                      承認済みの投稿はありません
+                      <RubyText>承認済みの投稿はありません</RubyText>
                     </h3>
                     <p className="mt-2 text-base text-base-content">
-                      投稿が承認されると、ここに表示されます。
+                      <RubyText>投稿が承認されると、ここに表示されます。</RubyText>
                     </p>
                   </div>
                 </div>

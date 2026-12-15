@@ -10,6 +10,7 @@ import { useGeocodingSearch } from "./useGeocodingSearch";
 import { reverseGeocoding } from "@/lib/location/geocoding-search";
 import { track } from "@/lib/analytics/tracking";
 import { LocateFixed } from "lucide-react";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface OriginSelectorProps extends LocationSelectionProps {
   onOriginSelected: (location: Location) => void;
@@ -67,7 +68,7 @@ export default function OriginSelector({ onOriginSelected, selectedLocation, onE
           <LocateFixed className="mr-2 h-5 w-5 shrink-0" aria-hidden="true" />
           端末のGPSを許可する
         </Button>
-        {loading && <p role="status" className="text-base">位置を確認しています</p>}
+        {loading && <p role="status" className="text-base"><RubyText>位置を確認しています</RubyText></p>}
       </form>
     </LocationFieldset>
   );

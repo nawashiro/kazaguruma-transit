@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import Ruby from "@/lib/ruby/Ruby";
+import RubyText from "@/lib/ruby/RubyText";
 import Breadcrumbs, { type BreadcrumbItem } from "./Breadcrumbs";
 
 interface PageHeaderProps {
@@ -10,12 +10,9 @@ interface PageHeaderProps {
   breadcrumbs?: BreadcrumbItem[];
 }
 
-function withRuby(node: ReactNode): ReactNode {
-  return typeof node === "string" ? <Ruby text={node} /> : node;
-}
-
 /**
- * ページ先頭の見出しと補足情報を一貫した左揃えで表示する。
+ * ページ先頭の見出しと補足情報を一貫した左揃えで表示する。見出し・説明・補足の
+ * 文字は、文字列だけでなく要素やフラグメントでもルビを組む。
  */
 export default function PageHeader({
   title,
@@ -28,10 +25,18 @@ export default function PageHeader({
       {breadcrumbs && breadcrumbs.length > 0 && (
         <Breadcrumbs items={breadcrumbs} />
       )}
-      {eyebrow && <p className="font-semibold">{withRuby(eyebrow)}</p>}
-      <h1 className="text-3xl font-bold">{withRuby(title)}</h1>
+      {eyebrow && (
+        <p className="font-semibold">
+          <RubyText>{eyebrow}</RubyText>
+        </p>
+      )}
+      <h1 className="text-3xl font-bold">
+        <RubyText>{title}</RubyText>
+      </h1>
       {description && (
-        <p className="whitespace-pre-line text-lg">{withRuby(description)}</p>
+        <p className="whitespace-pre-line text-lg">
+          <RubyText>{description}</RubyText>
+        </p>
       )}
     </header>
   );

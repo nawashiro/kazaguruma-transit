@@ -365,7 +365,7 @@ function expectLocationDataErrorBoundary() {
       name: /場所データ|施設データ/,
     }),
   ).toBeInTheDocument();
-  expect(screen.getByText(/取得|読み込み|不正|失敗/)).toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent(/取得|読み込み|不正|失敗/);
   expectNoLocationNotFoundGuidance();
 }
 

@@ -433,7 +433,14 @@ describe("DiscussionManagePage", () => {
     });
     fireEvent.click(approvedTab);
 
-    expect(await screen.findByText(/会話の参照を取得中です/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        (_, element) =>
+          element instanceof HTMLElement &&
+          element.classList.contains("italic") &&
+          baseText(element).includes("会話の参照を取得中です"),
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/会話が見つかりません/)).not.toBeInTheDocument();
   });
 
@@ -550,7 +557,9 @@ describe("DiscussionManagePage", () => {
     render(<DiscussionManagePage />);
 
     expect(mockUseDiscussionManagement).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("承認待ちの投稿はありません")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "承認待ちの投稿はありません" }),
+    ).toBeInTheDocument();
   });
 
   it("does not conclude an empty management list while the shared snapshot is partial", () => {
@@ -569,7 +578,9 @@ describe("DiscussionManagePage", () => {
     render(<DiscussionManagePage />);
 
     expect(mockUseDiscussionManagement).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText("承認待ちの投稿はありません")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "承認待ちの投稿はありません" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toBeInTheDocument();
   });
 

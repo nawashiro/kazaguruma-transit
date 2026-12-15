@@ -1,6 +1,13 @@
 import React from "react";
 import { render, screen, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 import type {
   LocationWithArea,
   LocationCategoryWithArea,
@@ -111,7 +118,7 @@ function expectPageLevelErrorAlert(description: string): HTMLElement {
     "alert-soft",
     "text-base-content!",
   );
-  expect(within(pageAlert).getByText(description, { exact: true })).toBeVisible();
+  expect(baseText(pageAlert)).toContain(description);
 
   return pageAlert;
 }

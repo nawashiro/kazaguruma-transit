@@ -116,6 +116,19 @@ describe("InputField", () => {
     expect(alert).toHaveTextContent("エラーメッセージ");
   });
 
+  it("エラー文の日本語にルビを組む", () => {
+    render(
+      <InputField
+        value=""
+        onChange={mockOnChange}
+        error="目的地を確定してください"
+        testId="test-input"
+      />
+    );
+
+    expect(screen.getByRole("alert").querySelector("ruby")).not.toBeNull();
+  });
+
   it("説明文をp要素として出力し、エラーとともにaria-describedbyで参照する", () => {
     render(
       <InputField

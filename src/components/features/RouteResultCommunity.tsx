@@ -2,6 +2,7 @@
 
 import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import RouteResultActions from "./RouteResultActions";
+import RubyText from "@/lib/ruby/RubyText";
 import { isDiscussionsEnabled } from "@/lib/config/discussion-config";
 import type { RouteResultViewModel } from "@/lib/transit/route-result-model";
 import type { RouteSearchQuery } from "@/lib/transit/route-search-query";
@@ -27,7 +28,7 @@ class CommunityBoundary extends Component<
 
   render() {
     return this.state.failed ? (
-      <p role="status">{this.props.message}</p>
+      <p role="status"><RubyText>{this.props.message}</RubyText></p>
     ) : (
       this.props.children
     );

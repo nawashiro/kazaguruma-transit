@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, jest } from "@jest/globals";
 import LicensePage from "@/app/license/page";
 
@@ -31,6 +31,28 @@ describe("LicensePage sections", () => {
     );
     expect(ruby?.querySelector("rt")?.textContent).toBe("かざ");
     expect(ruby?.textContent).toBe("風かざ");
+  });
+
+  it("表の見出しとオープンデータ名にルビを組む", async () => {
+    const ui = await LicensePage();
+    render(ui);
+
+    const softwareTable = screen.getByRole("table", {
+      name: "本ソフトウェア",
+    });
+    for (const name of ["名前", "権利者", "ご支援はこちらから"]) {
+      const header = within(softwareTable).getByRole("rowheader", { name });
+      expect(header.querySelector("ruby")).not.toBeNull();
+    }
+
+    const openDataTable = screen.getByRole("table", {
+      name: "使用オープンデータ",
+    });
+    const bases = Array.from(openDataTable.querySelectorAll("ruby")).map(
+      (ruby) => baseText(ruby),
+    );
+    expect(bases).toContain("位置参照情報");
+    expect(bases).toContain("公共");
   });
 
   it("shows three section headings", async () => {

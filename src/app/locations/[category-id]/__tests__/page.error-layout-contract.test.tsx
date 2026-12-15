@@ -1,6 +1,13 @@
 import React from "react";
 import { render, screen, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 import type {
   LocationWithArea,
   LocationCategoryWithArea,
@@ -134,9 +141,7 @@ describe("category page invalid-origin alert layout public contract", () => {
     expect(
       within(pageAlert).getByText("エラー", { exact: true }),
     ).toBeVisible();
-    expect(
-      within(pageAlert).getByText(INVALID_ORIGIN_DESCRIPTION, { exact: true }),
-    ).toBeVisible();
+    expect(baseText(pageAlert)).toContain(INVALID_ORIGIN_DESCRIPTION);
 
     expect(
       screen.getByRole("status", { name: "町字ごとに表示しています。" }),

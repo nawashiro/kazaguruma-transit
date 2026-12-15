@@ -276,7 +276,7 @@ function DataErrorState() {
       <PageHeader title="場所データエラー" />
       <div className="alert alert-error alert-soft text-base-content!" role="alert">
         <p className="font-semibold">エラー</p>
-        <p className="mt-4">場所データを読み込めないため、一覧を表示できません。</p>
+        <p className="mt-4"><RubyText>場所データを読み込めないため、一覧を表示できません。</RubyText></p>
       </div>
     </section>
   );
@@ -286,7 +286,7 @@ function OriginErrorState() {
   return (
     <div className="alert alert-error alert-soft text-base-content!" role="alert">
       <p className="font-semibold">エラー</p>
-      <p>originの座標を解釈できません。町字で表示します。</p>
+      <p><RubyText>originの座標を解釈できません。町字で表示します。</RubyText></p>
     </div>
   );
 }
@@ -478,7 +478,7 @@ export default async function CategoryPage({
     locationList = (
       <>
         <p className="mt-4" role="status" aria-live="polite">
-          距離の近い順で表示しています。
+          <RubyText>距離の近い順で表示しています。</RubyText>
         </p>
         <DistanceLocationList bands={distanceBands} />
       </>
@@ -517,13 +517,7 @@ export default async function CategoryPage({
           />
         </Card>
 
-        <Card
-          title={
-            <span aria-label="並べ替え">
-              並べ<ruby>替<rt>か</rt></ruby>え
-            </span>
-          }
-        >
+        <Card title="並べ替え">
           <LocationSortControls />
         </Card>
 

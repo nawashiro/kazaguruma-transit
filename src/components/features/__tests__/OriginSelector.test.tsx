@@ -160,7 +160,9 @@ describe("OriginSelector", () => {
     render(<Selector />);
     fireEvent.change(screen.getByRole("textbox", { name: "出発地" }), { target: { value: "神田駅" } });
     fireEvent.click(screen.getByRole("button", { name: "端末のGPSを許可する" }));
-    expect(await screen.findByText(/位置情報の取得に失敗しました/)).toBeInTheDocument();
+    expect(baseText(await screen.findByRole("alert"))).toContain(
+      "位置情報の取得に失敗しました",
+    );
     expect(screen.getByRole("textbox", { name: "出発地" })).toHaveValue("神田駅");
     expect(screen.getByRole("textbox", { name: "出発地" })).not.toBeDisabled();
     expect(track).toHaveBeenCalledWith("gps_result", { outcome: "denied" });
@@ -187,7 +189,9 @@ describe("OriginSelector", () => {
   it("空の住所では取得せず入力のエラーを表示する", async () => {
     render(<Selector />);
     fireEvent.submit(screen.getByRole("textbox", { name: "出発地" }).closest("form")!);
-    expect(await screen.findByText("住所を入力してください")).toBeInTheDocument();
+    expect(baseText(await screen.findByRole("alert"))).toContain(
+      "住所を入力してください",
+    );
     expect(mockFetch).not.toHaveBeenCalled();
     expect(screen.getByRole("textbox", { name: "出発地" })).toHaveAttribute("aria-invalid", "true");
   });

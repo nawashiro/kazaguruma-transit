@@ -8,11 +8,7 @@ export default function AwardPage() {
       <RubyText><PageHeader
         eyebrow="都知事杯オープンデータ・ハッカソン2025"
         title="受賞について"
-        description={
-          <>
-          「<ruby>風<rt>かざ</rt></ruby>ぐるま乗換案内」の取組が、行政課題解決賞を受賞しました。
-          </>
-        }
+        description="「風ぐるま乗換案内」の取組が、行政課題解決賞を受賞しました。"
       />
 
       <section className="card card-border bg-base-100 shadow-sm md:card-side">

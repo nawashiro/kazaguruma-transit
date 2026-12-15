@@ -76,3 +76,7 @@ Webページ全体を対象に、WCAG 2.2（Web Content Accessibility Guidelines
 
 - [WCAG2.2チェックリスト](accessibility/wcag-22-checklist.md)
 - [WCAG2.2公式原文](https://www.w3.org/TR/WCAG22/)
+
+## 目視確認
+
+- 画面の目視確認は、起動中のアプリに対し、`podman`の`localhost/a11y-chrome:latest`を`--entrypoint /usr/bin/chromium`と`--network=host`で起動し、`--headless=new --no-sandbox`で撮影する。ホストにChromiumの実行依存が無くても確認できる。

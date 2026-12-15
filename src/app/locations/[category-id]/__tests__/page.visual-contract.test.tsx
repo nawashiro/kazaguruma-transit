@@ -548,7 +548,9 @@ describe("category page origin/dev visual contract", () => {
     await renderCategoryPage();
 
     const title = screen.getByRole("heading", { level: 2, name: "並べ替え" });
-    const rt = title.querySelector("ruby rt");
+    const rt = Array.from(title.querySelectorAll("ruby"))
+      .find((ruby) => baseText(ruby) === "替")
+      ?.querySelector("rt");
     expect(rt).toHaveTextContent("か");
   });
 

@@ -38,7 +38,7 @@ export default function DestinationSelector({
           onBlur={handleBlur} onCompositionStart={handleCompositionStart} onCompositionEnd={handleCompositionEnd}
           onKeyDown={event => { if (event.key === "Escape") handleEscape(); }} />
         <LocationCandidates id={candidateListId} candidates={candidates} label="目的地" onSelect={selectCandidate} />
-        {loading && <p role="status" className="text-base">地点を検索しています</p>}
+        {loading && <p role="status" className="text-base"><RubyText>地点を検索しています</RubyText></p>}
       </form>
       <div className="divider text-base">または</div>
       <LocationSuggestions categories={categories} onLocationSelected={location => {

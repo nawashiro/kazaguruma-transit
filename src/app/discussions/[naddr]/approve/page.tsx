@@ -467,7 +467,7 @@ export default function PostApprovalPage() {
                             );
                           })()}
                           <div className="text-base-content">
-                            承認:{" "}
+                            <RubyText>承認:</RubyText>{" "}
                             {formatRelativeTime(
                               post.approvedAt || post.createdAt
                             )}

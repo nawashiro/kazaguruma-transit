@@ -463,8 +463,8 @@ describe("server category page", () => {
       }
 
       const alert = screen.getByRole("alert");
-      expect(alert).toHaveTextContent(/場所データ|施設データ/);
-      expect(alert).not.toHaveTextContent(/404/);
+      expect(baseText(alert)).toMatch(/場所データ|施設データ/);
+      expect(baseText(alert)).not.toMatch(/404/);
       expect(mockNotFound).not.toHaveBeenCalled();
       expect(screen.queryByRole("heading", { name: "自然環境公園" })).not.toBeInTheDocument();
     },

@@ -190,7 +190,7 @@ export default function LocationSortControls() {
           aria-live="polite"
           className="w-full self-stretch text-base"
         >
-          位置情報を取得中...
+          <RubyText>位置情報を取得中...</RubyText>
         </p>
       )}
       {gpsError && (

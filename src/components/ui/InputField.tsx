@@ -98,7 +98,7 @@ export default function InputField({
           role="alert"
         >
           <TriangleAlert className="w-4 h-4 inline mr-1" aria-hidden="true" />
-          {error}
+          <RubyText>{error}</RubyText>
         </div>
       )}
     </div>

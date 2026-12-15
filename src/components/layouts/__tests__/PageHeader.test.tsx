@@ -100,6 +100,30 @@ describe("PageHeader", () => {
     expect(baseText(description ?? null)).toBe("説明");
   });
 
+  it("要素やフラグメントの説明文にもルビを組む", () => {
+    const { container } = render(
+      <PageHeader
+        title="受賞について"
+        description={
+          <>
+            「風ぐるま乗換案内」の取組が、行政課題解決賞を受賞しました。
+          </>
+        }
+      />,
+    );
+
+    const description = container.querySelector("p.whitespace-pre-line");
+    expect(description).not.toBeNull();
+
+    const bases = Array.from(description?.querySelectorAll("ruby") ?? []).map(
+      (ruby) => baseText(ruby),
+    );
+
+    expect(bases).toContain("乗換案内");
+    expect(bases).toContain("取組");
+    expect(bases).toContain("受賞");
+  });
+
   it("パンくずを持たないときはnavを表示しない", () => {
     render(<PageHeader title="ページタイトル" />);
 

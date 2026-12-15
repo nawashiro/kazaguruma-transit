@@ -67,6 +67,15 @@ describe("同梱する読み辞書", () => {
     expect(readingsOf("道のり")).toEqual(["道(みち)", "のり"]);
   });
 
+  it("並べ替えの替をかと読む", () => {
+    expect(readingsOf("並べ替え")).toEqual([
+      "並(なら)",
+      "べ",
+      "替(か)",
+      "え",
+    ]);
+  });
+
   it("上書きに数字を含む表記を登録しない", () => {
     for (const surface of Object.keys(RUBY_OVERRIDES)) {
       expect(surface).not.toMatch(/[0-9０-９]/u);

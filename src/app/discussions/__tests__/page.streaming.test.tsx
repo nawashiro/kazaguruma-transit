@@ -255,7 +255,7 @@ describe("DiscussionsPage shared data", () => {
     mockManagementData.referencedDiscussionCompletionReason = "idle-timeout";
     render(<DiscussionsPage />);
     const status = screen.getByRole("status");
-    expect(status).toHaveTextContent("会話一覧を完全に取得できませんでした");
+    expect(baseText(status)).toContain("会話一覧を完全に取得できませんでした");
     expect(status).toHaveAttribute("aria-live", "polite");
     expect(status).toHaveClass(
       "alert",
@@ -288,9 +288,7 @@ describe("DiscussionsPage shared data", () => {
     mockManagementData.referencedDiscussionCompletionReason = null;
     render(<DiscussionsPage />);
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "会話一覧を完全に取得できませんでした",
-    );
+    expect(baseText(screen.getByRole("status"))).toContain("会話一覧を完全に取得できませんでした");
     expect(screen.queryByText("会話がまだありません。")).not.toBeInTheDocument();
   });
 
@@ -399,9 +397,7 @@ describe("DiscussionsPage shared data", () => {
     render(<DiscussionsPage />);
 
     expect(mockUseDiscussionManagement).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "会話一覧を完全に取得できませんでした",
-    );
+    expect(baseText(screen.getByRole("status"))).toContain("会話一覧を完全に取得できませんでした");
     expect(baseText(discussionList())).not.toContain("会話がまだありません。");
     expect(
       screen.queryByRole("heading", { level: 3, name: "旧管理データだけの会話" }),

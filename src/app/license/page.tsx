@@ -1,21 +1,6 @@
-import { Fragment, type ReactNode } from "react";
 import { getLicensePagePayload } from "@/lib/license/licensePayload";
 import PageHeader from "@/components/layouts/PageHeader";
 import RubyText from "@/lib/ruby/RubyText";
-
-function renderKazaguruma(text: string): ReactNode {
-  const parts = text.split("風ぐるま");
-  return parts.map((part, index) => (
-    <Fragment key={`${index}-${part}`}>
-      {part}
-      {index < parts.length - 1 && (
-        <>
-          <ruby>風<rt>かざ</rt></ruby>ぐるま
-        </>
-      )}
-    </Fragment>
-  ));
-}
 
 export default async function LicensePage() {
   const payload = await getLicensePagePayload();
@@ -29,7 +14,7 @@ export default async function LicensePage() {
           <div className="card-body p-4 sm:p-6">
             <h2 className="card-title inline gap-0"><RubyText>本ソフトウェア</RubyText></h2>
             <div>
-              <table className="table w-full table-fixed text-base" aria-label="本ソフトウェア">
+              <RubyText><table className="table w-full table-fixed text-base" aria-label="本ソフトウェア">
                 <colgroup>
                   <col className="w-[38%] sm:w-[28%]" />
                   <col />
@@ -71,7 +56,7 @@ export default async function LicensePage() {
                     </tr>
                   )}
                 </tbody>
-              </table>
+              </table></RubyText>
             </div>
           </div>
         </section>
@@ -80,7 +65,7 @@ export default async function LicensePage() {
           <div className="card-body p-4 sm:p-6">
             <h2 className="card-title inline gap-0"><RubyText>使用オープンデータ</RubyText></h2>
             <div>
-              <table className="table w-full table-fixed text-base" aria-label="使用オープンデータ">
+              <RubyText><table className="table w-full table-fixed text-base" aria-label="使用オープンデータ">
                 <colgroup>
                   <col className="w-[62%] sm:w-[70%]" />
                   <col />
@@ -94,12 +79,12 @@ export default async function LicensePage() {
                 <tbody>
                   {payload.openData.map((entry) => (
                     <tr key={entry.id}>
-                      <th scope="row" className="break-words whitespace-normal"><a href={entry.sourceUrl} className="link">{renderKazaguruma(entry.name)}</a></th>
+                      <th scope="row" className="break-words whitespace-normal"><a href={entry.sourceUrl} className="link">{entry.name}</a></th>
                       <td className="whitespace-normal"><a href={entry.licenseUrl} className="badge badge-primary badge-md h-auto max-w-full break-words py-1 text-center whitespace-normal"><span>{entry.licenseName}</span></a></td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></RubyText>
             </div>
           </div>
         </section>
@@ -108,7 +93,7 @@ export default async function LicensePage() {
           <div className="card-body p-4 sm:p-6">
             <h2 className="card-title inline gap-0"><RubyText>導入パッケージ</RubyText></h2>
             <div>
-              <table className="table w-full table-fixed text-base" aria-label="導入パッケージ">
+              <RubyText><table className="table w-full table-fixed text-base" aria-label="導入パッケージ">
                 <colgroup>
                   <col className="w-[50%] sm:w-[54%]" />
                   <col className="w-[22%] sm:w-[23%]" />
@@ -135,7 +120,7 @@ export default async function LicensePage() {
                     </tr>
                   )}
                 </tbody>
-              </table>
+              </table></RubyText>
             </div>
           </div>
         </section>

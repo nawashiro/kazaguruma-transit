@@ -9,6 +9,8 @@ const SOURCE_DIRECTORY = "src";
 const GUIDE_DIRECTORY = "content/guides";
 const DESTINATIONS_FILE = "data/destinations.json";
 const LOCATION_ARTIFACT_FILE = "public/generated/location-data.json";
+const LICENSE_FILE = "src/lib/license/openDataLicenses.json";
+const APP_CONFIG_EXAMPLE_FILE = "app-config.json.example";
 
 const KANJI = /[\u4e00-\u9fff\u3400-\u4dbf々]/u;
 const DIGITS = /[0-9０-９]/u;
@@ -297,6 +299,26 @@ export async function collectTexts(
   ) as { places?: Array<{ name?: unknown }> };
   for (const place of destinations.places ?? []) {
     if (typeof place.name === "string") texts.push(place.name);
+  }
+
+  const licenses = JSON.parse(
+    await readFile(path.join(rootDirectory, LICENSE_FILE), "utf8"),
+  ) as Array<{ name?: unknown; licenseName?: unknown }>;
+  for (const license of licenses) {
+    if (typeof license.name === "string") texts.push(license.name);
+    if (typeof license.licenseName === "string") {
+      texts.push(license.licenseName);
+    }
+  }
+
+  const example = JSON.parse(
+    await readFile(path.join(rootDirectory, APP_CONFIG_EXAMPLE_FILE), "utf8"),
+  ) as { support?: { heading?: unknown; message?: unknown } };
+  if (typeof example.support?.heading === "string") {
+    texts.push(example.support.heading);
+  }
+  if (typeof example.support?.message === "string") {
+    texts.push(example.support.message);
   }
 
   texts.push(...(await collectLocationTexts(rootDirectory)));

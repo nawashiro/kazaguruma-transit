@@ -9,6 +9,7 @@ import { resolveFacilityDestination } from "@/lib/location/destination-facility-
 import { DESTINATION_FACILITY_ID_PARAM } from "@/lib/location/facility-id";
 import { SITE_DESCRIPTION } from "@/lib/site/site-description";
 import type { RouteDestinationCategory } from "@/types/route-destinations";
+import RubyText from "@/lib/ruby/RubyText";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -129,18 +130,14 @@ function HomeDataError() {
   return (
     <div>
       <PageHeader
-        title={
-          <>
-            <ruby>風<rt>かざ</rt></ruby>ぐるま乗換案内
-          </>
-        }
+        title="風ぐるま乗換案内"
         description={SITE_DESCRIPTION}
       />
       <div
         className="alert alert-error alert-soft text-base-content!"
         role="alert"
       >
-        <p>施設データの読み込みに失敗しました。時間をおいて再試行してください。</p>
+        <p><RubyText>施設データの読み込みに失敗しました。時間をおいて再試行してください。</RubyText></p>
       </div>
     </div>
   );

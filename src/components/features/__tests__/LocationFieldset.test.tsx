@@ -122,9 +122,10 @@ describe("確定済み地点の警告", () => {
 
     const confirmed = screen.getByTestId("selected");
     expect(baseText(confirmed)).toContain("バス停から遠すぎ");
-    expect(confirmed).toHaveTextContent("ここから行くには遠すぎます！");
+    expect(baseText(confirmed)).toContain("ここから行くには遠すぎます！");
     expect(confirmed).not.toHaveTextContent("963m");
-    expect(screen.getByRole("alert")).toHaveTextContent("ここから行くには遠すぎます！");
+    expect(baseText(screen.getByRole("alert"))).toBe("ここから行くには遠すぎます！");
+    expect(screen.getByRole("alert").querySelector("ruby")).not.toBeNull();
   });
 
   it("500mを超え750m以内の地点には警告文を出さない", () => {
@@ -145,7 +146,10 @@ describe("確定済み地点の警告", () => {
       "千代田区の外の地点は経路を検索できません。住所か建物名で地点を選び直してください。",
     );
     expect(baseText(confirmed)).not.toContain("バス停から");
-    expect(screen.getByRole("alert")).toHaveTextContent("千代田区の外の地点は経路を検索できません。");
+    expect(baseText(screen.getByRole("alert"))).toContain(
+      "千代田区の外の地点は経路を検索できません。",
+    );
+    expect(screen.getByRole("alert").querySelector("ruby")).not.toBeNull();
   });
 
   it("範囲外のバッジをルビ対象にする", () => {

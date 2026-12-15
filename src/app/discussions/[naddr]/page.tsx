@@ -695,7 +695,7 @@ export default function DiscussionDetailPage() {
                     </>
                   ) : (
                     <p className="text-base-content">
-                      分析された投稿がまだありません。
+                      <RubyText>分析された投稿がまだありません。</RubyText>
                     </p>
                   )}
                 </>
@@ -742,7 +742,8 @@ export default function DiscussionDetailPage() {
                           autoComplete="off"
                         />
                         <div className="text-base-content mt-1">
-                          {postForm.content.length}/{POST_CONTENT_MAX_LENGTH}文字
+                          {postForm.content.length}/{POST_CONTENT_MAX_LENGTH}
+                          <RubyText>文字</RubyText>
                         </div>
                       </div>
 

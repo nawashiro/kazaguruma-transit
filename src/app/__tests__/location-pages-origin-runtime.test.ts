@@ -9,6 +9,12 @@ const OUT_OF_AREA_ORIGIN = "51.5074,-0.1278";
 const DISTANCE_MODE_TEXT = "距離の近い順で表示しています。";
 const TOWN_MODE_TEXT = "町字ごとに表示しています。";
 
+function plainText(html: string): string {
+  return html
+    .replace(/<rt[^>]*>[\s\S]*?<\/rt>/gu, "")
+    .replace(/<[^>]+>/gu, "");
+}
+
 type HttpResponse = {
   statusCode: number;
   body: string;
@@ -62,7 +68,7 @@ describe("runtime origin rendering for a known location category", () => {
     );
 
     expect(response.statusCode).toBe(200);
-    expect(response.body.includes(DISTANCE_MODE_TEXT)).toBe(true);
-    expect(response.body.includes(TOWN_MODE_TEXT)).toBe(false);
+    expect(plainText(response.body)).toContain(DISTANCE_MODE_TEXT);
+    expect(plainText(response.body)).not.toContain(TOWN_MODE_TEXT);
   });
 });

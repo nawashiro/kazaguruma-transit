@@ -129,7 +129,7 @@ export default function HomeRouteForm({
 
   return (
     <div className="min-w-0">
-      <PageHeader title={<><ruby>風<rt>かざ</rt></ruby>ぐるま乗換案内</>} description={SITE_DESCRIPTION} />
+      <PageHeader title="風ぐるま乗換案内" description={SITE_DESCRIPTION} />
       <div className="mb-6"><Announcement /></div>
       <div ref={locationInputs} className="space-y-4 min-w-0">
         <DestinationSelector categories={routeDestinations} selectedLocation={selectedDestination}
@@ -164,7 +164,7 @@ export default function HomeRouteForm({
           </fieldset>
           {unsearchable && (
             <p role="alert" className="text-base font-medium">
-              {UNSEARCHABLE_MESSAGE}
+              <RubyText>{UNSEARCHABLE_MESSAGE}</RubyText>
             </p>
           )}
           <Button type="submit" testId="search-route" disabled={unsearchable}>経路を検索</Button>

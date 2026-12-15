@@ -276,7 +276,13 @@ describe("DiscussionEditPage listing request", () => {
     expect(description).toHaveAttribute("maxLength", "1000");
 
     fireEvent.change(description, { target: { value: "b".repeat(1000) } });
-    expect(screen.getByText("1000/1000文字")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === "DIV" &&
+          baseText(element).trim() === "1000/1000文字",
+      ),
+    ).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "変更を保存" }));
 
     await waitFor(() => expect(signEventMock).toHaveBeenCalled());

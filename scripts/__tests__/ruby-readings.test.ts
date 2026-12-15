@@ -2,11 +2,15 @@
 
 jest.unmock("fs");
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { annotateRuby } from "../../src/lib/ruby/annotate";
-import { alignReading, readingsOfText } from "../lib/ruby-readings";
+import {
+  alignReading,
+  collectTexts,
+  readingsOfText,
+} from "../lib/ruby-readings";
 
 describe("alignReading", () => {
   it("漢字だけの語は1つの区間になる", () => {
@@ -105,5 +109,49 @@ describe("地点データの地域名", () => {
       .filter((entry) => entry.bare.length > 0);
 
     expect(uncovered).toEqual([]);
+  });
+});
+
+describe("辞書の生成元", () => {
+  function readJson(fileName: string): Record<string, unknown> {
+    return JSON.parse(
+      readFileSync(path.join(process.cwd(), fileName), "utf8"),
+    ) as Record<string, unknown>;
+  }
+
+  it("ライセンスのオープンデータ名と設定例の支援文を取り込む", async () => {
+    const texts = await collectTexts();
+    const example = readJson("app-config.json.example") as {
+      support: { heading: string; message: string };
+    };
+
+    expect(texts).toContain("位置参照情報（街区レベル）");
+    expect(texts).toContain("公共データ利用規約（第1.0版）");
+    expect(texts).toContain(example.support.heading);
+    expect(texts).toContain(example.support.message);
+  });
+
+  it("運営からのお知らせの本文を取り込まない", async () => {
+    const texts = await collectTexts();
+    const example = readJson("app-config.json.example") as {
+      announcement: { information: string };
+    };
+
+    expect(texts).not.toContain(example.announcement.information);
+
+    if (existsSync(path.join(process.cwd(), "app-config.json"))) {
+      const production = readJson("app-config.json") as {
+        announcement: { information: string };
+      };
+      expect(texts).not.toContain(production.announcement.information);
+    }
+  });
+
+  it("ライセンス名と設定例の語を辞書で読む", () => {
+    for (const text of ["参照", "標高", "基盤", "労働災害", "仕事"]) {
+      expect(
+        annotateRuby(text).some((run) => run.reading !== undefined),
+      ).toBe(true);
+    }
   });
 });

@@ -2,6 +2,13 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import HomeRouteForm from "../HomeRouteForm";
 import { markSearchStart, track } from "@/lib/analytics/tracking";
 import type { Location } from "@/types/core";
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 
 jest.mock("@/lib/analytics/tracking", () => ({ track: jest.fn(), markSearchStart: jest.fn() }));
 jest.mock("../DestinationSelector", () => function DestinationSelector({
@@ -414,9 +421,10 @@ describe("経路検索できない地点", () => {
     expect(submitBlocked()).toBe(true);
     expect(markSearchStartMock).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "経路を検索" })).toBeDisabled();
-    expect(screen.getByRole("alert")).toHaveTextContent(
+    expect(baseText(screen.getByRole("alert"))).toBe(
       "経路を検索できない地点があります。地点を選び直してください。",
     );
+    expect(screen.getByRole("alert").querySelector("ruby")).not.toBeNull();
   });
 
   it("範囲外の出発地でも経路検索を送らない", () => {

@@ -559,7 +559,13 @@ describe("DiscussionDetailPage streaming", () => {
     const textarea = await screen.findByRole("textbox", { name: /投稿内容/ });
     fireEvent.change(textarea, { target: { value: "a".repeat(1000) } });
 
-    expect(screen.getByText("1000/1000文字")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === "DIV" &&
+          baseText(element).trim() === "1000/1000文字",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("shows a reload action while preserving posts from a partial content read", async () => {

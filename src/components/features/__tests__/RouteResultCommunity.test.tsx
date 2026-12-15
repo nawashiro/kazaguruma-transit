@@ -5,6 +5,13 @@ import { BusStopMemo, BusStopDiscussion, getBusStopMemoData } from "@/components
 import { isDiscussionsEnabled } from "@/lib/config/discussion-config";
 import { createRouteResultViewModel } from "@/lib/transit/route-result-model";
 import type { PostWithStats } from "@/types/discussion";
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 
 const mockPdf = jest.fn();
 jest.mock("../RoutePdfExport", () => function Pdf(props: unknown) { mockPdf(props); return <button>PDF</button>; });
@@ -89,7 +96,9 @@ describe("経路直下のメモと出力の並び", () => {
       </RouteResultCommunity>,
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(/表示できません/);
+    const status = await screen.findByRole("status");
+    expect(baseText(status)).toContain("表示できません");
+    expect(status.querySelector("ruby")).not.toBeNull();
     expect(screen.getByText("経路本文")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "PDF" })).toBeInTheDocument();
   });

@@ -2,7 +2,7 @@
 
 import React from "react";
 
-import Ruby from "@/lib/ruby/Ruby";
+import RubyText from "@/lib/ruby/RubyText";
 
 export interface CardProps {
   title?: React.ReactNode;
@@ -53,7 +53,7 @@ export default function Card({
       <div className={`card-body ${safeBodyClassName}`}>
         {title && (
           <h2 className="card-title inline gap-0">
-            {typeof title === "string" ? <Ruby text={title} /> : title}
+            <RubyText>{title}</RubyText>
           </h2>
         )}
         {children}

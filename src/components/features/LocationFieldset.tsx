@@ -40,7 +40,7 @@ function SelectedLocationWarnings({ location }: { location: Location }) {
       <>
         <span className="badge badge-lg whitespace-nowrap badge-neutral"><RubyText>{OUTSIDE_SERVICE_AREA_WARNING.badge}</RubyText></span>
         <span role="alert" className="mt-1 block text-base">
-          {OUTSIDE_SERVICE_AREA_WARNING.description}
+          <RubyText>{OUTSIDE_SERVICE_AREA_WARNING.description}</RubyText>
         </span>
       </>
     );
@@ -54,7 +54,7 @@ function SelectedLocationWarnings({ location }: { location: Location }) {
     <>
       <WalkWarning walkMeters={location.walkMeters} />
       <span role="alert" className="mt-1 block text-base font-medium">
-        {warning}
+        <RubyText>{warning}</RubyText>
       </span>
     </>
   );

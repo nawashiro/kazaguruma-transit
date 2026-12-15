@@ -463,7 +463,7 @@ export default function DiscussionEditPage() {
                 )}
                 {successType === "listing" && (
                   <p className="text-base-content mb-4">
-                    反映まで時間がかかる場合があります。
+                    <RubyText>反映まで時間がかかる場合があります。</RubyText>
                   </p>
                 )}
               </div>
@@ -517,7 +517,8 @@ export default function DiscussionEditPage() {
                       autoComplete="off"
                     />
                     <div className="text-base-content mt-1">
-                      {formData.description.length}/{DISCUSSION_DESCRIPTION_MAX_LENGTH}文字
+                      {formData.description.length}/{DISCUSSION_DESCRIPTION_MAX_LENGTH}
+                      <RubyText>文字</RubyText>
                     </div>
                   </div>
 

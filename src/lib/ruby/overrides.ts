@@ -63,6 +63,12 @@ export const RUBY_OVERRIDES: RubyReadings = {
   街区: "がいく",
   移動: "いどう",
   風ぐるま: "かざぐるま",
+  並べ替え: [
+    { text: "並", reading: "なら" },
+    { text: "べ" },
+    { text: "替", reading: "か" },
+    { text: "え" },
+  ],
   バス停: [{ text: "バス" }, { text: "停", reading: "てい" }],
   出発地: "しゅっぱつち",
   目的地: "もくてきち",

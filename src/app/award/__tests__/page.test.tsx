@@ -61,6 +61,22 @@ describe("AwardPage", () => {
     );
   });
 
+  it("説明文の辞書の語にルビを組む", () => {
+    const { container } = render(<AwardPage />);
+
+    const description = container.querySelector("p.whitespace-pre-line");
+    expect(description).not.toBeNull();
+
+    const rubies = Array.from(description?.querySelectorAll("ruby") ?? []);
+    const bases = rubies.map((ruby) => baseText(ruby));
+
+    expect(bases).toContain("乗換案内");
+    expect(bases).toContain("取組");
+    expect(bases).toContain("行政課題解決賞");
+    expect(bases).toContain("受賞");
+    expect(bases.filter((base) => base === "風")).toHaveLength(1);
+  });
+
   it("説明の風ぐるまを、風だけの既存ルビで表示する", () => {
     const { container } = render(<AwardPage />);
 

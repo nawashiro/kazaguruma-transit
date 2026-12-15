@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import PageHeader from "@/components/layouts/PageHeader";
 import { loadLocationPageData } from "@/lib/location/location-page-data";
+import RubyText from "@/lib/ruby/RubyText";
 
 type LocationPageData = Awaited<ReturnType<typeof loadLocationPageData>>;
 
@@ -13,7 +14,7 @@ function LocationDataError() {
         role="alert"
       >
         <p className="font-semibold">エラー</p>
-        <p>場所データの取得に失敗しました。時間をおいて再試行してください。</p>
+        <p><RubyText>場所データの取得に失敗しました。時間をおいて再試行してください。</RubyText></p>
       </div>
     </div>
   );

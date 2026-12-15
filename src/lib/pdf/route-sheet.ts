@@ -266,7 +266,11 @@ function placeTitle(
   label: string,
   address: string | undefined,
 ): string {
-  return [ROLE_LABEL[role], label, address]
+  return [
+    ROLE_LABEL[role],
+    label,
+    address === undefined ? undefined : withoutRuby(address),
+  ]
     .filter((part) => part !== undefined && part.length > 0)
     .join(" ");
 }

@@ -74,11 +74,7 @@ export default function Sidebar({
                 >
                   <CircleHelp className="h-6 w-6" aria-hidden="true" />
                   <RubyText>
-                    はじめての
-                    <ruby>
-                      方<rt aria-hidden="true">かた</rt>
-                    </ruby>
-                    へ
+                    <span>はじめての<ruby>方<rt aria-hidden="true">かた</rt></ruby>へ</span>
                   </RubyText>
                 </Link>
               </li>

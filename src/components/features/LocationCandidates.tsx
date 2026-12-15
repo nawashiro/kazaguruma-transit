@@ -8,7 +8,6 @@ import {
   type WalkAccessLevel,
 } from "@/lib/transit/walk-access-level";
 import { WalkWarning } from "./WalkDistance";
-import RubyText from "@/lib/ruby/RubyText";
 
 /**
  * 徒歩距離の段階を図形で示す。色を見分けられなくても、丸・三角・バツの
@@ -75,15 +74,9 @@ export default function LocationCandidates({
                 onClick={unselectable ? undefined : () => onSelect(candidate)}
               >
                 <Icon className="mr-2 inline h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="font-bold">
-                  {candidate.kind === "address" ? (
-                    <RubyText>{candidate.name}</RubyText>
-                  ) : (
-                    candidate.name
-                  )}
-                </span>
+                <span className="font-bold">{candidate.name}</span>
                 {candidate.address && candidate.address !== candidate.name && (
-                  <span className="ml-2 break-words"><RubyText>{candidate.address}</RubyText></span>
+                  <span className="ml-2 break-words">{candidate.address}</span>
                 )}
                 <span className="ml-2 inline-block" aria-hidden={unselectable || undefined}>
                   <WalkWarning walkMeters={candidate.walkMeters} />

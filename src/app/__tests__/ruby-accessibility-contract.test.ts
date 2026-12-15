@@ -25,6 +25,10 @@ describe("ルビのアクセシビリティCSS契約", () => {
     );
   });
 
+  it("切替ボタンはポインターで押せることを示す", () => {
+    expect(readTopLevelRule("\\.my-toggle")).toMatch(/cursor:\s*pointer/);
+  });
+
   it("カテゴリタブではDaisyUIの半透明色より本文色を優先する", () => {
     expect(globalsCss).toMatch(
       /\.tabs\.tabs-box\s*>\s*\.tab\.text-base-content\s*\{[\s\S]*?color:\s*var\(--color-base-content\)/,

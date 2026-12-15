@@ -135,6 +135,7 @@ textarea:focus-visible {
 /* === ruby === */
 
 .my-toggle {
+  cursor: pointer;
   padding: 4px 8px;
   position: fixed;
   bottom: 20px;

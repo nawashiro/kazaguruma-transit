@@ -293,6 +293,21 @@ describeIfFonts("1ページ目の内容", () => {
     expect(sheetText(pdf)).not.toContain("\uE001");
   });
 
+  it("地点の行の住所にはルビを付けない", async () => {
+    const pdf = await render({
+      ...base,
+      originPlace: {
+        label: "千代田区役所",
+        address: "千代田区神田錦町三丁目10番",
+      },
+    });
+    const readings = rubyText(pdf, SHEET_BODY_SIZE);
+
+    expect(readings).toContain("ちよだく");
+    expect(readings).not.toContain("にしきちょう");
+    expect(readings).not.toContain("ちょうめ");
+  });
+
   it("辞書の語を含む地点名にはルビを付ける", async () => {
     const pdf = await render({
       ...base,

@@ -35,6 +35,13 @@ describe("同梱する読み辞書", () => {
     expect(readingsOf("九段教会")).toContain("九段(くだん)");
   });
 
+  it("停留所名と路線名を辞書で読む", () => {
+    expect(readingsOf("飯田橋清掃車庫")).toEqual([
+      "飯田橋清掃車庫(いいだばしせいそうしゃこ)",
+    ]);
+    expect(readingsOf("麹町ルート")).toEqual(["麹町(こうじまち)", "ルート"]);
+  });
+
   it("案内ページの誤読を上書きで直す", () => {
     expect(readingsOf("低床")).toEqual(["低床(ていしょう)"]);
     expect(readingsOf("町名")).toEqual(["町名(ちょうめい)"]);
@@ -43,12 +50,8 @@ describe("同梱する読み辞書", () => {
     expect(readingsOf("移動")).toEqual(["移動(いどう)"]);
   });
 
-  it("数字を含む固定の文言は上書きで読む", () => {
-    expect(readingsOf("10月")).toEqual(["10月(じゅうがつ)"]);
-    expect(readingsOf("25日")).toEqual(["25日(にじゅうごにち)"]);
-  });
-
-  it("時刻にはルビを付けない", () => {
+  it("数詞にはルビを付けない", () => {
+    expect(readingsOf("10月25日")).toEqual(["10月25日"]);
     expect(readingsOf("9時49分")).toEqual(["9時49分"]);
     expect(readingsOf("2026年12月26日")).toEqual(["2026年12月26日"]);
   });
@@ -62,6 +65,12 @@ describe("同梱する読み辞書", () => {
       "え",
     ]);
     expect(readingsOf("道のり")).toEqual(["道(みち)", "のり"]);
+  });
+
+  it("上書きに数字を含む表記を登録しない", () => {
+    for (const surface of Object.keys(RUBY_OVERRIDES)) {
+      expect(surface).not.toMatch(/[0-9０-９]/u);
+    }
   });
 
   it("生成物に数字を含む語と1文字の語を残さない", () => {

@@ -55,7 +55,7 @@
 
 `scripts/generate-stop-readings.ts`を追加する。GTFS取り込み後のSQLiteから停留所名と路線名を読み、`kuromojin`で読みを生成し、`src/lib/ruby/stop-readings.generated.json`を書く。`annotate.ts`はこの生成物を`readings.generated.json`と上書きの間に併合する。生成物はコミットし、既存の`readings:generate`と同じく並びを固定する。
 
-新しい停留所・路線が増えた場合の検出は、`import-gtfs`の最後で行う。取り込んだ名前を`annotateRuby`に通し、漢字が素のまま残る名前があれば標準エラーへ列挙する。検査は辞書を引くだけで、形態素解析器を本番で動かさない。
+新しい停留所・路線が増えた場合の検出は、取り込みの後に`readings:check`を実行して行う。取り込んだ名前を`annotateRuby`に通し、2字以上の漢字が素のまま残る名前を標準エラーへ列挙する。検査は辞書を引くだけで、形態素解析器を本番で動かさない。
 
 代替案:
 
@@ -110,7 +110,7 @@
 
 サイドバーの`はじめての方へ`は、ラベル全体を1つの`span`に収め、その内側で`方`にルビを振る。DaisyUIの`.menu`は`display:grid; gap:.5rem`なので、テキストと`ruby`が別項目になると字間が開く。`Sidebar`のテストに「メニューのリンク直下に空白以外のテキストノードを置かない」検査を足す。
 
-`.my-toggle`は`.btn`ではないため、DaisyUIの`cursor: pointer`とフォーカスの見え方を継承しない。`cursor: pointer`を明示し、`focus-visible`の輪郭を独自クラスにも与える。
+`.my-toggle`は`.btn`ではないため、DaisyUIの`cursor: pointer`を継承しない。明示的に与える。フォーカスの輪郭は全体の`button:focus-visible`が既に与えるので、追加しない。
 
 ### 使い方ページは1文に戻し、画像を復活させる
 

@@ -30,7 +30,7 @@ it.each(["dev", "start"])("%s waits for rebuild and refuses to serve after failu
   const cwd = mkdtempSync(path.join(tmpdir(), "transit-command-"));
   const bin = path.join(cwd, "node_modules/.bin");
   mkdirSync(bin, { recursive: true });
-  writeFileSync(path.join(cwd, "package.json"), JSON.stringify({scripts: { [command]: scripts[command], "import-gtfs": scripts["import-gtfs"], "prepare-data": "tsx scripts/prepare-data.ts" }}));
+  writeFileSync(path.join(cwd, "package.json"), JSON.stringify({scripts: { [command]: scripts[command], "import-gtfs": scripts["import-gtfs"], "prepare-data": "tsx scripts/prepare-data.ts", "readings:check": scripts["readings:check"] }}));
   const events = path.join(cwd, "events");
   const release = path.join(cwd, "release");
   for (const name of ["prisma", "tsx", "next"]) {
@@ -41,8 +41,8 @@ it.each(["dev", "start"])("%s waits for rebuild and refuses to serve after failu
       const event = ${JSON.stringify(name)} + ':' + args.join(' ');
       fs.appendFileSync(${JSON.stringify(events)}, event + '\\n');
       if (${JSON.stringify(name)} === 'tsx') {
-        if (args[0] !== 'scripts/import-gtfs.ts' && args[0] !== 'scripts/prepare-data.ts') process.exit(9);
-        if (args[0] === 'scripts/prepare-data.ts') process.exit(0);
+        if (args[0] !== 'scripts/import-gtfs.ts' && args[0] !== 'scripts/prepare-data.ts' && args[0] !== 'scripts/check-ruby-coverage.ts') process.exit(9);
+        if (args[0] === 'scripts/prepare-data.ts' || args[0] === 'scripts/check-ruby-coverage.ts') process.exit(0);
         const timer = setInterval(() => {
           if (fs.existsSync(${JSON.stringify(release)})) {
             clearInterval(timer);
@@ -74,6 +74,10 @@ it.each(["dev", "start"])("%s waits for rebuild and refuses to serve after failu
           expect({exitStatus, output: output.join("")}).toEqual({exitStatus: 0, output: expect.any(String)});
           expect(recorded.indexOf("tsx:scripts/prepare-data.ts")).toBeGreaterThan(recorded.indexOf("rebuild:0"));
           expect(recorded.indexOf("next:")).toBeGreaterThan(recorded.indexOf("tsx:scripts/prepare-data.ts"));
+          if (command === "start") {
+            expect(recorded.indexOf("tsx:scripts/check-ruby-coverage.ts")).toBeGreaterThan(recorded.indexOf("tsx:scripts/prepare-data.ts"));
+            expect(recorded.indexOf("next:")).toBeGreaterThan(recorded.indexOf("tsx:scripts/check-ruby-coverage.ts"));
+          }
         } else {
           expect(exitStatus).not.toBe(0);
           expect(recorded).not.toContain("next:");
@@ -101,6 +105,7 @@ it.each(["dev", "start"])(
           [command]: scripts[command],
           "import-gtfs": scripts["import-gtfs"],
           "prepare-data": "tsx scripts/prepare-data.ts",
+          "readings:check": scripts["readings:check"],
         },
       }),
     );

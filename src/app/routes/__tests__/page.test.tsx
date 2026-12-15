@@ -58,8 +58,8 @@ describe("RoutesPage server HTML", () => {
   it("URLの重複値を保ってサーバー検索しHTMLに本文を含める", async () => {
     const element = await RoutesPage({ searchParams: Promise.resolve({ origin: ["invalid", "35,139"], time: query.time }) });
     const html = renderToStaticMarkup(element);
-    expect(html).toContain("サーバー路線");
-    expect(html).toContain("始発");
+    expect(plainServerText(html)).toContain("サーバー路線");
+    expect(plainServerText(html)).toContain("始発");
     expect(searchRoutes).toHaveBeenCalledTimes(1);
     expect(jest.mocked(searchRoutes).mock.calls[0][0].getAll("origin")).toEqual(["invalid", "35,139"]);
     expect(jest.mocked(searchRoutes).mock.calls[0][1].get("x-forwarded-for")).toBe("192.0.2.1");
@@ -79,9 +79,9 @@ describe("RoutesPage server HTML", () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
   it("リクエストごとに異なる結果を描画する", async () => {
-    const first = renderToStaticMarkup(await RoutesPage({ searchParams: Promise.resolve({ time: "first" }) }));
+    const first = plainServerText(renderToStaticMarkup(await RoutesPage({ searchParams: Promise.resolve({ time: "first" }) })));
     jest.mocked(searchRoutes).mockResolvedValue(success("別の路線"));
-    const second = renderToStaticMarkup(await RoutesPage({ searchParams: Promise.resolve({ time: "second" }) }));
+    const second = plainServerText(renderToStaticMarkup(await RoutesPage({ searchParams: Promise.resolve({ time: "second" }) })));
     expect(first).not.toContain("別の路線");
     expect(second).toContain("別の路線");
     expect(second).not.toContain("サーバー路線");
@@ -111,7 +111,7 @@ describe("RoutesPage server HTML", () => {
     expect(html).toContain('class="sr-only"');
     expect(html).toContain("出発地 ");
   });
-  it("地点索引から得た目的地の名前をルビ対象にせず、住所にはルビを付ける", async () => {
+  it("地点索引から得た目的地の名前も住所もルビ対象にしない", async () => {
     const base = success();
     jest.mocked(searchRoutes).mockResolvedValue({
       ...base,
@@ -136,7 +136,7 @@ describe("RoutesPage server HTML", () => {
     );
 
     expect(label.querySelector("ruby")).toBeNull();
-    expect(address.querySelector("ruby")).not.toBeNull();
+    expect(address.querySelector("ruby")).toBeNull();
   });
   it("施設情報の見出しは、OSM要素の名前をルビ対象にせず、施設データの施設名をルビ対象にする", async () => {
     const base = success();

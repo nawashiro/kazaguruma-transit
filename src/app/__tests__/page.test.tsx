@@ -351,10 +351,10 @@ describe("Home", () => {
     const address = deepestSpanByBaseText(button, "千代田区神田錦町三丁目10番");
 
     expect(name.querySelector("ruby")).toBeNull();
-    expect(address.querySelector("ruby")).not.toBeNull();
+    expect(address.querySelector("ruby")).toBeNull();
   });
 
-  it("住所検索の住所の候補は、名前にルビを付ける", async () => {
+  it("住所を名前とする候補にもルビを付けない", async () => {
     browserFetchSpy.mockResolvedValueOnce({
       ok: true,
       json: async () => ({
@@ -382,7 +382,8 @@ describe("Home", () => {
 
     const name = deepestSpanByBaseText(button, "千代田区神田錦町三丁目10番");
 
-    expect(name.querySelector("ruby")).not.toBeNull();
+    expect(name.querySelector("ruby")).toBeNull();
+    expect(button.querySelector("ruby")).toBeNull();
   });
 
   it("4つのfieldsetを最初から順に表示し、フォームを入れ子にしない", async () => {

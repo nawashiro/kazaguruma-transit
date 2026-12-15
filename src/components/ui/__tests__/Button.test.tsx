@@ -180,7 +180,7 @@ describe("Button", () => {
 
     expect(button).not.toHaveAttribute("aria-label");
     expect([...button.querySelectorAll("span > ruby")].map((node) => baseText(node)))
-      .toEqual(["削除", "施設"]);
+      .toEqual(["削除", "施設名"]);
     expect(button).toHaveAccessibleName("削除 施設名0");
     view.unmount();
   });

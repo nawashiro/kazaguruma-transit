@@ -46,7 +46,7 @@ describe("LocationCandidates", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
-  it("地点索引の名前の候補は名前にルビを付けず、住所に付ける", () => {
+  it("候補の名前と住所にルビを付けない", () => {
     render(<LocationCandidates candidates={candidates} label="目的地" onSelect={jest.fn()} />);
 
     const button = screen.getByRole("button", { name: /千代田区役所/ });
@@ -55,10 +55,10 @@ describe("LocationCandidates", () => {
     expect(baseText(name)).toBe("千代田区役所");
     expect(name?.querySelector("ruby")).toBeNull();
     expect(baseText(address)).toBe("千代田区九段南一丁目2番");
-    expect(address?.querySelector("ruby")).not.toBeNull();
+    expect(address?.querySelector("ruby")).toBeNull();
   });
 
-  it("住所の候補は名前（住所）にルビを付ける", () => {
+  it("住所を名前とする候補にもルビを付けない", () => {
     render(
       <LocationCandidates
         candidates={[
@@ -78,7 +78,8 @@ describe("LocationCandidates", () => {
     const button = screen.getByRole("button", { name: /千代田区神田錦町三丁目10番/ });
     const name = button.querySelector<HTMLElement>(".font-bold");
     expect(baseText(name)).toBe("千代田区神田錦町三丁目10番");
-    expect(name?.querySelector("ruby")).not.toBeNull();
+    expect(name?.querySelector("ruby")).toBeNull();
+    expect(button.querySelector("ruby")).toBeNull();
   });
 
   it("各候補をポインターで押せる場所として示す", () => {

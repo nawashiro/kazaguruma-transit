@@ -247,7 +247,7 @@ describe("IntegratedRouteDisplay", () => {
     ).toHaveAttribute("href", "https://www.google.com/maps?q=36,140");
   });
 
-  it("地点索引から得た名前はルビ対象にせず、住所にはルビを付ける", () => {
+  it("地点索引から得た名前も住所もルビ対象にしない", () => {
     const { container } = render(
       <IntegratedRouteDisplay
         originStop={mockOriginStop}
@@ -272,7 +272,7 @@ describe("IntegratedRouteDisplay", () => {
     expect(baseText(name)).toBe("神田警察署");
     expect(name?.querySelector("ruby")).toBeNull();
     expect(baseText(address)).toContain("千代田区神田錦町三丁目10番");
-    expect(address?.querySelector("ruby")).not.toBeNull();
+    expect(address?.querySelector("ruby")).toBeNull();
   });
 
   it("カタログ施設の名前はルビ対象にする", () => {
@@ -299,7 +299,7 @@ describe("IntegratedRouteDisplay", () => {
     expect(baseText(name)).toBe("千代田区役所");
     expect(name?.querySelector("ruby")).not.toBeNull();
     expect(baseText(address)).toContain("千代田区九段南1丁目2番");
-    expect(address?.querySelector("ruby")).not.toBeNull();
+    expect(address?.querySelector("ruby")).toBeNull();
   });
 
   it("地点表記がないときは座標の表記に退避する", () => {

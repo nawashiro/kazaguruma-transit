@@ -30,7 +30,7 @@ it("住所を主表示の隣に並べる", () => {
   expect(baseText(label)).toBe("千代田区役所 千代田区九段南1丁目2番");
 });
 
-it("名前と住所をルビ対象にする", () => {
+it("名前だけをルビ対象にし、住所は素の文字にする", () => {
   render(
     <StopTimeDisplay
       stopName="千代田区役所"
@@ -45,7 +45,7 @@ it("名前と住所をルビ対象にする", () => {
   expect(baseText(name)).toBe("千代田区役所");
   expect(name?.querySelector("ruby")).not.toBeNull();
   expect(baseText(address)).toBe(" 千代田区九段南1丁目2番");
-  expect(address?.querySelector("ruby")).not.toBeNull();
+  expect(address?.querySelector("ruby")).toBeNull();
 });
 
 it("rubyStopNameがfalseのときは名前だけをルビ対象から外す", () => {
@@ -64,7 +64,7 @@ it("rubyStopNameがfalseのときは名前だけをルビ対象から外す", ()
   expect(baseText(name)).toBe("神田警察署");
   expect(name?.querySelector("ruby")).toBeNull();
   expect(baseText(address)).toBe(" 千代田区神田錦町三丁目10番");
-  expect(address?.querySelector("ruby")).not.toBeNull();
+  expect(address?.querySelector("ruby")).toBeNull();
 });
 
 it("役割の語を画面に表示せず、地点表記の読み上げ名にだけ加える", () => {

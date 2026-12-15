@@ -33,7 +33,7 @@ const StopTimeDisplay: React.FC<StopTimeDisplayProps> = ({
         {rubyStopName ? <RubyText>{stopName}</RubyText> : stopName}
       </span>
       {address !== undefined && (
-        <span className="font-normal break-words"><RubyText>{` ${address}`}</RubyText></span>
+        <span className="font-normal break-words">{` ${address}`}</span>
       )}
     </>
   );

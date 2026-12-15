@@ -1,5 +1,6 @@
 import { RUBY_OVERRIDES } from "./overrides";
 import generated from "./readings.generated.json";
+import stopGenerated from "./stop-readings.generated.json";
 import type { RubyReading, RubyReadings, RubyRun } from "./types";
 
 export type { RubyReading, RubyReadings, RubyRun };
@@ -140,7 +141,8 @@ function compiled(readings: RubyReadings): Map<string, Candidate[]> {
 
 /** アプリに同梱する辞書。生成した語を上書きが置き換える。 */
 export const READINGS: RubyReadings = {
-  ...(generated as Record<string, string>),
+  ...(generated as unknown as RubyReadings),
+  ...(stopGenerated as unknown as RubyReadings),
   ...RUBY_OVERRIDES,
 };
 

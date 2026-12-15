@@ -189,7 +189,7 @@ describe("BusStopMemo の見出し構造", () => {
       level: 3,
       name: "乗車停留所",
     });
-    expect(stopHeading.querySelectorAll("ruby")).toHaveLength(2);
+    expect(stopHeading.querySelectorAll("ruby")).toHaveLength(1);
 
     const body = stopHeading.parentElement?.querySelector("p") ?? null;
     expect(body).not.toBeNull();

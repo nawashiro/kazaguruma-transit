@@ -87,7 +87,8 @@ describe("Issue #106 span and DaisyUI gap contract", () => {
       WRAPPING_TEXT_SPAN_PATTERN.lastIndex = 0;
       let match: RegExpExecArray | null;
       while ((match = WRAPPING_TEXT_SPAN_PATTERN.exec(source.content)) !== null) {
-        if (match[1].includes("{")) continue;
+        // ルビを含むspanは、DaisyUIのflex/gridで文字列を1項目にまとめるために要る。
+        if (match[1].includes("{") || match[1].includes("<ruby")) continue;
         matches.push(`${source.path}:${lineNumber(source.content, match.index)}`);
       }
       return matches;

@@ -60,6 +60,24 @@ describe("Sidebar", () => {
     expect(toggleSidebar).toHaveBeenCalledTimes(1);
   });
 
+  it("メニューのリンク直下にラベルの文字を直接置かないこと", () => {
+    render(<Sidebar toggleSidebar={jest.fn()} koFiUsername="nawashiro" />);
+
+    const links = [
+      ...getSidebarNavigation().querySelectorAll("ul > li > a"),
+    ];
+
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      const labelNodes = [...link.childNodes].filter(
+        (node) =>
+          !(node instanceof SVGElement) &&
+          (node.textContent ?? "").trim().length > 0,
+      );
+      expect(labelNodes).toHaveLength(1);
+    }
+  });
+
   it("サイトマップへの導線を表示しないこと", () => {
     render(<Sidebar toggleSidebar={jest.fn()} koFiUsername="nawashiro" />);
 
@@ -122,7 +140,7 @@ describe("Sidebar", () => {
       "設定",
       "開発者を支援する",
     ];
-    const expectedWrapperCounts = [1, 0, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1];
+    const expectedWrapperCounts = [1, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1];
     const normalizedItemLabels = Array.from(items).map((item) =>
       baseText(item).replace(/\s+/g, "").trim(),
     );

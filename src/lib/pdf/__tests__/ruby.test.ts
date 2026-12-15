@@ -23,7 +23,7 @@ describe("rubySegments", () => {
       .filter((segment) => segment.ruby !== undefined)
       .map((segment) => segment.ruby);
 
-    expect(readings).toContain("ちよだ");
+    expect(readings).toContain("ちよだく");
     expect(readings).toContain("ひがしまつしたちょう");
   });
 
@@ -96,8 +96,7 @@ describe("rubySegments", () => {
     const segments = rubySegments("徒歩距離 道のり");
 
     expect(segments.filter((segment) => segment.ruby !== undefined)).toEqual([
-      { text: "徒歩", ruby: "とほ" },
-      { text: "距離", ruby: "きょり" },
+      { text: "徒歩距離", ruby: "とほきょり" },
       { text: "道", ruby: "みち" },
     ]);
     expect(segments.map((segment) => segment.text).join("")).toBe(

@@ -227,11 +227,14 @@ export async function searchRoutes(
           "origin",
           parsed.query.origin,
           resolvedOrigin.name,
+          resolvedOrigin.name !== undefined,
         ),
         destinationPlace: resolveRoutePlace(
           "destination",
           parsed.query.destination,
           resolvedDestination.name,
+          resolvedDestination.facility === undefined &&
+            resolvedDestination.name !== undefined,
         ),
       },
       ...(resolvedDestination.facility === undefined

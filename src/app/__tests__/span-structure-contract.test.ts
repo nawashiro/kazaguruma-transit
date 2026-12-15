@@ -87,7 +87,8 @@ describe("Issue #106 span and DaisyUI gap contract", () => {
       WRAPPING_TEXT_SPAN_PATTERN.lastIndex = 0;
       let match: RegExpExecArray | null;
       while ((match = WRAPPING_TEXT_SPAN_PATTERN.exec(source.content)) !== null) {
-        if (match[1].includes("{")) continue;
+        // ルビを含むspanは、DaisyUIのflex/gridで文字列を1項目にまとめるために要る。
+        if (match[1].includes("{") || match[1].includes("<ruby")) continue;
         matches.push(`${source.path}:${lineNumber(source.content, match.index)}`);
       }
       return matches;
@@ -122,16 +123,14 @@ describe("Issue #106 span and DaisyUI gap contract", () => {
     expect(violations).toEqual([]);
   });
 
-  it("共通Buttonのspanはルビ文字列の境界として使う", () => {
+  it("共通Buttonの文字はRubyに委ね、読みの重複を持つspanを作らない", () => {
     const buttonSource = readFileSync(
       path.resolve(process.cwd(), "src/components/ui/Button.tsx"),
       "utf8",
     );
-    const spans = [...buttonSource.matchAll(/<span\b[^>]*>/g)];
-    expect(spans).toHaveLength(2);
-    expect(spans[0][0]).toContain('className="ruby-text"');
-    expect(spans[0][0]).toContain('aria-hidden="true"');
-    expect(spans[1][0]).toContain('className="sr-only"');
+    expect(buttonSource).not.toContain("ruby-text");
+    expect(buttonSource).not.toContain("sr-only");
+    expect(buttonSource).toContain("<RubyText>{children}</RubyText>");
     expect(buttonSource).toContain("gap-0");
   });
 });

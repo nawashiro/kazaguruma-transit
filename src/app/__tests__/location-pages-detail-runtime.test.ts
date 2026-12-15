@@ -12,6 +12,12 @@ type HttpResponse = {
   body: string;
 };
 
+function stripRuby(html: string): string {
+  return html
+    .replace(/<rt\b[^>]*>[\s\S]*?<\/rt>/gi, "")
+    .replace(/<\/?ruby\b[^>]*>/gi, "");
+}
+
 type ArtifactLocation = {
   id: string;
   name: string;
@@ -93,7 +99,8 @@ describe("runtime location detail resolution", () => {
     const response = await requestHtml(pathname);
 
     expect(response.statusCode).toBe(200);
-    expect(response.body).toContain(location.name);
-    expect(response.body).toContain("車いす情報");
+    const body = stripRuby(response.body);
+    expect(body).toContain(location.name);
+    expect(body).toContain("車いす情報");
   });
 });

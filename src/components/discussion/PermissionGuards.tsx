@@ -2,6 +2,7 @@
 
 import React from "react";
 import { isAdmin, isModerator } from "@/lib/nostr/nostr-utils";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface AdminCheckProps {
   children: React.ReactNode;
@@ -101,7 +102,7 @@ export function PermissionNotice({
           type="button"
           className="btn text-base btn-primary gap-0 min-h-[44px] rounded-full dark:rounded-sm"
           onClick={onLogin}
-        ><span className="ruby-text">ログイン</span></button>
+        ><RubyText>ログイン</RubyText></button>
       )}
     </div>
   );

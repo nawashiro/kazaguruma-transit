@@ -2,6 +2,7 @@
 
 import React from "react";
 import Button from "@/components/ui/Button";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface PostPreviewProps {
   content: string;
@@ -24,9 +25,9 @@ export function PostPreview({
       role="region"
       aria-labelledby="preview-title"
     >
-      <h3 id="preview-title" className="text-lg font-medium mb-3 ruby-text">
-        投稿プレビュー
-      </h3>
+      <h3 id="preview-title" className="text-lg font-medium mb-3">
+        <RubyText>投稿プレビュー
+      </RubyText></h3>
 
       <div className="mb-4">
         <div
@@ -36,12 +37,12 @@ export function PostPreview({
         >
           {busStopTag && (
             <div className="mb-2">
-              <span className="badge badge-primary badge-md"><span className="ruby-text">{busStopTag}</span></span>
+              <span className="badge badge-primary badge-md"><RubyText>{busStopTag}</RubyText></span>
             </div>
           )}
 
           <div
-            className="prose prose-sm dark:prose-invert max-w-none ruby-text"
+            className="prose prose-sm dark:prose-invert max-w-none"
             role="document"
           >
             {content.split("\n").map((line, index) => (
@@ -53,9 +54,9 @@ export function PostPreview({
         </div>
       </div>
 
-      <div className="text-base text-base-content mb-4 ruby-text">
-        <p>この投稿はモデレーターによる承認後に表示されます。</p>
-      </div>
+      <div className="text-base text-base-content mb-4">
+        <RubyText><p>この投稿はモデレーターによる承認後に表示されます。</p>
+      </RubyText></div>
 
       <div className="flex gap-2">
         <Button

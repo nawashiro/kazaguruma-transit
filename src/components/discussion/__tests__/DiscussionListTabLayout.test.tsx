@@ -15,6 +15,13 @@ jest.mock("@/lib/auth/auth-context", () => ({
 // Import after mocking
 import { DiscussionListTabLayout } from "../DiscussionListTabLayout";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 describe("DiscussionListTabLayout", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -202,9 +209,9 @@ describe("DiscussionListTabLayout", () => {
         </DiscussionListTabLayout>
       );
 
-      expect(screen.getByText("会話一覧")).toBeInTheDocument();
-      expect(screen.getByText("掲載依頼")).toBeInTheDocument();
-      expect(screen.getByText("モデレーター")).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "会話一覧" })).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "掲載依頼" })).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "モデレーター" })).toBeInTheDocument();
     });
   });
 
@@ -220,12 +227,12 @@ describe("DiscussionListTabLayout", () => {
       const title = screen.getByRole("heading", { level: 1, name: "意見交換" });
       expect(title).toBeInTheDocument();
 
-      // 説明が表示される
-      expect(
-        screen.getByText(
-          "意見交換を行うために自由に利用していい場所です。誰でも新しい会話を作成できます。"
-        )
-      ).toBeInTheDocument();
+      // 説明が表示される（ルビの読みはテキストから除いて本文を比較する）
+      const header = title.closest("header");
+      const description = header?.querySelector("p") ?? null;
+      expect(baseText(description)).toBe(
+        "意見交換を行うために自由に利用していい場所です。誰でも新しい会話を作成できます。"
+      );
     });
 
     it("renders header elements before tab navigation", () => {

@@ -32,6 +32,15 @@ describe("地点表記の解決", () => {
     });
   });
 
+  it("地点索引から得た名前にはルビ対象にしない目印を付ける", () => {
+    expect(resolveRoutePlace("origin", POINT, "神田駅", true)).toEqual({
+      role: "origin",
+      label: "神田駅",
+      address: "千代田区麹町1丁目3番",
+      labelFromLocationIndex: true,
+    });
+  });
+
   it("範囲外の座標は緯度と経度を主表示にする", () => {
     reverse.mockReturnValue(null);
 

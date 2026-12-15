@@ -28,7 +28,9 @@ describe("LicensePage software metadata rendering", () => {
     render(await LicensePage());
 
     expect(screen.queryByText("リポジトリ")).toBeNull();
-    expect(screen.queryByText("ご支援はこちらから")).toBeNull();
+    expect(
+      screen.queryByRole("rowheader", { name: "ご支援はこちらから" }),
+    ).toBeNull();
   });
 
   it("shows repository and funding when they are present", async () => {
@@ -50,7 +52,9 @@ describe("LicensePage software metadata rendering", () => {
         name: "https://github.com/nawashiro/kazaguruma-transit",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText("ご支援はこちらから")).toBeInTheDocument();
+    expect(
+      screen.getByRole("rowheader", { name: "ご支援はこちらから" }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "https://ko-fi.com/nawashiro" }),
     ).toBeInTheDocument();

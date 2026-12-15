@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import Ruby from "@/lib/ruby/Ruby";
 import type { GuideBlock, GuideInline } from "@/lib/guide/types";
 
 const IMAGE_MAX_WIDTH_PX = 300;
@@ -39,12 +40,12 @@ export function renderInline(nodes: GuideInline[]): ReactNode[] {
   return nodes.map((node, index) => {
     switch (node.type) {
       case "text":
-        return node.text;
+        return <Ruby key={index} text={node.text} />;
       case "ruby":
         return (
           <ruby key={index}>
             {node.text}
-            <rt>{node.reading}</rt>
+            <rt aria-hidden="true">{node.reading}</rt>
           </ruby>
         );
       case "strong":

@@ -33,6 +33,7 @@ import type {
 } from "@/types/discussion";
 import { logger } from "@/utils/logger";
 import { BadgeCheck, Info } from "lucide-react";
+import RubyText from "@/lib/ruby/RubyText";
 
 const ADMIN_PUBKEY = getAdminPubkeyHex();
 const nostrServiceConfig = getNostrServiceConfig();
@@ -180,7 +181,7 @@ export default function PostApprovalPage() {
           <Link
             href="/discussions"
             className="btn text-base btn-primary gap-0 rounded-full dark:rounded-sm"
-          ><span className="ruby-text">会話一覧に戻る</span></Link>
+          ><RubyText>会話一覧に戻る</RubyText></Link>
         </div>
       </div>
     );
@@ -200,7 +201,7 @@ export default function PostApprovalPage() {
   if (detail.state === "loading") {
     return (
       <div role="status">
-        <p className="ruby-text">会話情報を読み込み中...</p>
+        <p><RubyText>会話情報を読み込み中...</RubyText></p>
       </div>
     );
   }
@@ -234,15 +235,15 @@ export default function PostApprovalPage() {
                 className="h-6 w-6 shrink-0 text-info"
                 aria-hidden="true"
               />
-              <p className="ruby-text">
-                投稿を承認するにはモデレーターになる必要があります。
+              <p>
+                <RubyText>投稿を承認するにはモデレーターになる必要があります。
                 <Link
                   href={`/discussions/${naddrParam}/moderators#become-moderator`}
                   className="link"
                 >
                   モデレーターになる
                 </Link>
-              </p>
+              </RubyText></p>
             </div>
           </div>
         </div>
@@ -277,12 +278,12 @@ export default function PostApprovalPage() {
               role="status"
               aria-live="polite"
             >
-              <p className="ruby-text">{detail.error ?? "会話データの取得に失敗しました。"}</p>
+              <p><RubyText>{detail.error ?? "会話データの取得に失敗しました。"}</RubyText></p>
               <button
                 type="button"
                 className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
                 onClick={() => void reload()}
-              ><span className="ruby-text">再読み込み</span></button>
+              ><RubyText>再読み込み</RubyText></button>
             </div>
         ) : !discussion ? (
           detail.state === "partial" ? (
@@ -291,15 +292,15 @@ export default function PostApprovalPage() {
               role="status"
               aria-live="polite"
             >
-              <p className="ruby-text">
-                会話データの取得に時間がかかっています（{discussionCompletionReason}）。
+              <p>
+                <RubyText>会話データの取得に時間がかかっています（{discussionCompletionReason}）。
                 受信待機中または relay 応答遅延の可能性があります。
-              </p>
+              </RubyText></p>
               <button
                 type="button"
                 className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
                 onClick={() => void reload()}
-              ><span className="ruby-text">再読み込み</span></button>
+              ><RubyText>再読み込み</RubyText></button>
             </div>
           ) : (
             <div
@@ -307,12 +308,12 @@ export default function PostApprovalPage() {
               role="status"
               aria-live="polite"
             >
-              <p className="ruby-text">会話が見つかりません。</p>
+              <p><RubyText>会話が見つかりません。</RubyText></p>
               <button
                 type="button"
                 className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
                 onClick={() => void reload()}
-              ><span className="ruby-text">再読み込み</span></button>
+              ><RubyText>再読み込み</RubyText></button>
             </div>
           )
         ) : (
@@ -338,10 +339,10 @@ export default function PostApprovalPage() {
                             <div className="flex-1">
                               {post.busStopTag && (
                                 <div className="mb-2">
-                                  <span className="badge badge-outline badge-md"><span className="ruby-text">{post.busStopTag}</span></span>
+                                  <span className="badge badge-outline badge-md"><RubyText>{post.busStopTag}</RubyText></span>
                                 </div>
                               )}
-                              <div className="prose prose-sm dark:prose-invert max-w-none ruby-text">
+                              <div className="prose prose-sm dark:prose-invert max-w-none">
                                 {post.content.split("\n").map((line, i) => (
                                   <p key={i} className="mb-1 last:mb-0">
                                     {line || "\u00A0"}
@@ -357,7 +358,7 @@ export default function PostApprovalPage() {
                                 approvingIds.has(post.id)
                               }
                               className="ml-4 btn text-base btn-primary gap-0 min-h-[44px] rounded-full dark:rounded-sm"
-                            ><span className="ruby-text">{approvingIds.has(post.id) ? "" : "承認"}</span></button>
+                            ><RubyText>{approvingIds.has(post.id) ? "" : "承認"}</RubyText></button>
                           </div>
                           {user.isLoggedIn && (
                             <DisabledReasonText
@@ -377,8 +378,8 @@ export default function PostApprovalPage() {
                 ) : (
                   <div className="card bg-base-100 shadow-sm border border-gray-200 dark:border-gray-700">
                     <div className="card-body">
-                      <div className="py-8 ruby-text">
-                        <BadgeCheck
+                      <div className="py-8">
+                        <RubyText><BadgeCheck
                           aria-label="承認待ちなし"
                           className="h-12 w-12 text-gray-400"
                         />
@@ -388,7 +389,7 @@ export default function PostApprovalPage() {
                         <p className="mt-2 text-base text-base-content">
                           新しい投稿が投稿されると、ここに表示されます。
                         </p>
-                      </div>
+                      </RubyText></div>
                     </div>
                   </div>
                 )}
@@ -409,10 +410,10 @@ export default function PostApprovalPage() {
                             <div className="flex-1">
                               {post.busStopTag && (
                                 <div className="mb-2">
-                                  <span className="badge badge-outline badge-md"><span className="ruby-text">{post.busStopTag}</span></span>
+                                  <span className="badge badge-outline badge-md"><RubyText>{post.busStopTag}</RubyText></span>
                                 </div>
                               )}
-                              <div className="prose prose-sm dark:prose-invert max-w-none ruby-text">
+                              <div className="prose prose-sm dark:prose-invert max-w-none">
                                 {post.content.split("\n").map((line, i) => (
                                   <p key={i} className="mb-1 last:mb-0">
                                     {line || "\u00A0"}
@@ -436,9 +437,9 @@ export default function PostApprovalPage() {
                                       revokingIds.has(post.id) || !revokeAllowed
                                     }
                                     className="btn text-base btn-warning gap-0 min-h-[44px] rounded-full dark:rounded-sm"
-                                  ><span className="ruby-text">{revokingIds.has(post.id)
+                                  ><RubyText>{revokingIds.has(post.id)
                                       ? ""
-                                      : "承認を撤回"}</span></button>
+                                      : "承認を撤回"}</RubyText></button>
                                 );
                               })()}
                             </div>
@@ -483,8 +484,8 @@ export default function PostApprovalPage() {
                 ) : (
                   <div className="card bg-base-100 shadow-sm border border-gray-200 dark:border-gray-700">
                     <div className="card-body">
-                      <div className="py-8 ruby-text">
-                        <BadgeCheck
+                      <div className="py-8">
+                        <RubyText><BadgeCheck
                           aria-label="承認済みなし"
                           className="h-12 w-12 text-gray-400"
                         />
@@ -494,7 +495,7 @@ export default function PostApprovalPage() {
                         <p className="mt-2 text-base text-base-content">
                           投稿が承認されると、ここに表示されます。
                         </p>
-                      </div>
+                      </RubyText></div>
                     </div>
                   </div>
                 )}

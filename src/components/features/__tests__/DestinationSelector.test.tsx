@@ -16,6 +16,31 @@ const TYPED_AT_HEAD = [
 ];
 const categories = [{ category: "公共施設", categoryId: "1302", locations: [{ id: "urn:uuid:00000000-0000-4000-8000-000000000301", name: location.address!, lat: location.lat, lng: location.lng }] }];
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
+function elementByBaseText(root: ParentNode, text: string): HTMLElement {
+  const match = [...root.querySelectorAll<HTMLElement>("*")].find(
+    (element) => baseText(element) === text,
+  );
+  if (match === undefined) {
+    throw new Error(`expected an element whose text is ${text}`);
+  }
+  return match;
+}
+
+function categorySummary(category: string): HTMLElement {
+  const summary = elementByBaseText(document.body, category).closest("summary");
+  if (!(summary instanceof HTMLElement)) {
+    throw new Error(`expected a summary for ${category}`);
+  }
+  return summary;
+}
+
 function Selector({ validationError }: { validationError?: string }) {
   const [selected, setSelected] = useState<Location | null>(null);
   return <DestinationSelector categories={categories} selectedLocation={selected} onDestinationSelected={setSelected} onEdit={() => setSelected(null)} validationError={validationError} />;
@@ -65,7 +90,10 @@ describe("DestinationSelector", () => {
     render(<Selector />);
     const group = screen.getByRole("group", { name: "目的地" });
     const form = screen.getByRole("textbox", { name: "目的地" }).closest("form")!;
-    const suggestions = screen.getByText("よく利用される施設から選択");
+    const suggestions = screen.getByRole("heading", {
+      level: 3,
+      name: "よく利用される施設から選択",
+    });
     expect(group).toContainElement(form);
     expect(group).toContainElement(suggestions);
     expect(form.compareDocumentPosition(suggestions) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
@@ -73,7 +101,7 @@ describe("DestinationSelector", () => {
 
   it("小見出しを本文より大きい18pxで表示する", () => {
     render(<Selector />);
-    fireEvent.click(screen.getByText("公共施設").closest("summary")!);
+    fireEvent.click(categorySummary("公共施設"));
 
     expect(screen.getByRole("heading", { level: 3, name: "名前で検索" })).toHaveClass("text-lg");
     expect(screen.getByRole("heading", { level: 3, name: "よく利用される施設から選択" })).toHaveClass("text-lg");
@@ -91,8 +119,8 @@ describe("DestinationSelector", () => {
     const candidateList = await within(group).findByRole("list", { name: "目的地の候補" });
     const options = within(candidateList).getAllByRole("button");
     expect(options).toHaveLength(2);
-    expect(options[0]).toHaveTextContent("千代田区役所");
-    expect(options[0]).toHaveTextContent("千代田区九段南一丁目2番");
+    expect(baseText(options[0])).toContain("千代田区役所");
+    expect(baseText(options[0])).toContain("千代田区九段南一丁目2番");
 
     fireEvent.click(options[0]);
 
@@ -113,7 +141,7 @@ describe("DestinationSelector", () => {
 
   it("注入された施設を選ぶと同じグループに確定しブラウザ取得しない", () => {
     render(<Selector />);
-    fireEvent.click(screen.getByText("公共施設").closest("summary")!);
+    fireEvent.click(categorySummary("公共施設"));
     fireEvent.click(screen.getByRole("button", { name: "千代田区役所" }));
     expect(within(screen.getByRole("group", { name: "目的地" })).getByTestId("selected-destination")).toHaveTextContent("千代田区役所");
     expect(mockFetch).not.toHaveBeenCalled();

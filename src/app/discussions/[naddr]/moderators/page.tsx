@@ -23,6 +23,7 @@ import {
 } from "@/lib/nostr/mnemonic-utils";
 import { logger } from "@/utils/logger";
 import { NpubDisplay } from "@/components/ui/NpubDisplay";
+import RubyText from "@/lib/ruby/RubyText";
 const config = getNostrServiceConfig();
 const service = createNostrService(config);
 const gateway = createDiscussionNdkGateway(config);
@@ -203,7 +204,7 @@ export default function ModeratorsPage() {
   if (isDetailLoading)
     return (
       <div role="status">
-        <p className="ruby-text">会話情報を読み込み中...</p>
+        <p><RubyText>会話情報を読み込み中...</RubyText></p>
       </div>
     );
   if (detail.state === "error") {
@@ -213,12 +214,12 @@ export default function ModeratorsPage() {
         role="status"
         aria-live="polite"
       >
-        <p className="ruby-text">{detail.error ?? "会話データの取得に失敗しました。"}</p>
+        <p><RubyText>{detail.error ?? "会話データの取得に失敗しました。"}</RubyText></p>
         <button
           type="button"
           className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
           onClick={() => void reload()}
-        ><span className="ruby-text">再読み込み</span></button>
+        ><RubyText>再読み込み</RubyText></button>
       </div>
     );
   }
@@ -236,16 +237,16 @@ export default function ModeratorsPage() {
         role="status"
         aria-live="polite"
       >
-        <p className="ruby-text">
-          {isPartial
+        <p>
+          <RubyText>{isPartial
             ? `会話データの取得に時間がかかっています（${completionReason}）。受信待機中または relay 応答遅延の可能性があります。`
             : "会話情報が見つかりませんでした。"}
-        </p>
+        </RubyText></p>
         <button
           type="button"
           className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
           onClick={() => void reload()}
-        ><span className="ruby-text">再読み込み</span></button>
+        ><RubyText>再読み込み</RubyText></button>
       </div>
     );
   }
@@ -269,29 +270,29 @@ export default function ModeratorsPage() {
           aria-live="polite"
           aria-label="モデレーター申請の取得は完了していません"
         >
-          <p className="ruby-text">
-            モデレーター申請の取得が完了していないため、申請がないとは断定できません。
-          </p>
+          <p>
+            <RubyText>モデレーター申請の取得が完了していないため、申請がないとは断定できません。
+          </RubyText></p>
         </div>
       ) : (
         <div role="status">
-          <p className="ruby-text">モデレーター申請を読み込み中...</p>
+          <p><RubyText>モデレーター申請を読み込み中...</RubyText></p>
         </div>
       )}
       {error && (
-        <p role="alert" className="text-base-content ruby-text">
-          {error}
-        </p>
+        <p role="alert" className="text-base-content">
+          <RubyText>{error}
+        </RubyText></p>
       )}
       {isCreator ? (
         <>
           <section className="card bg-base-100 shadow-sm border border-base-300">
             <div className="card-body space-y-4">
-              <h2 className="card-title inline gap-0"><span className="ruby-text">モデレーターを追加</span></h2>
+              <h2 className="card-title inline gap-0"><RubyText>モデレーターを追加</RubyText></h2>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                 <div className="flex-1">
                   <label className="label" htmlFor="direct-moderator">
-                    <span className="label-text font-medium"><span className="ruby-text">ユーザーID</span></span>
+                    <span className="label-text font-medium"><RubyText>ユーザーID</RubyText></span>
                   </label>
                   <div className="join w-full">
                     <input
@@ -311,7 +312,7 @@ export default function ModeratorsPage() {
                       className="btn text-base btn-primary gap-0 join-item h-11 min-h-[44px]"
                       onClick={addDirectModerator}
                       disabled={busy || !direct.trim()}
-                    ><span className="ruby-text">追加</span></button>
+                    ><RubyText>追加</RubyText></button>
                   </div>
                 </div>
               </div>
@@ -319,14 +320,14 @@ export default function ModeratorsPage() {
                 <p
                   id="direct-moderator-error"
                   role="alert"
-                  className="text-base text-base-content ruby-text"
+                  className="text-base text-base-content"
                 >
-                  {directError}
-                </p>
+                  <RubyText>{directError}
+                </RubyText></p>
               )}
               {directModerators.length > 0 && (
                 <div>
-                  <h3 className="label-text font-medium"><span className="ruby-text">追加予定のユーザー</span></h3>
+                  <h3 className="label-text font-medium"><RubyText>追加予定のユーザー</RubyText></h3>
                   <ul className="mt-2 space-y-2">
                     {directModerators.map((pubkey) => (
                       <li
@@ -334,11 +335,11 @@ export default function ModeratorsPage() {
                         className="flex min-w-0 items-center justify-between gap-3 rounded-lg bg-base-200 p-3"
                       >
                         <div className="min-w-0">
-                          <p className="font-medium break-words ruby-text">
-                            {formatBip39JapaneseMnemonicPreviewFromPubkey(
+                          <p className="font-medium break-words">
+                            <RubyText>{formatBip39JapaneseMnemonicPreviewFromPubkey(
                               pubkey,
                             )}
-                          </p>
+                          </RubyText></p>
                           <NpubDisplay pubkey={pubkey} />
                         </div>
                         <button
@@ -346,7 +347,7 @@ export default function ModeratorsPage() {
                           className="btn text-base btn-ghost gap-0 min-h-[44px] shrink-0 rounded-full dark:rounded-sm"
                           onClick={() => removeDirectModerator(pubkey)}
                           disabled={busy}
-                        ><span className="ruby-text">取り消す</span></button>
+                        ><RubyText>取り消す</RubyText></button>
                       </li>
                     ))}
                   </ul>
@@ -356,7 +357,7 @@ export default function ModeratorsPage() {
           </section>
           <section className="card bg-base-100 shadow-sm border border-base-300">
             <div className="card-body space-y-4">
-              <h2 className="card-title inline gap-0"><span className="ruby-text">モデレーターの変更を確定</span></h2>
+              <h2 className="card-title inline gap-0"><RubyText>モデレーターの変更を確定</RubyText></h2>
               <button
                 className="btn text-base btn-primary gap-0 min-h-[44px] rounded-full dark:rounded-sm self-start"
                 onClick={confirm}
@@ -364,7 +365,7 @@ export default function ModeratorsPage() {
                   busy ||
                   (!approved.size && !removed.size && !directModerators.length)
                 }
-              ><span className="ruby-text">変更を確定</span></button>
+              ><RubyText>変更を確定</RubyText></button>
             </div>
           </section>
         </>
@@ -374,31 +375,31 @@ export default function ModeratorsPage() {
           className="card border border-base-300 bg-base-100"
         >
           <div className="card-body space-y-3">
-            <p className="ruby-text">
-              モデレーターに申請するにはログインが必要です。
-            </p>
+            <p>
+              <RubyText>モデレーターに申請するにはログインが必要です。
+            </RubyText></p>
             <button
               className="btn text-base btn-primary gap-0 min-h-[44px] rounded-full dark:rounded-sm self-start sm:ml-0"
               onClick={() =>
                 router.push(buildLoginRoute(`/discussions/${naddrParam}/moderators`))
               }
-            ><span className="ruby-text">ログイン</span></button>
+            ><RubyText>ログイン</RubyText></button>
           </div>
         </section>
       ) : isPending ? (
-        <p className="ruby-text">あなたはモデレーターに申請中です。</p>
+        <p><RubyText>あなたはモデレーターに申請中です。</RubyText></p>
       ) : isModerator ? (
-        <p className="ruby-text">あなたはこの会話のモデレーターです。</p>
+        <p><RubyText>あなたはこの会話のモデレーターです。</RubyText></p>
       ) : (
         <section
           id="become-moderator"
           className="card border border-base-300 bg-base-100"
         >
           <div className="card-body space-y-3">
-            <h2 className="card-title inline ruby-text gap-0">
-              <span className="label-text">モデレーターになる</span>
-            </h2>
-            <p className="text-base ruby-text">投稿の承認を行う場合、会話作成者にモデレーターになりたい旨を申請してください。</p>
+            <h2 className="card-title inline gap-0">
+              <RubyText><span className="label-text">モデレーターになる</span>
+            </RubyText></h2>
+            <p className="text-base"><RubyText>投稿の承認を行う場合、会話作成者にモデレーターになりたい旨を申請してください。</RubyText></p>
             <textarea
               id="reason"
               className="textarea w-full"
@@ -411,7 +412,7 @@ export default function ModeratorsPage() {
               className="btn text-base btn-primary gap-0 min-h-[44px] rounded-full dark:rounded-sm self-start"
               onClick={request}
               disabled={busy}
-            ><span className="ruby-text">申請する</span></button>
+            ><RubyText>申請する</RubyText></button>
           </div>
         </section>
       )}

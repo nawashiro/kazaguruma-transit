@@ -16,6 +16,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { buildKoFiPageUrl } from "@/lib/config/ko-fi-config";
+import RubyText from "@/lib/ruby/RubyText";
 interface SidebarProps {
   toggleSidebar: () => void;
   koFiUsername: string | null;
@@ -35,25 +36,25 @@ export default function Sidebar({
           <details open>
             <summary className="group font-semibold">
               <Rocket className="h-6 w-6" aria-hidden="true" />
-              <span className="ruby-text">使う</span>
+              <RubyText>使う</RubyText>
             </summary>
             <ul className="menu w-full ">
               <li>
                 <Link href="/" onClick={toggleSidebar}>
                   <House className="h-6 w-6" aria-hidden="true" />
-                  <span className="ruby-text">ホーム</span>
+                  <RubyText>ホーム</RubyText>
                 </Link>
               </li>
               <li>
                 <Link href="/locations" onClick={toggleSidebar}>
                   <MapPin className="h-6 w-6" aria-hidden="true" />
-                  <span className="ruby-text">場所をさがす</span>
+                  <RubyText>場所をさがす</RubyText>
                 </Link>
               </li>
               <li>
                 <Link href="/discussions" onClick={toggleSidebar}>
                   <MessageCircle className="h-6 w-6" aria-hidden="true" />
-                  <span className="ruby-text">意見交換</span>
+                  <RubyText>意見交換</RubyText>
                 </Link>
               </li>
             </ul>
@@ -63,7 +64,7 @@ export default function Sidebar({
           <details open>
             <summary className="group font-semibold whitespace-nowrap">
               <Info className="h-6 w-6" aria-hidden="true" />
-              <span className="ruby-text">使い方やサイト情報</span>
+              <RubyText>使い方やサイト情報</RubyText>
             </summary>
             <ul className="menu w-full ">
               <li>
@@ -72,31 +73,27 @@ export default function Sidebar({
                   onClick={toggleSidebar}
                 >
                   <CircleHelp className="h-6 w-6" aria-hidden="true" />
-                  <span className="ruby-text">
-                    はじめての
-                    <ruby>
-                      方<rt>かた</rt>
-                    </ruby>
-                    へ
-                  </span>
+                  <RubyText>
+                    <span>はじめての<ruby>方<rt aria-hidden="true">かた</rt></ruby>へ</span>
+                  </RubyText>
                 </Link>
               </li>
               <li>
                 <Link href="/usage" onClick={toggleSidebar}>
                   <BookOpen className="h-6 w-6" aria-hidden="true" />
-                  <span className="ruby-text">サイトの使い方</span>
+                  <RubyText>サイトの使い方</RubyText>
                 </Link>
               </li>
               <li>
                 <Link href="/award" onClick={toggleSidebar}>
                   <Trophy className="h-6 w-6" aria-hidden="true" />
-                  <span className="ruby-text">受賞について</span>
+                  <RubyText>受賞について</RubyText>
                 </Link>
               </li>
               <li>
                 <Link href="/license" onClick={toggleSidebar}>
                   <FileText className="h-6 w-6" aria-hidden="true" />
-                  <span className="ruby-text">ライセンス</span>
+                  <RubyText>ライセンス</RubyText>
                 </Link>
               </li>
               <li>
@@ -106,7 +103,7 @@ export default function Sidebar({
                   rel="noopener noreferrer"
                 >
                   <RefreshCw className="h-6 w-6" aria-hidden="true" />
-                  <span className="ruby-text">更新情報</span>
+                  <RubyText>更新情報</RubyText>
                 </a>
               </li>
             </ul>
@@ -117,7 +114,7 @@ export default function Sidebar({
             <li>
               <Link href="/settings" onClick={toggleSidebar}>
                 <Settings className="h-6 w-6" aria-hidden="true" />
-                <span className="ruby-text">設定</span>
+                <RubyText>設定</RubyText>
               </Link>
             </li>
             {koFiUsername && (
@@ -129,7 +126,7 @@ export default function Sidebar({
                   onClick={toggleSidebar}
                 >
                   <Heart className="h-6 w-6 text-error" aria-hidden="true" />
-                  <span className="ruby-text">開発者を支援する</span>
+                  <RubyText>開発者を支援する</RubyText>
                 </a>
               </li>
             )}

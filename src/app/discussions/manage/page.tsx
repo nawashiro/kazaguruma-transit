@@ -22,6 +22,7 @@ import { resolveDiscussionReferences } from "@/lib/discussion/discussion-referen
 import type { Discussion, DiscussionPost, PostApproval } from "@/types/discussion";
 import { logger } from "@/utils/logger";
 import { useDiscussionManagement } from "@/components/discussion/DiscussionManagementProvider";
+import RubyText from "@/lib/ruby/RubyText";
 
 const nostrServiceConfig = getNostrServiceConfig();
 const nostrService = createNostrService(nostrServiceConfig);
@@ -97,14 +98,14 @@ export default function DiscussionManagePage() {
                 href={`/discussions/${naddr}`}
                 className="block hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg p-3 -m-3 transition-colors"
               >
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2 ruby-text">
-                  {referencedDiscussion.title}
-                </h3>
-                <p className="text-base text-base-content mb-2 ruby-text">
-                  {referencedDiscussion.description.length > 100
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">
+                  <RubyText>{referencedDiscussion.title}
+                </RubyText></h3>
+                <p className="text-base text-base-content mb-2">
+                  <RubyText>{referencedDiscussion.description.length > 100
                     ? `${referencedDiscussion.description.slice(0, 100)}...`
                     : referencedDiscussion.description}
-                </p>
+                </RubyText></p>
                 <div className="flex justify-between items-center">
                   <div className="text-base-content">
                     <time
@@ -115,7 +116,7 @@ export default function DiscussionManagePage() {
                       {formatRelativeTime(referencedDiscussion.createdAt)}
                     </time>
                   </div>
-                  <span className="badge badge-outline badge-md"><span className="ruby-text">{referencedDiscussion.moderators.length + 1} モデレーター</span></span>
+                  <span className="badge badge-outline badge-md"><RubyText>{referencedDiscussion.moderators.length + 1} モデレーター</RubyText></span>
                 </div>
               </Link>
             </div>
@@ -207,14 +208,14 @@ export default function DiscussionManagePage() {
           role="status"
           aria-live="polite"
         >
-          <p className="ruby-text">
-            {loadError ?? "掲載一覧の会話情報が見つかりませんでした。"}
-          </p>
+          <p>
+            <RubyText>{loadError ?? "掲載一覧の会話情報が見つかりませんでした。"}
+          </RubyText></p>
           <button
             type="button"
             className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
             onClick={() => void reloadManagement()}
-          ><span className="ruby-text">再読み込み</span></button>
+          ><RubyText>再読み込み</RubyText></button>
         </div>
       </div>
     );
@@ -238,8 +239,8 @@ export default function DiscussionManagePage() {
           className="tabs tabs-box mb-6 w-full overflow-x-auto"
           aria-hidden="true"
         >
-          <span className="tab tab-active min-h-[44px] px-4"><span className="ruby-text">承認待ち</span></span>
-          <span className="tab min-h-[44px] px-4"><span className="ruby-text">承認済み</span></span>
+          <span className="tab tab-active min-h-[44px] px-4"><RubyText>承認待ち</RubyText></span>
+          <span className="tab min-h-[44px] px-4"><RubyText>承認済み</RubyText></span>
         </div>
         <div className="animate-pulse space-y-4" aria-hidden="true">
           {[...Array(3)].map((_, i) => (
@@ -258,12 +259,12 @@ export default function DiscussionManagePage() {
           role="status"
           aria-live="polite"
         >
-          <p className="ruby-text">掲載一覧の会話情報が見つかりませんでした。</p>
+          <p><RubyText>掲載一覧の会話情報が見つかりませんでした。</RubyText></p>
           <button
             type="button"
             className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
             onClick={() => void reloadManagement()}
-          ><span className="ruby-text">再読み込み</span></button>
+          ><RubyText>再読み込み</RubyText></button>
         </div>
       </div>
     );
@@ -277,14 +278,14 @@ export default function DiscussionManagePage() {
           role="status"
           aria-live="polite"
         >
-          <p className="ruby-text">
-            掲載依頼一覧を完全に取得できませんでした。再読み込みしてください。
-          </p>
+          <p>
+            <RubyText>掲載依頼一覧を完全に取得できませんでした。再読み込みしてください。
+          </RubyText></p>
           <button
             type="button"
             className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
             onClick={() => void reloadManagement()}
-          ><span className="ruby-text">再読み込み</span></button>
+          ><RubyText>再読み込み</RubyText></button>
         </div>
       </div>
     );
@@ -322,15 +323,15 @@ export default function DiscussionManagePage() {
                 className="h-6 w-6 shrink-0 text-info"
                 aria-hidden="true"
               />
-              <p className="ruby-text">
-                掲載依頼を承認するにはモデレーターになる必要があります。
+              <p>
+                <RubyText>掲載依頼を承認するにはモデレーターになる必要があります。
                 <Link
                   href="/discussions/moderator#become-moderator"
                   className="link"
                 >
                   モデレーターになる
                 </Link>
-              </p>
+              </RubyText></p>
             </div>
           </div>
         </div>
@@ -353,10 +354,10 @@ export default function DiscussionManagePage() {
           <section aria-labelledby="pending-posts-heading">
             <h2
               id="pending-posts-heading"
-              className="text-xl font-semibold mb-4 ruby-text"
+              className="text-xl font-semibold mb-4"
             >
-              承認待ち投稿
-            </h2>
+              <RubyText>承認待ち投稿
+            </RubyText></h2>
 
             {pendingPosts.length > 0 ? (
               <div className="space-y-4">
@@ -378,7 +379,7 @@ export default function DiscussionManagePage() {
                             approvingIds.has(post.id)
                           }
                           className="ml-4 btn text-base btn-primary gap-0 rounded-full dark:rounded-sm"
-                        ><span className="ruby-text">{approvingIds.has(post.id) ? "" : "承認"}</span></button>
+                        ><RubyText>{approvingIds.has(post.id) ? "" : "承認"}</RubyText></button>
                       </div>
                     </div>
                   </div>
@@ -409,10 +410,10 @@ export default function DiscussionManagePage() {
           <section aria-labelledby="approved-posts-heading">
             <h2
               id="approved-posts-heading"
-              className="text-xl font-semibold mb-4 ruby-text"
+              className="text-xl font-semibold mb-4"
             >
-              承認済み投稿
-            </h2>
+              <RubyText>承認済み投稿
+            </RubyText></h2>
 
             {approvedPosts.length > 0 ? (
               <div className="space-y-4">
@@ -436,7 +437,7 @@ export default function DiscussionManagePage() {
                                 revokingIds.has(post.id)
                               }
                               className="btn text-base btn-warning gap-0 min-h-[44px] rounded-full dark:rounded-sm"
-                            ><span className="ruby-text">{revokingIds.has(post.id) ? "" : "承認を撤回"}</span></button>
+                            ><RubyText>{revokingIds.has(post.id) ? "" : "承認を撤回"}</RubyText></button>
                           )}
                         </div>
                       </div>

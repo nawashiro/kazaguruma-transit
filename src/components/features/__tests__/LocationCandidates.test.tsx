@@ -2,6 +2,19 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import LocationCandidates from "../LocationCandidates";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
+function badgeLabels(root: Element): string[] {
+  return [...root.querySelectorAll<HTMLElement>(".badge")].map((badge) =>
+    baseText(badge),
+  );
+}
+
 const candidates = [
   { name: "神田駅", address: "千代田区鍛冶町二丁目6番", lat: 35.68, lng: 139.76, kind: "station" },
   { name: "千代田区役所", address: "千代田区九段南一丁目2番", lat: 35.694, lng: 139.753, kind: "public" },
@@ -33,17 +46,40 @@ describe("LocationCandidates", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
-  it("候補の名前と住所にルビを付け、候補ボタン全体は対象にしない", () => {
+  it("候補の名前と住所にルビを付けない", () => {
     render(<LocationCandidates candidates={candidates} label="目的地" onSelect={jest.fn()} />);
 
     const button = screen.getByRole("button", { name: /千代田区役所/ });
-    expect(button).not.toHaveClass("ruby-text");
-    expect(
-      within(button).getByText("千代田区役所", { selector: "span" }),
-    ).toHaveClass("ruby-text");
-    expect(
-      within(button).getByText("千代田区九段南一丁目2番", { selector: "span" }),
-    ).toHaveClass("ruby-text");
+    const name = button.querySelector<HTMLElement>(".font-bold");
+    const address = name?.nextElementSibling ?? null;
+    expect(baseText(name)).toBe("千代田区役所");
+    expect(name?.querySelector("ruby")).toBeNull();
+    expect(baseText(address)).toBe("千代田区九段南一丁目2番");
+    expect(address?.querySelector("ruby")).toBeNull();
+  });
+
+  it("住所を名前とする候補にもルビを付けない", () => {
+    render(
+      <LocationCandidates
+        candidates={[
+          {
+            name: "千代田区神田錦町三丁目10番",
+            address: "千代田区神田錦町三丁目10番",
+            lat: 35.69,
+            lng: 139.76,
+            kind: "address",
+          },
+        ]}
+        label="目的地"
+        onSelect={jest.fn()}
+      />,
+    );
+
+    const button = screen.getByRole("button", { name: /千代田区神田錦町三丁目10番/ });
+    const name = button.querySelector<HTMLElement>(".font-bold");
+    expect(baseText(name)).toBe("千代田区神田錦町三丁目10番");
+    expect(name?.querySelector("ruby")).toBeNull();
+    expect(button.querySelector("ruby")).toBeNull();
   });
 
   it("各候補をポインターで押せる場所として示す", () => {
@@ -79,8 +115,7 @@ describe("LocationCandidates", () => {
 
     const list = screen.getByRole("list", { name: "目的地の候補" });
     expect(within(list).queryByText(/\d+m$/)).not.toBeInTheDocument();
-    expect(within(list).getByText("バス停から遠い")).toBeInTheDocument();
-    expect(within(list).queryAllByText("バス停から遠い")).toHaveLength(1);
+    expect(badgeLabels(list)).toEqual(["バス停から遠い"]);
   });
 
   it("750mを超える候補もボタンとして残し、押しても確定しない", () => {
@@ -119,11 +154,14 @@ describe("LocationCandidates", () => {
     );
 
     const button = screen.getByRole("button", { name: /千代田区役所/ });
-    expect(button).toHaveAccessibleName("千代田区役所 千代田区九段南一丁目2番");
+    expect(button).toHaveAccessibleName(/千代田区役所\s*千代田区九段南一丁目2番/u);
     expect(button).toHaveAccessibleDescription(
       "バス停から遠すぎるため、この地点は選べません。",
     );
-    expect(within(button).getByText("バス停から遠すぎ").closest("[aria-hidden]")).not.toBeNull();
+    const warning = [...button.querySelectorAll<HTMLElement>(".badge")].find(
+      (badge) => baseText(badge) === "バス停から遠すぎ",
+    );
+    expect(warning?.closest("[aria-hidden]")).not.toBeNull();
   });
 
   it("徒歩距離の段階を丸・三角・バツの形で示し、色に頼らせない", () => {

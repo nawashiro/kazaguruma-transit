@@ -1,5 +1,6 @@
 import NoticeCard from "@/components/ui/NoticeCard";
 import { SlopeWarning, StepsWarning } from "./WalkDistance";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface DirectWalkNoticeProps {
   /** 徒歩の所要時間（分）。 */
@@ -28,8 +29,8 @@ export default function DirectWalkNotice({
   return (
     <NoticeCard headingId="direct-walk-heading" title="徒歩のご提案">
       <div className="flex flex-col gap-2 text-base">
-        <p className="ruby-text">{`目的地まで徒歩で約${walkMinutes}分・約${Math.round(walkMeters)}mです。`}</p>
-        <p className="ruby-text">バスを待つより早く着くかもしれません。</p>
+        <p><RubyText>{`目的地まで徒歩で約${walkMinutes}分・約${Math.round(walkMeters)}mです。`}</RubyText></p>
+        <p><RubyText>バスを待つより早く着くかもしれません。</RubyText></p>
         {hasSteps === true && (
           <p className="flex items-center gap-2">
             <StepsWarning containsSteps={hasSteps} />
@@ -41,13 +42,13 @@ export default function DirectWalkNotice({
           </p>
         )}
         <a
-          className="link w-fit ruby-text"
+          className="link w-fit"
           href={href}
           target="_blank"
           rel="noopener noreferrer"
         >
-          徒歩の経路をGoogleマップで開く
-        </a>
+          <RubyText>徒歩の経路をGoogleマップで開く
+        </RubyText></a>
       </div>
     </NoticeCard>
   );

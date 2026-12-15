@@ -27,6 +27,7 @@ import type { Discussion } from "@/types/discussion";
 import { createDiscussionReadPlan } from "@/lib/discussion/discussion-read-plan";
 import { executeNostrRead } from "@/lib/nostr/nostr-read-executor";
 import { logger } from "@/utils/logger";
+import RubyText from "@/lib/ruby/RubyText";
 
 const nostrServiceConfig = getNostrServiceConfig();
 const discussionReadStrategy = getDiscussionReadStrategyConfig();
@@ -150,7 +151,7 @@ export default function SettingsPage() {
       <div>
         <div className="card bg-base-100 shadow-sm border border-gray-200 dark:border-gray-700">
           <div className="card-body">
-            <h2 className="card-title inline mb-4 gap-0"><span className="ruby-text">アカウント情報</span></h2>
+            <h2 className="card-title inline mb-4 gap-0"><RubyText>アカウント情報</RubyText></h2>
 
             {user.isLoggedIn ? (
               <div className="space-y-6">
@@ -159,7 +160,7 @@ export default function SettingsPage() {
                 {user.profile?.about && (
                   <div>
                     <label className="label">
-                      <span className="label-text font-medium"><span className="ruby-text">自己紹介</span></span>
+                      <span className="label-text font-medium"><RubyText>自己紹介</RubyText></span>
                     </label>
                     <div className="p-3 bg-gray-50 dark:bg-gray-700 rounded-lg">
                       <span className="text-base">{user.profile.about}</span>
@@ -180,7 +181,7 @@ export default function SettingsPage() {
                     ) : (
                       <>
                         <LogOut className="w-4 h-4" aria-hidden="true" />
-                        <span className="ruby-text">ログアウト</span>
+                        <RubyText>ログアウト</RubyText>
                       </>
                     )}
                   </button>
@@ -189,9 +190,9 @@ export default function SettingsPage() {
             ) : (
               <div>
                 <div className="mb-6">
-                  <h3 className="font-medium text-gray-900 dark:text-gray-100 mb-2 ruby-text">
-                    ログインしていません
-                  </h3>
+                  <h3 className="font-medium text-gray-900 dark:text-gray-100 mb-2">
+                    <RubyText>ログインしていません
+                  </RubyText></h3>
                 </div>
 
                 {error && (
@@ -205,11 +206,11 @@ export default function SettingsPage() {
                   <Link
                     href={buildLoginRoute("/settings")}
                     className="btn btn-primary gap-0 min-h-[44px] min-w-[44px] rounded-full dark:rounded-sm leading-relaxed font-medium inline-flex items-center justify-center whitespace-nowrap text-base"
-                  ><span className="ruby-text">ログイン</span></Link>
+                  ><RubyText>ログイン</RubyText></Link>
                   <Link
                     href={buildSignupRoute("/settings")}
                     className="btn btn-primary gap-0 min-h-[44px] min-w-[44px] rounded-full dark:rounded-sm leading-relaxed font-medium inline-flex items-center justify-center whitespace-nowrap text-base"
-                  ><span className="ruby-text">アカウント作成</span></Link>
+                  ><RubyText>アカウント作成</RubyText></Link>
                 </div>
               </div>
             )}
@@ -221,7 +222,7 @@ export default function SettingsPage() {
           <div className="mt-8">
             <div className="card bg-base-100 shadow-sm border border-gray-200 dark:border-gray-700">
               <div className="card-body">
-                <h2 className="card-title inline mb-4 gap-0"><span className="ruby-text">あなたが作った会話の一覧</span></h2>
+                <h2 className="card-title inline mb-4 gap-0"><RubyText>あなたが作った会話の一覧</RubyText></h2>
 
                 {isLoadingDiscussions ? (
                   <div className="animate-pulse space-y-4">
@@ -245,13 +246,13 @@ export default function SettingsPage() {
                             <div className="flex-1">
                               <Link
                                 href={`/discussions/${naddr}`}
-                                className="text-lg font-semibold dark:text-blue-400 dark:hover:text-blue-300 ruby-text"
+                                className="text-lg font-semibold dark:text-blue-400 dark:hover:text-blue-300"
                               >
-                                {discussion.title}
-                              </Link>
-                              <p className="text-base text-base-content mt-1 ruby-text">
-                                {truncateDiscussionDescription(discussion.description)}
-                              </p>
+                                <RubyText>{discussion.title}
+                              </RubyText></Link>
+                              <p className="text-base text-base-content mt-1">
+                                <RubyText>{truncateDiscussionDescription(discussion.description)}
+                              </RubyText></p>
                               <p className="text-base-content mt-2">
                                 {formatRelativeTime(discussion.createdAt)}
                               </p>
@@ -265,30 +266,30 @@ export default function SettingsPage() {
                   discussionsCompletionReason === "hard-timeout" ||
                   discussionsCompletionReason === "cancelled" ? (
                   <div className="alert alert-warning alert-soft text-base-content!" role="status" aria-live="polite">
-                    <p className="ruby-text">
-                      会話データの取得に時間がかかっています（{discussionsCompletionReason}）。
-                    </p>
+                    <p>
+                      <RubyText>会話データの取得に時間がかかっています（{discussionsCompletionReason}）。
+                    </RubyText></p>
                     <button
                       type="button"
                       className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
                       onClick={() => {
                         void loadDiscussions();
                       }}
-                    ><span className="ruby-text">再読み込み</span></button>
+                    ><RubyText>再読み込み</RubyText></button>
                   </div>
                 ) : (
                   <div className="py-8">
                     <FileText className="h-12 w-12 text-gray-400 mb-4" aria-hidden="true" />
-                    <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-2 ruby-text">
-                      まだ会話を作成していません
-                    </h3>
-                    <p className="text-base-content mb-4 ruby-text">
-                      新しい会話を作成して、地域の話題について話し合いましょう。
-                    </p>
+                    <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-2">
+                      <RubyText>まだ会話を作成していません
+                    </RubyText></h3>
+                    <p className="text-base-content mb-4">
+                      <RubyText>新しい会話を作成して、地域の話題について話し合いましょう。
+                    </RubyText></p>
                     <Link
                       href="/discussions/create"
                       className="btn text-base btn-primary gap-0 rounded-full dark:rounded-sm"
-                    ><span className="ruby-text">会話を作成する</span></Link>
+                    ><RubyText>会話を作成する</RubyText></Link>
                   </div>
                 )}
               </div>
@@ -299,9 +300,9 @@ export default function SettingsPage() {
         <div className="mt-8">
           <div className="card bg-base-100 shadow-sm border border-gray-200 dark:border-gray-700">
             <div className="card-body">
-              <h2 className="card-title inline mb-2 gap-0"><span className="ruby-text">プライバシー</span></h2>
-                <ul className="space-y-1 list-disc list-inside ruby-text">
-                    <li>
+              <h2 className="card-title inline mb-2 gap-0"><RubyText>プライバシー</RubyText></h2>
+                <ul className="space-y-1 list-disc list-inside">
+                    <RubyText><li>
                       あなたの投稿と評価はNostrプロトコルを通じて分散保存されます
                     </li>
                     <li>
@@ -309,7 +310,7 @@ export default function SettingsPage() {
                     </li>
                     <li>運営者はあなたの認証情報にアクセスできません</li>
                     <li>投稿は削除できない場合があります</li>
-                  </ul>
+                  </RubyText></ul>
                 </div>
               </div>
             </div>

@@ -143,6 +143,13 @@ const actualUseBusStopModeration = jest.requireActual<
   typeof import("../useBusStopModeration")
 >("../useBusStopModeration").useBusStopModeration;
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 describe("BusStopDiscussion streaming", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -176,11 +183,13 @@ describe("BusStopDiscussion streaming", () => {
   });
 
   it("does not show the provisional approval warning when no post is associated with a stop", async () => {
-    const { queryByText } = render(<BusStopDiscussion busStops={["A"]} />);
+    render(<BusStopDiscussion busStops={["A"]} />);
 
     await waitFor(() => {
       expect(serviceMock.getEventsWithCompletion).toHaveBeenCalledTimes(1);
-      expect(queryByText("承認情報を確認中です。表示内容は暫定です。")).not.toBeInTheDocument();
+      expect(baseText(document.body)).not.toContain(
+        "承認情報を確認中です。表示内容は暫定です。",
+      );
     });
   });
 
@@ -196,7 +205,7 @@ describe("BusStopDiscussion streaming", () => {
     render(<BusStopDiscussion busStops={["A"]} />);
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(error);
+    expect(baseText(alert)).toContain(error);
     expect(alert).toHaveClass(
       "alert",
       "alert-error",
@@ -209,7 +218,7 @@ describe("BusStopDiscussion streaming", () => {
     render(<BusStopDiscussion busStops={["A"]} />);
 
     await waitFor(() =>
-      expect(screen.queryByText("会話データを読み込み中...")).not.toBeInTheDocument(),
+      expect(baseText(document.body)).not.toContain("会話データを読み込み中..."),
     );
     expect(screen.getByRole("textbox", { name: /投稿内容/ })).toHaveAttribute(
       "maxLength",
@@ -221,12 +230,12 @@ describe("BusStopDiscussion streaming", () => {
     render(<BusStopDiscussion busStops={["A"]} />);
 
     await waitFor(() =>
-      expect(screen.queryByText("会話データを読み込み中...")).not.toBeInTheDocument(),
+      expect(baseText(document.body)).not.toContain("会話データを読み込み中..."),
     );
     const textarea = screen.getByRole("textbox", { name: /投稿内容/ });
     fireEvent.change(textarea, { target: { value: "a".repeat(1000) } });
 
-    expect(screen.getByText("1000/1000文字")).toBeInTheDocument();
+    expect(baseText(document.body)).toContain("1000/1000文字");
   });
 
   it("restores bus-stop post content and tag from the bus-stop-scoped draft", async () => {

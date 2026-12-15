@@ -4,6 +4,13 @@ import ModeratorsPage from "../page";
 import type { DiscussionDetailModel } from "@/components/discussion/DiscussionDetailProvider";
 import type { NostrEventDTO } from "@/lib/nostr/discussion-ndk-gateway";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 const createDiscussion = () => ({
   id: "34550:creator:topic",
   dTag: "topic",
@@ -235,10 +242,12 @@ describe("ModeratorsPage direct moderator management", () => {
 
     render(<ModeratorsPage />);
 
-    expect(screen.getByText("会話情報を読み込み中...")).toBeInTheDocument();
+    const statuses = screen.getAllByRole("status");
+    expect(statuses).toHaveLength(1);
+    expect(baseText(statuses[0])).toBe("会話情報を読み込み中...");
     expect(
-      screen.queryByText(/会話データの取得に時間がかかっています/),
-    ).not.toBeInTheDocument();
+      baseText(document.body),
+    ).not.toContain("会話データの取得に時間がかかっています");
     expect(screen.queryByText("会話情報が見つかりませんでした。")).not.toBeInTheDocument();
     expect(screen.queryByText("申請中のユーザーはいません。")).not.toBeInTheDocument();
     expect(
@@ -272,7 +281,7 @@ describe("ModeratorsPage direct moderator management", () => {
     expect(discussionReadExecutorMock.executeNostrRead).not.toHaveBeenCalled();
   });
 
-  it("keeps Rubyful mutations inside the removable loading text", () => {
+  it("keeps the loading text ruby inside the removable status text", () => {
     mockUseDiscussionDetail.mockReturnValue(
       createDetailModel({
         state: "loading",
@@ -284,10 +293,10 @@ describe("ModeratorsPage direct moderator management", () => {
     render(<ModeratorsPage />);
 
     const loadingStatus = screen.getByRole("status");
-    expect(loadingStatus).not.toHaveClass("ruby-text");
-    expect(screen.getByText("会話情報を読み込み中...")).toHaveClass(
-      "ruby-text",
-    );
+    const loadingText = loadingStatus.querySelector("p");
+    expect(baseText(loadingText)).toBe("会話情報を読み込み中...");
+    expect(loadingText?.querySelector("ruby")).not.toBeNull();
+    expect(loadingStatus.querySelector(":scope > ruby")).toBeNull();
   });
 
   it("shows incomplete discussion retrieval as partial instead of not found", () => {
@@ -310,7 +319,7 @@ describe("ModeratorsPage direct moderator management", () => {
       "text-base-content!",
     );
     expect(partialStatus).toHaveAttribute("aria-live", "polite");
-    expect(partialStatus).toHaveTextContent(
+    expect(baseText(partialStatus)).toContain(
       "会話データの取得に時間がかかっています",
     );
     expect(screen.getByRole("button", { name: "再読み込み" })).toBeInTheDocument();
@@ -333,7 +342,7 @@ describe("ModeratorsPage direct moderator management", () => {
     render(<ModeratorsPage />);
 
     const errorStatus = screen.getByRole("status");
-    expect(errorStatus).toHaveTextContent("詳細データの取得に失敗しました。");
+    expect(baseText(errorStatus)).toContain("詳細データの取得に失敗しました。");
     expect(errorStatus).toHaveAttribute("aria-live", "polite");
     fireEvent.click(screen.getByRole("button", { name: "再読み込み" }));
     expect(mockReload).toHaveBeenCalledTimes(1);
@@ -351,7 +360,7 @@ describe("ModeratorsPage direct moderator management", () => {
 
     render(<ModeratorsPage />);
 
-    expect(screen.queryByText("会話情報を読み込み中...")).not.toBeInTheDocument();
+    expect(baseText(document.body)).not.toContain("会話情報を読み込み中...");
     const notFoundStatus = screen.getByRole("status");
     expect(notFoundStatus).toHaveAttribute("aria-live", "polite");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -361,7 +370,7 @@ describe("ModeratorsPage direct moderator management", () => {
       "alert-soft",
       "text-base-content!",
     );
-    expect(notFoundStatus).toHaveTextContent(
+    expect(baseText(notFoundStatus)).toContain(
       "会話情報が見つかりませんでした。",
     );
     fireEvent.click(screen.getByRole("button", { name: "再読み込み" }));
@@ -390,7 +399,9 @@ describe("ModeratorsPage direct moderator management", () => {
     fireEvent.change(input, { target: { value: "npub1second" } });
     fireEvent.click(addButton);
 
-    expect(screen.getByText("追加予定のユーザー")).toBeVisible();
+    expect(
+      screen.getByRole("heading", { level: 3, name: "追加予定のユーザー" }),
+    ).toBeVisible();
     expect(screen.getByText("npub1firs…")).toBeVisible();
     expect(screen.getByText("npub1seco…")).toBeVisible();
     expect(screen.getAllByRole("button", { name: "取り消す" })).toHaveLength(2);
@@ -430,7 +441,7 @@ describe("ModeratorsPage direct moderator management", () => {
 
     const error = screen.getByRole("alert");
     expect(error).toBeVisible();
-    expect(error).toHaveTextContent("そのユーザーはすでに追加予定です。");
+    expect(baseText(error)).toContain("そのユーザーはすでに追加予定です。");
     expect(error).toHaveClass("text-base-content");
     expect(input).toHaveAttribute("aria-describedby", "direct-moderator-error");
     expect(input).toHaveAttribute("aria-invalid", "true");
@@ -483,7 +494,7 @@ describe("ModeratorsPage direct moderator management", () => {
     fireEvent.click(await screen.findByRole("button", { name: "許可を選択" }));
     fireEvent.click(screen.getByRole("button", { name: "変更を確定" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(baseText(await screen.findByRole("alert"))).toContain(
       "モデレーター変更の確定に失敗しました。",
     );
     expect(mockReload).not.toHaveBeenCalled();
@@ -516,7 +527,7 @@ describe("ModeratorsPage direct moderator management", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "申請する" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(baseText(await screen.findByRole("alert"))).toContain(
       "モデレーター申請の送信に失敗しました。",
     );
   });

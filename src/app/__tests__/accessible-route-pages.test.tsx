@@ -202,9 +202,9 @@ describe("専用ページの共通 semantic/a11y 契約", () => {
     const view = await renderLocationDetail(primaryLocation.id);
 
     assertSingleProductionMainAndHeading(view.container);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      primaryLocation.name,
-    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: primaryLocation.name }),
+    ).toBeInTheDocument();
     const destinationLink = screen.getByRole("link", { name: "ここへ行く" });
     expect(destinationLink.tagName).toBe("A");
     expect(destinationLink.getAttribute("href")?.trim()).toBeTruthy();

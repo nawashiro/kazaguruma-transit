@@ -12,6 +12,13 @@ import type {
 } from "@/types/discussion";
 import type { DiscussionDetailModel } from "@/components/discussion/DiscussionDetailProvider";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 const mockUseDiscussionMeta = jest.fn();
 const mockUseDiscussionDetail = jest.fn();
 const mockRouterPush = jest.fn();
@@ -509,7 +516,9 @@ describe("DiscussionDetailPage streaming", () => {
     );
     expect(await screen.findByTestId("evaluation-total-post-1")).toHaveTextContent("1");
 
-    expect(screen.getByText("意見グループ")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "意見グループ" }),
+    ).toBeInTheDocument();
   });
 
   it("does not restart a page-owned evaluation read when the detail snapshot rerenders", async () => {
@@ -565,14 +574,11 @@ describe("DiscussionDetailPage streaming", () => {
 
     render(<DiscussionDetailPage />);
 
-    const statusText = await screen.findByText(
+    const status = await screen.findByRole("status");
+    expect(baseText(status)).toContain(
       "一部のrelayからの取得が完了していません。表示内容は暫定です。",
     );
-    expect(statusText.closest('[role="status"]')).not.toBeNull();
-    expect(statusText.closest('[role="status"]')).toHaveAttribute(
-      "aria-live",
-      "polite",
-    );
+    expect(status).toHaveAttribute("aria-live", "polite");
     expect(screen.getByText("post content post-1")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "再読み込み" }));
 
@@ -608,12 +614,10 @@ describe("DiscussionDetailPage streaming", () => {
 
     render(<DiscussionDetailPage />);
 
-    const warningText = await screen.findByText(/会話データの取得に時間がかかっています/);
-    const status = warningText.closest<HTMLElement>('[role="status"]');
-    expect(status).not.toBeNull();
-    if (!status) {
-      throw new Error('Expected the metadata timeout to be rendered as a status');
-    }
+    const status = await screen.findByRole("status");
+    expect(baseText(status)).toContain(
+      "会話データの取得に時間がかかっています",
+    );
     expect(status).toHaveAttribute("aria-live", "polite");
     expect(status).toHaveClass(
       "alert",
@@ -621,7 +625,7 @@ describe("DiscussionDetailPage streaming", () => {
       "alert-soft",
       "text-base-content!",
     );
-    expect(status).toHaveTextContent(/会話データの取得に時間がかかっています/);
+    expect(baseText(status)).toMatch(/会話データの取得に時間がかかっています/);
     expect(screen.getByRole("button", { name: "再読み込み" })).toBeInTheDocument();
     expect(screen.queryByText("会話が見つかりません")).not.toBeInTheDocument();
   });
@@ -639,13 +643,11 @@ describe("DiscussionDetailPage streaming", () => {
 
     render(<DiscussionDetailPage />);
 
-    const errorTexts = await screen.findAllByText("詳細データの取得に失敗しました。");
-    expect(errorTexts).toHaveLength(1);
-    for (const errorText of errorTexts) {
-      expect(errorText.closest('[role="status"]')).toHaveAttribute(
-        "aria-live",
-        "polite",
-      );
+    const statuses = await screen.findAllByRole("status");
+    expect(statuses).toHaveLength(1);
+    for (const status of statuses) {
+      expect(baseText(status)).toContain("詳細データの取得に失敗しました。");
+      expect(status).toHaveAttribute("aria-live", "polite");
     }
     fireEvent.click(screen.getByRole("button", { name: "再読み込み" }));
     expect(reload).toHaveBeenCalledTimes(1);
@@ -981,18 +983,12 @@ describe("DiscussionDetailPage unauthenticated public actions", () => {
 
     render(<DiscussionDetailPage />);
 
-    const errorTexts = await screen.findAllByText(
-      "投稿・評価データの取得に失敗しました。",
+    const statuses = await screen.findAllByRole("status");
+    const postsStatuses = statuses.filter((status) =>
+      baseText(status).includes("投稿・評価データの取得に失敗しました。"),
     );
-    expect(errorTexts.length).toBeGreaterThan(0);
-    for (const errorText of errorTexts) {
-      const postsStatus = errorText.closest<HTMLElement>('[role="status"]');
-      expect(postsStatus).not.toBeNull();
-      if (!postsStatus) {
-        throw new Error(
-          "Expected the post read error to be rendered in a status container",
-        );
-      }
+    expect(postsStatuses.length).toBeGreaterThan(0);
+    for (const postsStatus of postsStatuses) {
       expect(postsStatus).toHaveAttribute("aria-live", "polite");
       expect(postsStatus).toHaveClass(
         "alert",
@@ -1000,7 +996,7 @@ describe("DiscussionDetailPage unauthenticated public actions", () => {
         "alert-soft",
         "text-base-content!",
       );
-      expect(postsStatus).toHaveTextContent(
+      expect(baseText(postsStatus)).toContain(
         "投稿・評価データの取得に失敗しました。",
       );
     }

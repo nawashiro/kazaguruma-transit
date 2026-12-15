@@ -1,6 +1,23 @@
 import { render, screen, within } from "@testing-library/react";
 import DirectWalkNotice from "../DirectWalkNotice";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
+function elementByBaseText(root: ParentNode, text: string): HTMLElement {
+  const match = [...root.querySelectorAll<HTMLElement>("*")].find(
+    (element) => baseText(element) === text,
+  );
+  if (match === undefined) {
+    throw new Error(`expected an element whose text is ${text}`);
+  }
+  return match;
+}
+
 const notice = {
   walkMinutes: 23,
   walkMeters: 740,
@@ -24,7 +41,7 @@ describe("DirectWalkNotice", () => {
     render(<DirectWalkNotice {...notice} />);
 
     expect(
-      screen.getByText("目的地まで徒歩で約23分・約740mです。"),
+      elementByBaseText(document.body, "目的地まで徒歩で約23分・約740mです。"),
     ).toBeInTheDocument();
   });
 
@@ -32,7 +49,7 @@ describe("DirectWalkNotice", () => {
     render(<DirectWalkNotice {...notice} />);
 
     expect(
-      screen.getByText("バスを待つより早く着くかもしれません。"),
+      elementByBaseText(document.body, "バスを待つより早く着くかもしれません。"),
     ).toBeInTheDocument();
     expect(screen.queryByText(/必ず/)).toBeNull();
   });
@@ -66,8 +83,8 @@ describe("DirectWalkNotice", () => {
     render(<DirectWalkNotice {...notice} hasSteps hasSteepSlope />);
 
     const section = card();
-    const steps = within(section).getByText("階段");
-    const slope = within(section).getByText("坂道");
+    const steps = elementByBaseText(section, "階段");
+    const slope = elementByBaseText(section, "坂道");
     const link = within(section).getByRole("link", {
       name: "徒歩の経路をGoogleマップで開く",
     });
@@ -81,10 +98,10 @@ describe("DirectWalkNotice", () => {
       steps.compareDocumentPosition(slope) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
-      screen.getByText("この道には1つ以上の階段があります。"),
+      elementByBaseText(section, "この道には1つ以上の階段があります。"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("この道には勾配8%を超える坂があります。"),
+      elementByBaseText(section, "この道には勾配8%を超える坂があります。"),
     ).toBeInTheDocument();
   });
 
@@ -99,7 +116,7 @@ describe("DirectWalkNotice", () => {
     render(<DirectWalkNotice {...notice} walkMeters={739.6} />);
 
     expect(
-      screen.getByText("目的地まで徒歩で約23分・約740mです。"),
+      elementByBaseText(document.body, "目的地まで徒歩で約23分・約740mです。"),
     ).toBeInTheDocument();
   });
 });

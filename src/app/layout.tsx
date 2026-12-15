@@ -12,6 +12,7 @@ import {
 } from "@/lib/config/ko-fi-funding";
 import { appConfig } from "@/lib/config/app-config";
 import { createSiteMetadata } from "@/lib/site/site-metadata";
+import { rubyPreferenceBootstrapScript } from "@/lib/preferences/ruby-preference";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -47,6 +48,9 @@ export default function RootLayout({
         <CustomHead />
       </head>
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
+        <script
+          dangerouslySetInnerHTML={{ __html: rubyPreferenceBootstrapScript() }}
+        />
         <GoogleAnalytics />
         <AuthProvider>
           <SidebarLayout

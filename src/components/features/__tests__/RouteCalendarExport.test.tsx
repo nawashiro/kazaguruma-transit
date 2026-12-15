@@ -9,6 +9,13 @@ const mockCreateObjectURL = jest.fn(() => "blob:calendar-url");
 const mockRevokeObjectURL = jest.fn();
 let mockAnchorClick: jest.SpyInstance;
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 beforeAll(() => {
   Object.defineProperty(window, "URL", {
     value: {
@@ -109,7 +116,7 @@ test("不正な日時のカレンダー生成失敗をalertで知らせ、追加
   const alert = screen.getByRole("alert");
   expect(mockCreateObjectURL).not.toHaveBeenCalled();
   expect(mockAnchorClick).not.toHaveBeenCalled();
-  expect(alert).toHaveTextContent(
+  expect(baseText(alert)).toContain(
     "カレンダー生成エラー: カレンダーに必要な日付情報がありません"
   );
   expect(alert).toHaveClass(

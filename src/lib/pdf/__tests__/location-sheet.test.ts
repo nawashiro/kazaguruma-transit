@@ -211,6 +211,7 @@ describeIfFonts("場所のアクセス紙面", () => {
       (item) =>
         item.page === 1 &&
         item.fontSize >= LOCATION_SHEET_BODY_SIZE &&
+        item.text.trim().length > 0 &&
         "© OpenStreetMap contributors · ODbL-1.0".includes(item.text),
     );
     expect(attribution.length).toBeGreaterThan(0);

@@ -277,6 +277,46 @@ describeIfFonts("1ページ目の内容", () => {
     expect(lines.some((item) => item.text === "千代田区神田錦町3丁目1")).toBe(false);
   });
 
+  it("地点索引から得た地点名にはルビを付けない", async () => {
+    const pdf = await render({
+      ...base,
+      originPlace: { label: "千代田区役所", labelFromLocationIndex: true },
+    });
+    const readings = extractText(pdf)
+      .filter((item) => isRuby(item))
+      .map((item) => item.text)
+      .join("");
+
+    expect(readings).toContain("しゅっぱつち");
+    expect(readings).not.toContain("ちよだ");
+    expect(sheetText(pdf)).not.toContain("\uE000");
+    expect(sheetText(pdf)).not.toContain("\uE001");
+  });
+
+  it("地点の行の住所にはルビを付けない", async () => {
+    const pdf = await render({
+      ...base,
+      originPlace: {
+        label: "千代田区役所",
+        address: "千代田区神田錦町三丁目10番",
+      },
+    });
+    const readings = rubyText(pdf, SHEET_BODY_SIZE);
+
+    expect(readings).toContain("ちよだく");
+    expect(readings).not.toContain("にしきちょう");
+    expect(readings).not.toContain("ちょうめ");
+  });
+
+  it("辞書の語を含む地点名にはルビを付ける", async () => {
+    const pdf = await render({
+      ...base,
+      originPlace: { label: "千代田区役所" },
+    });
+
+    expect(rubyText(pdf, SHEET_BODY_SIZE)).toContain("ちよだ");
+  });
+
   it("住所のない地点表記に余分な空白を残さない", async () => {
     const pdf = await render({
       ...base,
@@ -686,7 +726,7 @@ describeIfFonts("1ページ目の内容", () => {
     for (const reading of ruby) {
       const below = body.filter(
         (item) =>
-          Math.abs(item.x - reading.x) < 4 &&
+          Math.abs(item.x - reading.x) < SHEET_BODY_SIZE &&
           textTopPt(item, SHEET_HEIGHT) > textTopPt(reading, SHEET_HEIGHT),
       );
       expect(below.length).toBeGreaterThan(0);
@@ -900,7 +940,10 @@ describeIfFonts("2ページ目の地図", () => {
       destinationPlace: { label: "千代田区役所" },
     });
     const page = extractText(pdf).filter((item) => item.page === 2);
-    const text = page.map((item) => item.text).join("");
+    const text = page
+      .filter((item) => !isRuby(item))
+      .map((item) => item.text)
+      .join("");
     const alts = altTexts(pdf);
 
     expect(text).toContain("一番町1-2 から 麹町出張所");

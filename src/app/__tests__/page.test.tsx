@@ -144,6 +144,39 @@ function expectJapaneseHomeDataError() {
   expect(alert).toHaveTextContent(/取得|読み込み|不正|失敗/);
 }
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
+function deepestSpanByBaseText(root: HTMLElement, text: string): HTMLElement {
+  const spans = Array.from(root.querySelectorAll<HTMLElement>("span")).filter(
+    (span) => baseText(span) === text,
+  );
+  const leaves = spans.filter(
+    (span) => !spans.some((other) => other !== span && span.contains(other)),
+  );
+  expect(leaves).toHaveLength(1);
+  return leaves[0]!;
+}
+
+function categorySummary(name: string): HTMLElement {
+  return screen.getByText(
+    (_, element) => element?.tagName === "SUMMARY" && baseText(element) === name,
+  );
+}
+
+function timeInput(): HTMLInputElement {
+  const input = document.querySelector<HTMLInputElement>('input[name="time"]');
+  if (input === null) {
+    throw new Error("日時の入力欄がありません");
+  }
+  expect(input).toHaveAccessibleName("日時");
+  return input;
+}
+
 describe("Home", () => {
   let browserFetchSpy: jest.SpyInstance;
 
@@ -163,7 +196,7 @@ describe("Home", () => {
   it("PageHeaderに移動計画の支援を説明する文を表示する", async () => {
     await renderPublicHome();
 
-    expect(screen.getByRole("banner")).toHaveTextContent(SITE_DESCRIPTION);
+    expect(baseText(screen.getByRole("banner"))).toContain(SITE_DESCRIPTION);
   });
 
   it("施設データの読み込み失敗画面にも同じ説明文とエラーを表示する", async () => {
@@ -174,7 +207,7 @@ describe("Home", () => {
 
     await renderPublicHome();
 
-    expect(screen.getByRole("banner")).toHaveTextContent(SITE_DESCRIPTION);
+    expect(baseText(screen.getByRole("banner"))).toContain(SITE_DESCRIPTION);
     expectJapaneseHomeDataError();
   });
 
@@ -234,7 +267,7 @@ describe("Home", () => {
       name: ANNOUNCEMENT_INFORMATION,
     });
 
-    expect(link.textContent?.trim()).toBe(ANNOUNCEMENT_INFORMATION);
+    expect(baseText(link).trim()).toBe(ANNOUNCEMENT_INFORMATION);
     expect(link.getAttribute("href")).toBe(ANNOUNCEMENT_URL);
   });
 
@@ -288,9 +321,74 @@ describe("Home", () => {
     expect(await screen.findByTestId(label === "目的地" ? "selected-destination" : "selected-origin")).toHaveTextContent(`確定${label}`);
   }
 
+  it("住所検索の候補は地点索引の名前にルビを付けず、住所に付ける", async () => {
+    browserFetchSpy.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        success: true,
+        results: [
+          {
+            name: "神田警察署",
+            address: "千代田区神田錦町三丁目10番",
+            lat: 35.693,
+            lng: 139.762,
+            kind: "public",
+          },
+        ],
+      }),
+    });
+    await renderPublicHome();
+    await userEvent
+      .setup()
+      .type(screen.getByRole("textbox", { name: "目的地" }), "神田警察署{Enter}");
+    const group = screen.getByRole("group", { name: "目的地" });
+    const list = await within(group).findByRole("list", {
+      name: "目的地の候補",
+    });
+    const button = within(list).getAllByRole("button")[0];
+
+    const name = deepestSpanByBaseText(button, "神田警察署");
+    const address = deepestSpanByBaseText(button, "千代田区神田錦町三丁目10番");
+
+    expect(name.querySelector("ruby")).toBeNull();
+    expect(address.querySelector("ruby")).toBeNull();
+  });
+
+  it("住所を名前とする候補にもルビを付けない", async () => {
+    browserFetchSpy.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        success: true,
+        results: [
+          {
+            name: "千代田区神田錦町三丁目10番",
+            address: "千代田区神田錦町三丁目10番",
+            lat: 35.693,
+            lng: 139.762,
+            kind: "address",
+          },
+        ],
+      }),
+    });
+    await renderPublicHome();
+    await userEvent
+      .setup()
+      .type(screen.getByRole("textbox", { name: "目的地" }), "神田錦町三丁目{Enter}");
+    const group = screen.getByRole("group", { name: "目的地" });
+    const list = await within(group).findByRole("list", {
+      name: "目的地の候補",
+    });
+    const button = within(list).getAllByRole("button")[0];
+
+    const name = deepestSpanByBaseText(button, "千代田区神田錦町三丁目10番");
+
+    expect(name.querySelector("ruby")).toBeNull();
+    expect(button.querySelector("ruby")).toBeNull();
+  });
+
   it("4つのfieldsetを最初から順に表示し、フォームを入れ子にしない", async () => {
     const { container } = await renderPublicHome();
-    expect(Array.from(container.querySelectorAll("fieldset > legend"), node => node.textContent)).toEqual(["目的地", "出発地", "日時", "優先条件"]);
+    expect(Array.from(container.querySelectorAll("fieldset > legend"), node => baseText(node))).toEqual(["目的地", "出発地", "日時", "優先条件"]);
     expect(container.querySelectorAll("form")).toHaveLength(3);
     expect(container.querySelector("form form")).toBeNull();
     expect(container.querySelector('[aria-live] form')).toBeNull();
@@ -304,12 +402,15 @@ describe("Home", () => {
     const submit = within(routeForm()).getByRole("button", { name: "経路を検索" });
     expect(submit).toHaveAttribute("type", "submit");
     expect(submit).toHaveAccessibleName("経路を検索");
-    expect(within(submit).getAllByText("経路を検索").some(node => !node.classList.contains("sr-only"))).toBe(true);
+    const visibleLabel = submit.querySelector("span");
+    expect(visibleLabel).not.toBeNull();
+    expect(baseText(visibleLabel)).toBe("経路を検索");
+    expect(visibleLabel).not.toHaveClass("sr-only");
   });
 
   it("住所欄のEnterは空の日時に妨げられず住所だけを検索する", async () => {
     await renderPublicHome();
-    fireEvent.change(screen.getByLabelText("日時", { selector: "input" }), { target: { value: "" } });
+    fireEvent.change(timeInput(), { target: { value: "" } });
     const submit = jest.fn();
     routeForm().addEventListener("submit", submit);
     await selectAddress("目的地", 35.7, 139.78);
@@ -322,7 +423,7 @@ describe("Home", () => {
     await renderPublicHome();
     await selectAddress("目的地", 35.7, 139.78);
     await selectAddress("出発地", 35.68, 139.76);
-    fireEvent.change(screen.getByLabelText("日時", { selector: "input" }), { target: { value: "2026-07-18T09:30" } });
+    fireEvent.change(timeInput(), { target: { value: "2026-07-18T09:30" } });
     const form = routeForm();
     expect(form).toHaveAttribute("method", "get");
     expect(Object.fromEntries(new FormData(form))).toEqual({ origin: "35.68,139.76", destination: "35.7,139.78", time: "2026-07-18T09:30", isDeparture: "true", prioritizeSpeed: "false" });
@@ -337,7 +438,7 @@ describe("Home", () => {
     await renderPublicHome();
     await selectAddress("目的地", 35.7, 139.78);
     await selectAddress("出発地", 35.68, 139.76);
-    const time = screen.getByLabelText("日時", { selector: "input" });
+    const time = timeInput();
     fireEvent.change(time, { target: { value: "2026-07-18T09:30" } });
     fireEvent.click(screen.getByRole("radio", { name: "歩いてもいい、早く着きたい" }));
     const group = screen.getByRole("group", { name: label });
@@ -503,7 +604,7 @@ describe("Home", () => {
     expect(mockReadLocationArtifact).toHaveBeenCalledTimes(1);
     expect(browserFetchSpy).not.toHaveBeenCalled();
     for (const category of routeDestinations) {
-      fireEvent.click(screen.getByText(category.category).closest("summary")!);
+      fireEvent.click(categorySummary(category.category));
       for (const location of category.locations) {
         expect(screen.getByRole("button", { name: location.name })).toBeInTheDocument();
       }
@@ -518,7 +619,7 @@ describe("Home", () => {
     expect(mockReadLocationArtifact).toHaveBeenCalledTimes(1);
     expect(mockReadLocationArtifact).toHaveBeenCalledWith();
     expect(browserFetchSpy).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText("行政・相談").closest("summary")!);
+    fireEvent.click(categorySummary("行政・相談"));
     const popularFacilityButton = screen.queryByRole("button", { name: "千代田区役所" });
     expect(popularFacilityButton).toBeInTheDocument();
   });
@@ -526,7 +627,7 @@ describe("Home", () => {
   it("注入されたpopular施設の選択を既存の目的地入力へ引き継ぐ", async () => {
     await renderPublicHome();
 
-    fireEvent.click(screen.getByText("行政・相談").closest("summary")!);
+    fireEvent.click(categorySummary("行政・相談"));
     fireEvent.click(screen.getByRole("button", { name: "千代田区役所" }));
     expect(screen.getByTestId("selected-destination")).toHaveTextContent("千代田区役所");
     expect(browserFetchSpy).not.toHaveBeenCalled();

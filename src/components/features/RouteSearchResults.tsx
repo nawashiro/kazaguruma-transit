@@ -5,6 +5,7 @@ import DestinationFacilitySection from "./DestinationFacilitySection";
 import OsmDestinationSection from "./OsmDestinationSection";
 import { generateGoogleMapDirectionLink } from "@/utils/maps";
 import type { RouteSearchResult } from "@/lib/transit/search-routes";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface RouteSearchResultsProps {
   result: Exclude<RouteSearchResult, { status: "limited" }>;
@@ -15,7 +16,7 @@ export default function RouteSearchResults({ result }: RouteSearchResultsProps) 
     <div className="flex min-w-0 flex-col gap-4 text-base break-words">
       {result.status === "error" ? (
         <div role="alert" className="alert alert-error alert-soft text-base-content!">
-          <p className="ruby-text">{result.message}</p>
+          <p><RubyText>{result.message}</RubyText></p>
         </div>
       ) : <>
         {result.routeInfo.directWalkSuggestion !== undefined && (

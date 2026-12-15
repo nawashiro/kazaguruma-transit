@@ -9,6 +9,13 @@ import type {
   PostApproval,
 } from "@/types/discussion";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 const useAuthMock = jest.fn();
 const mockUseDiscussionMeta = jest.fn();
 const mockUseDiscussionDetail = jest.fn();
@@ -256,9 +263,13 @@ describe("PostApprovalPage streaming", () => {
 
     render(<PostApprovalPage />);
 
-    expect(screen.getByText("会話情報を読み込み中...")).toBeInTheDocument();
+    const statuses = screen.getAllByRole("status");
+    expect(statuses).toHaveLength(1);
+    expect(baseText(statuses[0])).toBe("会話情報を読み込み中...");
     expect(screen.queryByText("承認待ちの投稿はありません")).not.toBeInTheDocument();
-    expect(screen.queryByText("会話が見つかりません。")).not.toBeInTheDocument();
+    expect(
+      baseText(document.body),
+    ).not.toContain("会話が見つかりません。");
     expect(
       screen.queryByText("投稿を承認するにはモデレーターになる必要があります。"),
     ).not.toBeInTheDocument();
@@ -376,12 +387,10 @@ describe("PostApprovalPage streaming", () => {
 
     render(<PostApprovalPage />);
 
-    const warningText = await screen.findByText(/会話データの取得に時間がかかっています/);
-    const status = warningText.closest<HTMLElement>('[role="status"]');
-    expect(status).not.toBeNull();
-    if (!status) {
-      throw new Error('Expected the approval timeout to be rendered as a status');
-    }
+    const status = await screen.findByRole("status");
+    expect(baseText(status)).toContain(
+      "会話データの取得に時間がかかっています",
+    );
     expect(status).toHaveAttribute("aria-live", "polite");
     expect(status).toHaveClass(
       "alert",
@@ -389,7 +398,7 @@ describe("PostApprovalPage streaming", () => {
       "alert-soft",
       "text-base-content!",
     );
-    expect(status).toHaveTextContent(/会話データの取得に時間がかかっています/);
+    expect(baseText(status)).toMatch(/会話データの取得に時間がかかっています/);
     expect(screen.getByRole("tablist")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "承認待ちタブを開く" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "再読み込み" }));
@@ -414,8 +423,8 @@ describe("PostApprovalPage streaming", () => {
 
     render(<PostApprovalPage />);
 
-    expect(await screen.findByText("詳細データの取得に失敗しました。"))
-      .toBeInTheDocument();
+    const status = await screen.findByRole("status");
+    expect(baseText(status)).toContain("詳細データの取得に失敗しました。");
     fireEvent.click(screen.getByRole("button", { name: "再読み込み" }));
     expect(reload).toHaveBeenCalledTimes(1);
   });
@@ -438,12 +447,8 @@ describe("PostApprovalPage streaming", () => {
 
     render(<PostApprovalPage />);
 
-    const notFoundText = await screen.findByText("会話が見つかりません。");
-    const status = notFoundText.closest<HTMLElement>('[role="status"]');
-    expect(status).not.toBeNull();
-    if (!status) {
-      throw new Error('Expected the approval not-found state to be rendered as a status');
-    }
+    const status = await screen.findByRole("status");
+    expect(baseText(status)).toContain("会話が見つかりません。");
     expect(status).toHaveAttribute("aria-live", "polite");
     expect(status).toHaveClass(
       "alert",
@@ -451,7 +456,6 @@ describe("PostApprovalPage streaming", () => {
       "alert-soft",
       "text-base-content!",
     );
-    expect(status).toHaveTextContent("会話が見つかりません。");
     expect(screen.getByRole("tablist")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "承認待ちタブを開く" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "再読み込み" }));
@@ -483,15 +487,19 @@ describe("PostApprovalPage streaming", () => {
 
     await screen.findByRole("button", { name: "承認" });
 
-    expect(
-      screen.getByText("投稿を承認するにはモデレーターになる必要があります。")
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "モデレーターになる" })
-    ).toHaveAttribute("href", "/discussions/naddr-test/moderators#become-moderator");
-    expect(
-      screen.queryByText("承認操作にはログインが必要です。")
-    ).not.toBeInTheDocument();
+    const becomeModerator = screen.getByRole("link", {
+      name: "モデレーターになる",
+    });
+    expect(baseText(becomeModerator.closest("p"))).toContain(
+      "投稿を承認するにはモデレーターになる必要があります。",
+    );
+    expect(becomeModerator).toHaveAttribute(
+      "href",
+      "/discussions/naddr-test/moderators#become-moderator",
+    );
+    expect(baseText(document.body)).not.toContain(
+      "承認操作にはログインが必要です。",
+    );
   });
 
   it("hides moderator guidance from the discussion creator", async () => {
@@ -505,7 +513,7 @@ describe("PostApprovalPage streaming", () => {
     await screen.findByRole("button", { name: "承認" });
 
     expect(
-      screen.queryByText("投稿を承認するにはモデレーターになる必要があります。")
+      screen.queryByRole("link", { name: "モデレーターになる" })
     ).not.toBeInTheDocument();
   });
 
@@ -521,7 +529,7 @@ describe("PostApprovalPage streaming", () => {
     await screen.findByRole("button", { name: "承認" });
 
     expect(
-      screen.queryByText("投稿を承認するにはモデレーターになる必要があります。")
+      screen.queryByRole("link", { name: "モデレーターになる" })
     ).not.toBeInTheDocument();
   });
 

@@ -67,6 +67,13 @@ function showMemoFor(memos: Map<string, PostWithStats>) {
   });
 }
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 describe("BusStopMemo の見出し構造", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -110,8 +117,17 @@ describe("BusStopMemo の見出し構造", () => {
       level: 3,
       name: "降車停留所",
     });
-    const originBody = screen.getByText("乗車停留所のメモ");
-    const destinationBody = screen.getByText("降車停留所のメモ");
+    const originBody = originHeading.parentElement?.querySelector("p") ?? null;
+    const destinationBody =
+      destinationHeading.parentElement?.querySelector("p") ?? null;
+    expect(baseText(originBody)).toBe("乗車停留所のメモ");
+    expect(baseText(destinationBody)).toBe("降車停留所のメモ");
+    if (originBody === null) {
+      throw new Error("origin memo body was not rendered");
+    }
+    if (destinationBody === null) {
+      throw new Error("destination memo body was not rendered");
+    }
 
     expect(
       originHeading.compareDocumentPosition(originBody) &
@@ -155,21 +171,30 @@ describe("BusStopMemo の見出し構造", () => {
     expect(screen.getByText("メモ")).toHaveClass("text-base");
   });
 
-  it("停留所名の見出しにも、節の見出しと本文と同じくルビを付ける", async () => {
-    showMemoFor(new Map([["乗車停留所", memoFor("乗車停留所", "メモ")]]));
+  it("停留所名の見出しにルビを付け、投稿の本文には付けない", async () => {
+    showMemoFor(
+      new Map([["乗車停留所", memoFor("乗車停留所", "乗車停留所のメモ")]]),
+    );
 
     render(<BusStopMemo busStops={["乗車停留所"]} />);
 
-    expect(
-      await screen.findByRole("heading", {
-        level: 2,
-        name: "コミュニティによるアドバイス",
-      }),
-    ).toHaveClass("ruby-text");
-    expect(
-      screen.getByRole("heading", { level: 3, name: "乗車停留所" }),
-    ).toHaveClass("ruby-text");
-    expect(screen.getByText("メモ")).toHaveClass("ruby-text");
+    const sectionHeading = await screen.findByRole("heading", {
+      level: 2,
+      name: "コミュニティによるアドバイス",
+    });
+    expect(sectionHeading.querySelector("ruby")).toBeNull();
+    expect(baseText(sectionHeading)).toBe("コミュニティによるアドバイス");
+
+    const stopHeading = screen.getByRole("heading", {
+      level: 3,
+      name: "乗車停留所",
+    });
+    expect(stopHeading.querySelectorAll("ruby")).toHaveLength(1);
+
+    const body = stopHeading.parentElement?.querySelector("p") ?? null;
+    expect(body).not.toBeNull();
+    expect(baseText(body)).toBe("乗車停留所のメモ");
+    expect(body?.querySelectorAll("ruby")).toHaveLength(0);
   });
 
   it("停留所名の見出しを太字にしない", async () => {

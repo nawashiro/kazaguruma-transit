@@ -2,6 +2,8 @@
 
 import React from "react";
 
+import RubyText from "@/lib/ruby/RubyText";
+
 /**
  * 内部のレイアウト指定として受け付ける値。
  * 任意の文字列を実行時に連結すると、静的な色監査の境界の外でスタイルが決まる。
@@ -30,49 +32,10 @@ interface ButtonProps {
   "aria-describedby"?: string;
   iconOnly?: boolean;
   /**
-   * Text in HTML elements and fragments gets ruby; SVG, MathML, hidden subtrees
-   * and custom components stay opaque. Custom components opt in with ButtonLabel.
+   * HTML要素とフラグメントの文字にはルビを組む。SVG、MathML、支援技術から隠した
+   * 部分木、独自コンポーネントは対象外で、独自コンポーネントは自身で`Ruby`を使う。
    */
   children: React.ReactNode;
-}
-
-/** A text-only Rubyful boundary for labels rendered by custom components. */
-export function ButtonLabel({ children }: { children: string | number }) {
-  // Rubyful v2 (t=20250507022654) replaces innerHTML and gives ruby nodes reading-only names.
-  return (
-    <>
-      <span key={String(children)} className="ruby-text" aria-hidden="true">
-        {children}
-      </span>
-      <span className="sr-only">{children}</span>
-    </>
-  );
-}
-
-function withRubyLabels(children: React.ReactNode): React.ReactNode {
-  return React.Children.map(children, (child) => {
-    if (typeof child === "string" || typeof child === "number") {
-      return <ButtonLabel>{child}</ButtonLabel>;
-    }
-    if (!React.isValidElement<{
-      children?: React.ReactNode;
-      "aria-hidden"?: boolean | "true" | "false";
-    }>(child)) {
-      return child;
-    }
-    if (
-      (typeof child.type !== "string" && child.type !== React.Fragment) ||
-      child.type === "svg" ||
-      child.type === "math" ||
-      child.props["aria-hidden"] === true ||
-      child.props["aria-hidden"] === "true"
-    ) {
-      return child;
-    }
-    return child.props.children === undefined
-      ? child
-      : React.cloneElement(child, { children: withRubyLabels(child.props.children) });
-  });
 }
 
 export default function Button({
@@ -136,7 +99,7 @@ export default function Button({
       aria-describedby={ariaDescribedby}
       aria-busy={loading ? "true" : undefined}
     >
-      {withRubyLabels(children)}
+      <RubyText>{children}</RubyText>
     </button>
   );
 }

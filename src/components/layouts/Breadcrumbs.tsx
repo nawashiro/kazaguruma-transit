@@ -1,15 +1,10 @@
 import Link from "next/link";
 
+import Ruby from "@/lib/ruby/Ruby";
+
 export interface BreadcrumbItem {
   label: string;
   href?: string;
-}
-
-// Rubyful v2は対象要素のinnerHTMLを複数のrubyへ置き換える。DaisyUIのパンくずは
-// li直下の要素をgap付きのflexコンテナにするため、ラベルの文字は内側のspanに包み、
-// ruby区画をそのspanの中へ収める。
-function RubyLabel({ children }: { children: string }) {
-  return <span className="ruby-text">{children}</span>;
 }
 
 export default function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
@@ -22,11 +17,11 @@ export default function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
             <li key={`${item.label}-${index}`}>
               {isCurrent || item.href === undefined ? (
                 <span aria-current={isCurrent ? "page" : undefined}>
-                  <RubyLabel>{item.label}</RubyLabel>
+                  <Ruby text={item.label} />
                 </span>
               ) : (
                 <Link href={item.href}>
-                  <RubyLabel>{item.label}</RubyLabel>
+                  <Ruby text={item.label} />
                 </Link>
               )}
             </li>

@@ -2,6 +2,7 @@
 
 import React, { ReactNode } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface CarouselCardProps {
   id: string;
@@ -38,8 +39,8 @@ export default function CarouselCard({
       <div
         className={`card bg-base-100 w-full shadow-sm overflow-hidden ${safeClassName}`}
       >
-        <div className="card-body ruby-text">
-          {title && <h2 className="card-title inline gap-0">{title}</h2>}
+        <div className="card-body">
+          <RubyText>{title && <h2 className="card-title inline gap-0">{title}</h2>}
           {children}
           <div className="card-actions justify-between mt-4">
             <a
@@ -57,7 +58,7 @@ export default function CarouselCard({
               <ArrowRight height="1rem" width="1rem" aria-hidden="true" />
             </a>
           </div>
-        </div>
+        </RubyText></div>
       </div>
     </div>
   );

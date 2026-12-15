@@ -217,6 +217,24 @@ const HOME_PAGE_MODULE_PATH = "../page";
 const CATEGORY_PAGE_MODULE_PATH = "../locations/[category-id]/page";
 const DETAIL_PAGE_MODULE_PATH = "../locations/location-detail/[id]/page";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
+function expectBaseTextRendered(text: string): void {
+  const matches = Array.from(
+    document.querySelectorAll<HTMLElement>("body *"),
+  ).filter((element) => baseText(element).trim() === text);
+  const leaves = matches.filter(
+    (element) =>
+      !matches.some((other) => other !== element && element.contains(other)),
+  );
+  expect(leaves.length).toBeGreaterThan(0);
+}
+
 function loadPublicModule(modulePath: string): ModuleState {
   try {
     // Keep RED failures tied to the public route boundary rather than turning
@@ -400,13 +418,13 @@ describe("category runtime artifact-only boundary", () => {
 
       expect(screen.getByRole("heading", { level: 1, name: "場所をさがす" })).toBeInTheDocument();
       expect(screen.getByRole("status")).toHaveTextContent(/距離|近い順/);
-      expect(screen.getByText("日比谷公園周辺")).toBeInTheDocument();
-      expect(screen.getByText("皇居外苑")).toBeInTheDocument();
+      expectBaseTextRendered("日比谷公園周辺");
+      expectBaseTextRendered("皇居外苑");
 
       const detailLinks = screen.getAllByRole("link").filter((link) =>
         link.getAttribute("href")?.startsWith("/locations/location-detail/"),
       );
-      expect(detailLinks.map((link) => link.textContent)).toEqual([
+      expect(detailLinks.map((link) => baseText(link))).toEqual([
         expect.stringContaining("日比谷公園入口"),
         expect.stringContaining("皇居外苑入口"),
       ]);
@@ -449,7 +467,7 @@ describe("detail runtime artifact-only boundary", () => {
       expect(
         screen.getByRole("heading", { level: 1, name: locationName }),
       ).toBeInTheDocument();
-      expect(screen.getByText("日比谷公園周辺")).toBeInTheDocument();
+      expectBaseTextRendered("日比谷公園周辺");
       expect(screen.getByRole("link", { name: "ここへ行く" })).toHaveAttribute(
         "href",
         `/?destination_0f05_id=${encodeURIComponent(location.id)}`,

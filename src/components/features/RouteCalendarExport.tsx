@@ -7,6 +7,7 @@ import { buildRouteCalendar } from "@/lib/calendar/route-calendar";
 import type { RouteCalendarInput } from "@/types/calendar";
 import { logger } from "@/utils/logger";
 import { track } from "@/lib/analytics/tracking";
+import RubyText from "@/lib/ruby/RubyText";
 
 type RouteCalendarExportProps = RouteCalendarInput;
 
@@ -59,7 +60,7 @@ export default function RouteCalendarExport(props: RouteCalendarExportProps) {
           role="alert"
           className="alert alert-error alert-soft text-base-content!"
         >
-          <p className="ruby-text">カレンダー生成エラー: {calendarError}</p>
+          <p><RubyText>カレンダー生成エラー: {calendarError}</RubyText></p>
         </div>
       )}
       <Button onClick={handleOpen}>

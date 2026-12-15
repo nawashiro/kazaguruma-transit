@@ -26,6 +26,7 @@ import { buildLoginRoute } from "@/lib/navigation/auth-route";
 import { getCurrentRoute } from "@/lib/navigation/current-route";
 import { useSessionDraft } from "@/lib/forms/use-session-draft";
 import { DISCUSSION_DESCRIPTION_MAX_LENGTH } from "@/lib/discussion/limits";
+import RubyText from "@/lib/ruby/RubyText";
 
 const ADMIN_PUBKEY = getAdminPubkeyHex();
 const nostrService = createNostrService(getNostrServiceConfig());
@@ -205,13 +206,13 @@ export default function DiscussionCreatePage() {
 
           <div className="card bg-base-100 shadow-lg border border-gray-200 dark:border-gray-700">
             <div className="card-body">
-              <div className="prose prose-sm dark:prose-invert max-w-none ruby-text">
-                {successMessage.split("\n").map((line, idx) => (
+              <div className="prose prose-sm dark:prose-invert max-w-none">
+                <RubyText>{successMessage.split("\n").map((line, idx) => (
                   <p key={idx} className="mb-2">
                     {line || "\u00A0"}
                   </p>
                 ))}
-              </div>
+              </RubyText></div>
 
               <div className="flex gap-4 mt-6">
                 <Button onClick={handleGoToDiscussion}>会話を開始する</Button>
@@ -241,11 +242,11 @@ export default function DiscussionCreatePage() {
           {/* 3ステップ説明 */}
           <div className="card bg-base-100 shadow-sm border border-gray-200 dark:border-gray-700 mb-8">
             <div className="card-body">
-              <h2 className="text-xl font-semibold mb-4 ruby-text">
-                作成の流れ
-              </h2>
-              <div className="space-y-4 ruby-text">
-                <div className="flex gap-4 items-center">
+              <h2 className="text-xl font-semibold mb-4">
+                <RubyText>作成の流れ
+              </RubyText></h2>
+              <div className="space-y-4">
+                <RubyText><div className="flex gap-4 items-center">
                   <div className="flex-shrink-0">
                     <Lightbulb className="w-6 h-6 text-primary" aria-hidden="true" />
                   </div>
@@ -269,7 +270,7 @@ export default function DiscussionCreatePage() {
                     悪意のある書き込みを防ぐために、投稿を手作業で承認する必要があります。一日の終わりなどにまとめてやるのがおすすめです。仲間と一緒に作業することもできます。
                   </p>
                 </div>
-              </div>
+              </RubyText></div>
             </div>
           </div>
         </div>
@@ -277,15 +278,15 @@ export default function DiscussionCreatePage() {
         <div>
           <div className="card bg-base-100 shadow-lg border border-gray-200 dark:border-gray-700">
             <div className="card-body">
-              <h2 className="text-xl font-semibold mb-6 ruby-text">
-                会話情報を入力
-              </h2>
+              <h2 className="text-xl font-semibold mb-6">
+                <RubyText>会話情報を入力
+              </RubyText></h2>
 
               <div className="space-y-6">
                 <div>
-                  <label htmlFor="title" className="label ruby-text">
-                    <span className="label-text">タイトル *</span>
-                  </label>
+                  <label htmlFor="title" className="label">
+                    <RubyText><span className="label-text">タイトル *</span>
+                  </RubyText></label>
                   <input
                     id="title"
                     type="text"
@@ -304,14 +305,14 @@ export default function DiscussionCreatePage() {
                     autoComplete="off"
                   />
                   <div className="text-base-content mt-1">
-                    <span className="ruby-text">{formData.title.length}/100文字</span>
+                    <RubyText>{formData.title.length}/100文字</RubyText>
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="description" className="label ruby-text">
-                    <span className="label-text">説明 *</span>
-                  </label>
+                  <label htmlFor="description" className="label">
+                    <RubyText><span className="label-text">説明 *</span>
+                  </RubyText></label>
                   <textarea
                     id="description"
                     value={formData.description}
@@ -329,16 +330,16 @@ export default function DiscussionCreatePage() {
                     autoComplete="off"
                   />
                   <div className="text-base-content mt-1">
-                    <span className="ruby-text">
+                    <RubyText>
                       {formData.description.length}/{DISCUSSION_DESCRIPTION_MAX_LENGTH}文字
-                    </span>
+                    </RubyText>
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="moderators" className="label ruby-text">
-                    <span className="label-text">モデレーター（任意）</span>
-                  </label>
+                  <label htmlFor="moderators" className="label">
+                    <RubyText><span className="label-text">モデレーター（任意）</span>
+                  </RubyText></label>
 
                   {formData.moderators.length > 0 && (
                     <div className="space-y-2 mb-2">
@@ -354,15 +355,15 @@ export default function DiscussionCreatePage() {
                             className="btn text-base btn-ghost gap-0 min-h-[44px] min-w-[44px] rounded-full dark:rounded-sm p-0"
                             aria-label={`モデレーター ${formatBip39JapaneseMnemonicPreviewFromPubkey(npub)} を削除`}
                             disabled={isSubmitting}
-                          ><span className="ruby-text">×</span></button>
+                          ><RubyText>×</RubyText></button>
                         </div>
                       ))}
                     </div>
                   )}
 
-                  <div className="text-base-content mt-1 mb-2 ruby-text">
-                    投稿の承認を手伝ってくれる人のユーザーIDを入力してください。
-                  </div>
+                  <div className="text-base-content mt-1 mb-2">
+                    <RubyText>投稿の承認を手伝ってくれる人のユーザーIDを入力してください。
+                  </RubyText></div>
 
                   <div className="join w-full">
                     <input
@@ -395,7 +396,7 @@ export default function DiscussionCreatePage() {
                   <div className="alert alert-error alert-soft text-base-content!" role="alert" aria-live="assertive">
                     <ul className="text-base">
                       {errors.map((error, index) => (
-                        <li key={index} className="ruby-text">{error}</li>
+                        <li key={index}><RubyText>{error}</RubyText></li>
                       ))}
                     </ul>
                   </div>

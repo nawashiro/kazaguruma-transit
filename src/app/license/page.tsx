@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { getLicensePagePayload } from "@/lib/license/licensePayload";
 import PageHeader from "@/components/layouts/PageHeader";
+import RubyText from "@/lib/ruby/RubyText";
 
 function renderKazaguruma(text: string): ReactNode {
   const parts = text.split("風ぐるま");
@@ -20,13 +21,13 @@ export default async function LicensePage() {
   const payload = await getLicensePagePayload();
 
   return (
-    <div className="pb-8 ruby-text">
+    <div className="pb-8">
       <PageHeader title="ライセンス" />
 
       <div className="space-y-4">
         <section className="card bg-base-100 shadow-md">
           <div className="card-body p-4 sm:p-6">
-            <h2 className="card-title inline gap-0">本ソフトウェア</h2>
+            <h2 className="card-title inline gap-0"><RubyText>本ソフトウェア</RubyText></h2>
             <div>
               <table className="table w-full table-fixed text-base" aria-label="本ソフトウェア">
                 <colgroup>
@@ -77,7 +78,7 @@ export default async function LicensePage() {
 
         <section className="card bg-base-100 shadow-md">
           <div className="card-body p-4 sm:p-6">
-            <h2 className="card-title inline gap-0">使用オープンデータ</h2>
+            <h2 className="card-title inline gap-0"><RubyText>使用オープンデータ</RubyText></h2>
             <div>
               <table className="table w-full table-fixed text-base" aria-label="使用オープンデータ">
                 <colgroup>
@@ -105,7 +106,7 @@ export default async function LicensePage() {
 
         <section className="card bg-base-100 shadow-md">
           <div className="card-body p-4 sm:p-6">
-            <h2 className="card-title inline gap-0">導入パッケージ</h2>
+            <h2 className="card-title inline gap-0"><RubyText>導入パッケージ</RubyText></h2>
             <div>
               <table className="table w-full table-fixed text-base" aria-label="導入パッケージ">
                 <colgroup>

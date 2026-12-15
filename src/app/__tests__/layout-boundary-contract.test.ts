@@ -137,7 +137,7 @@ describe("Issue #106 layout boundary contract", () => {
     expect(violations).toEqual([]);
   });
 
-  it("Sidebarのmenu項目が単一のRubyfulラベルwrapperを持つ", () => {
+  it("Sidebarのmenu項目が単一のRubyTextラベルを持つ", () => {
     const sidebar = readProductionSources().find(
       ({ path: sourcePath }) => sourcePath === "src/components/layouts/Sidebar.tsx",
     );
@@ -159,10 +159,8 @@ describe("Issue #106 layout boundary contract", () => {
           const labelWrappers = node.children.filter(
             (child): child is TypeScript.JsxElement =>
               ts.isJsxElement(child) &&
-              child.openingElement.tagName.getText(sidebarSource.sourceFile) === "span" &&
-              getAttributeText(child, "className", sidebarSource.sourceFile)
-                .split(/\s+/)
-                .includes("ruby-text"),
+              child.openingElement.tagName.getText(sidebarSource.sourceFile) ===
+                "RubyText",
           );
           if (labelWrappers.length !== 1) {
             violations.push(

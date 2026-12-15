@@ -13,6 +13,13 @@ global.fetch = mockFetch;
 const mockGeolocation = { getCurrentPosition: jest.fn() };
 Object.defineProperty(navigator, "geolocation", { value: mockGeolocation, configurable: true });
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 function Selector({ validationError }: { validationError?: string }) {
   const [selected, setSelected] = useState<Location | null>(null);
   return <OriginSelector selectedLocation={selected} onOriginSelected={setSelected} onEdit={() => setSelected(null)} validationError={validationError} />;
@@ -43,7 +50,7 @@ describe("OriginSelector", () => {
     expect(within(group).queryByRole("button", { name: "検索" })).not.toBeInTheDocument();
     expect(input.closest("form")).toContainElement(input);
     const gps = within(group).getByRole("button", { name: "端末のGPSを許可する" });
-    expect(gps).toHaveTextContent("端末のGPSを許可する");
+    expect(baseText(gps)).toBe("端末のGPSを許可する");
     expect(gps).toHaveAccessibleName("端末のGPSを許可する");
     expect(gps).toHaveAttribute("type", "button");
     expect(container.querySelector(".card")).toBeNull();
@@ -119,7 +126,7 @@ describe("OriginSelector", () => {
     render(<Selector />);
     fireEvent.click(screen.getByRole("button", { name: "端末のGPSを許可する" }));
     const selected = await screen.findByTestId("selected-origin");
-    expect(selected).toHaveTextContent("千代田区の範囲外");
+    expect(baseText(selected)).toContain("千代田区の範囲外");
     expect(selected).not.toHaveTextContent("住所を特定できません");
     expect(selected).not.toHaveTextContent(/35\.68/);
     expect(selected).not.toHaveTextContent(/139\.76/);
@@ -133,7 +140,7 @@ describe("OriginSelector", () => {
     fireEvent.click(screen.getByRole("button", { name: "端末のGPSを許可する" }));
     const selected = await screen.findByTestId("selected-origin");
     expect(selected).toHaveTextContent("GPS住所");
-    expect(selected).toHaveTextContent("バス停から遠い");
+    expect(baseText(selected)).toContain("バス停から遠い");
     expect(selected).not.toHaveTextContent("千代田区の範囲外");
     expect(selected).not.toHaveTextContent("537m");
   });
@@ -144,8 +151,8 @@ describe("OriginSelector", () => {
     render(<Selector />);
     fireEvent.click(screen.getByRole("button", { name: "端末のGPSを許可する" }));
     const selected = await screen.findByTestId("selected-origin");
-    expect(selected).toHaveTextContent("バス停から遠すぎ");
-    expect(selected).toHaveTextContent("ここから行くには遠すぎます！");
+    expect(baseText(selected)).toContain("バス停から遠すぎ");
+    expect(baseText(selected)).toContain("ここから行くには遠すぎます！");
   });
 
   it("GPS拒否後も名前検索と入力内容を利用できる", async () => {

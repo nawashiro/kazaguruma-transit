@@ -3,9 +3,9 @@
 import { memo } from "react";
 import { Location } from "@/types/core";
 import type { RouteDestinationCategory } from "@/types/route-destinations";
-import RubyWrapper from "@/components/ui/RubyWrapper";
 import { hasWalkWarning } from "@/lib/transit/walk-access-level";
 import { WalkWarning } from "./WalkDistance";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface LocationSuggestionsProps {
   categories?: RouteDestinationCategory[];
@@ -18,13 +18,13 @@ function LocationSuggestions({
 }: LocationSuggestionsProps) {
   return (
     <div className="min-w-0 text-base">
-      <h3 className="text-lg font-bold ruby-text my-4">
-        よく利用される施設から選択
-      </h3>
+      <h3 className="text-lg font-bold my-4">
+        <RubyText>よく利用される施設から選択
+      </RubyText></h3>
       <div className="space-y-2 min-w-0">
         {categories.map((category) => (
           <details key={category.categoryId} name="facility-categories" className="collapse collapse-arrow bg-base-100 border border-base-300">
-            <summary className="collapse-title"><span className="ruby-text">{category.category}</span></summary>
+            <summary className="collapse-title"><RubyText>{category.category}</RubyText></summary>
             <div className="collapse-content">
               <ul className="w-full min-w-0 space-y-1">
                 {category.locations.map((location) => (
@@ -44,7 +44,7 @@ function LocationSuggestions({
                         })
                       }
                     >
-                      <span className="ruby-text">{location.name}</span>
+                      <RubyText>{location.name}</RubyText>
                       {hasWalkWarning(location.walkMeters) && (
                         <span className="ml-2 inline-block">
                           <WalkWarning walkMeters={location.walkMeters} />
@@ -58,7 +58,6 @@ function LocationSuggestions({
           </details>
         ))}
       </div>
-      <RubyWrapper />
     </div>
   );
 }

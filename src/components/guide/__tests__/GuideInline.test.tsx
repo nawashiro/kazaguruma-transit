@@ -4,15 +4,32 @@ import "@testing-library/jest-dom";
 import { renderInline } from "@/components/guide/GuideRender";
 import type { GuideInline } from "@/lib/guide/types";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 function renderNodes(nodes: GuideInline[]) {
   return render(<p>{renderInline(nodes)}</p>);
 }
 
 describe("renderInline", () => {
   it("文字をそのまま出す", () => {
-    renderNodes([{ type: "text", text: "本文です。" }]);
+    const { container } = renderNodes([{ type: "text", text: "本文です。" }]);
 
-    expect(screen.getByText("本文です。")).toBeInTheDocument();
+    expect(baseText(container.querySelector("p"))).toBe("本文です。");
+  });
+
+  it("素の文字にも辞書の語のルビを添える", () => {
+    const { container } = renderNodes([
+      { type: "text", text: "停留所を探す。" },
+    ]);
+
+    const ruby = container.querySelector("ruby");
+    expect(ruby).not.toBeNull();
+    expect(ruby?.querySelector("rt")?.textContent).toBe("ていりゅうじょ");
   });
 
   it("ルビをrubyとrtの構造で出す", () => {
@@ -25,6 +42,8 @@ describe("renderInline", () => {
     expect(ruby).not.toBeNull();
     expect(ruby?.textContent).toBe("風かざ");
     expect(ruby?.querySelector("rt")?.textContent).toBe("かざ");
+    expect(container.querySelectorAll("ruby")).toHaveLength(1);
+    expect(ruby?.querySelector("rt")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("強調をstrongにする", () => {
@@ -34,7 +53,7 @@ describe("renderInline", () => {
 
     const strong = container.querySelector("strong");
     expect(strong).not.toBeNull();
-    expect(strong?.textContent).toBe("料金：");
+    expect(baseText(strong)).toBe("料金：");
   });
 
   it("斜体をemにする", () => {
@@ -42,7 +61,7 @@ describe("renderInline", () => {
       { type: "emphasis", children: [{ type: "text", text: "注記" }] },
     ]);
 
-    expect(container.querySelector("em")?.textContent).toBe("注記");
+    expect(baseText(container.querySelector("em"))).toBe("注記");
   });
 
   it("サイト内のリンクをアプリ内の遷移にする", () => {

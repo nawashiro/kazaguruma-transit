@@ -57,17 +57,9 @@ function EvaluationHarness({ posts, onEvaluate }: EvaluationHarnessProps) {
   );
 }
 
-/** Reproduce Rubyful v2's textContent -> innerHTML DOM ownership transfer. */
-function replaceRubyfulText(container: HTMLElement) {
-  container.querySelectorAll<HTMLElement>(".ruby-text").forEach((element) => {
-    const text = element.textContent || "";
-    element.innerHTML = `<ruby>${text}</ruby>`;
-  });
-}
-
-function getDirectRubyTextLabels(button: HTMLElement) {
+function getDirectLabelSpans(button: HTMLElement) {
   return Array.from(button.children).filter(
-    (child) => child.tagName === "SPAN" && child.classList.contains("ruby-text"),
+    (child) => child.tagName === "SPAN",
   );
 }
 
@@ -113,7 +105,9 @@ describe("EvaluationComponent", () => {
   it("keeps approval-unknown posts out of evaluation until state is resolved", () => {
     const unknown = buildPost({ id: "unknown", content: "checking", approvalState: "unknown" });
     const view = render(<EvaluationComponent posts={[unknown]} onEvaluate={async () => undefined} userEvaluations={new Set()} />);
-    expect(screen.getByText("評価可能な投稿がありません")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "評価可能な投稿がありません" }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("checking")).not.toBeInTheDocument();
 
     view.rerender(
@@ -205,7 +199,7 @@ describe("EvaluationComponent", () => {
     );
   });
 
-  it("Rubyfulの外部innerHTML置換後も評価成功時に次の投稿へ切り替わる", async () => {
+  it("評価成功時に次の投稿へ切り替わる", async () => {
     const firstPost = buildPost({ id: "first", content: "最初の投稿" });
     const secondPost = buildPost({ id: "second", content: "次の投稿" });
     let resolveEvaluation!: () => void;
@@ -214,14 +208,12 @@ describe("EvaluationComponent", () => {
     });
     const onEvaluate = jest.fn(async () => evaluationFinished);
 
-    const view = render(
+    render(
       <EvaluationHarness
         posts={[firstPost, secondPost]}
         onEvaluate={onEvaluate}
       />,
     );
-
-    replaceRubyfulText(view.container);
 
     const yesButton = screen.getByRole("button", { name: "はい" });
     const noButton = screen.getByRole("button", { name: "いいえ" });
@@ -248,10 +240,10 @@ describe("EvaluationComponent", () => {
     expect(noButton).toBeDisabled();
     expect(yesButton).toHaveClass("loading");
     expect(noButton).toHaveClass("loading");
-    expect(yesButton).not.toHaveClass("ruby-text");
-    expect(noButton).not.toHaveClass("ruby-text");
-    expect(getDirectRubyTextLabels(yesButton)).toHaveLength(1);
-    expect(getDirectRubyTextLabels(noButton)).toHaveLength(1);
+    expect(yesButton.querySelector("ruby")).toBeNull();
+    expect(noButton.querySelector("ruby")).toBeNull();
+    expect(getDirectLabelSpans(yesButton)).toHaveLength(1);
+    expect(getDirectLabelSpans(noButton)).toHaveLength(1);
 
     await act(async () => {
       resolveEvaluation();
@@ -264,11 +256,11 @@ describe("EvaluationComponent", () => {
     const currentArticle = screen.getByRole("article");
     const currentParagraph = currentArticle.querySelector("p");
     expect(currentParagraph).not.toBeNull();
-    expect(currentParagraph).not.toHaveClass("ruby-text");
+    expect(currentParagraph?.querySelector("ruby")).toBeNull();
 
     screen.getAllByRole("button").forEach((button) => {
-      expect(button).not.toHaveClass("ruby-text");
-      expect(getDirectRubyTextLabels(button)).toHaveLength(1);
+      expect(button.querySelector("ruby")).toBeNull();
+      expect(getDirectLabelSpans(button)).toHaveLength(1);
     });
   });
 });

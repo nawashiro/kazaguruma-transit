@@ -55,6 +55,7 @@ describeIfFonts("番号の印を置く見出し", () => {
       [{ step: 1 }, { step: 2 }],
     );
     const text = extractText(pdf)
+      .filter((item) => item.fontSize >= SHEET_BODY_SIZE)
       .map((item) => item.text)
       .join("");
 
@@ -64,7 +65,7 @@ describeIfFonts("番号の印を置く見出し", () => {
 
   it("番号の印は、本文より小さい文字を増やさない", async () => {
     const { pdf } = await renderParagraph(
-      `${GLYPH_PLACEHOLDER}一番町1-2 から ${GLYPH_PLACEHOLDER}麹町出張所`,
+      `${GLYPH_PLACEHOLDER}あ1-2 から ${GLYPH_PLACEHOLDER}い3-4`,
       [{ step: 1 }, { step: 2 }],
     );
     const items = extractText(pdf);

@@ -15,6 +15,7 @@ import {
 import { generateGoogleMapDirectionLink, generateGoogleMapPointLink } from "@/utils/maps";
 import StopTimeDisplay from "./StopTimeDisplay";
 import { calculateArrivalTime } from "@/lib/transit/route-display-model";
+import RubyText from "@/lib/ruby/RubyText";
 
 interface IntegratedRouteDisplayProps {
   originStop: RouteDisplayStop;
@@ -114,11 +115,11 @@ function WalkNode() {
 }
 
 function RouteName({ routeName }: { routeName: string }) {
-  return <p className="py-1 font-bold text-secondary-content dark:text-secondary ruby-text">{routeName}</p>;
+  return <p className="py-1 font-bold text-secondary-content dark:text-secondary"><RubyText>{routeName}</RubyText></p>;
 }
 
 function TransferLabel() {
-  return <p className="py-1 ruby-text">ここで乗り換え</p>;
+  return <p className="py-1"><RubyText>ここで乗り換え</RubyText></p>;
 }
 
 function WalkLink({
@@ -133,11 +134,11 @@ function WalkLink({
   containsSteepSlope?: boolean;
 }) {
   if (walkMeters === undefined && !containsSteps && !containsSteepSlope) {
-    return <a href={href} target="_blank" rel="noopener noreferrer" className="link ruby-text">徒歩で移動(Googleマップ)</a>;
+    return <a href={href} target="_blank" rel="noopener noreferrer" className="link"><RubyText>徒歩で移動(Googleマップ)</RubyText></a>;
   }
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <a href={href} target="_blank" rel="noopener noreferrer" className="link ruby-text">徒歩で移動(Googleマップ)</a>
+      <a href={href} target="_blank" rel="noopener noreferrer" className="link"><RubyText>徒歩で移動(Googleマップ)</RubyText></a>
       {walkMeters !== undefined && (
         <p className="flex flex-wrap items-center gap-2 text-base">
           {hasWalkWarning(walkMeters) && <WalkWarning walkMeters={walkMeters} />}
@@ -169,18 +170,18 @@ export default function IntegratedRouteDisplay({
     const place = ROUTE_PLACE_ROLE_LABEL[blockedBy.field];
     const distance = `${Math.round(blockedBy.meters)}m`;
     return <section className="text-base">
-      <h2 className="mb-2 text-xl font-bold ruby-text">バス停が遠すぎます</h2>
-      <p className="ruby-text">{`${place}は最寄りのバス停から徒歩${distance}離れています。`}</p>
-      <p className="mt-2 ruby-text">
-        {`バス停から${blockedBy.limitMeters}m以内の地点を選んでください。`}
-      </p>
+      <h2 className="mb-2 text-xl font-bold"><RubyText>バス停が遠すぎます</RubyText></h2>
+      <p><RubyText>{`${place}は最寄りのバス停から徒歩${distance}離れています。`}</RubyText></p>
+      <p className="mt-2">
+        <RubyText>{`バス停から${blockedBy.limitMeters}m以内の地点を選んでください。`}
+      </RubyText></p>
     </section>;
   }
 
   if (type === "none") return <section className="text-base">
-    <h2 className="mb-2 text-xl font-bold ruby-text">ルートが見つかりません</h2>
-    <p className="ruby-text">この2つの地点を結ぶルートが見つかりませんでした</p>
-    <p className="mt-2 ruby-text">別の交通手段をご検討ください</p>
+    <h2 className="mb-2 text-xl font-bold"><RubyText>ルートが見つかりません</RubyText></h2>
+    <p><RubyText>この2つの地点を結ぶルートが見つかりませんでした</RubyText></p>
+    <p className="mt-2"><RubyText>別の交通手段をご検討ください</RubyText></p>
   </section>;
 
   const originStopLat = originStop.stop_lat || originStop.lat || 0;
@@ -217,6 +218,7 @@ export default function IntegratedRouteDisplay({
             href={originPoint}
             time={formatTime(originDeparture)}
             dateTime={originDeparture}
+            rubyStopName={!originPlaceRow.labelFromLocationIndex}
           />
         </div>
         <AccentEdge />
@@ -326,6 +328,7 @@ export default function IntegratedRouteDisplay({
             href={destinationPoint}
             time={formatTime(destinationArrival)}
             dateTime={destinationArrival}
+            rubyStopName={!destinationPlaceRow.labelFromLocationIndex}
           />
         </div>
       </li>}

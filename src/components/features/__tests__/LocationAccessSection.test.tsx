@@ -27,8 +27,20 @@ function renderSection(access: Partial<LocationAccess> = {}) {
   );
 }
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 function row(label: string): HTMLElement {
-  const term = screen.getByText(label, { selector: "dt" });
+  const term = screen
+    .getAllByRole("term")
+    .find((element) => baseText(element) === label);
+  if (term === undefined) {
+    throw new Error(`expected ${label} as a term`);
+  }
   const element = term.closest(".list-row");
   if (!(element instanceof HTMLElement)) {
     throw new Error(`expected ${label} inside a list row`);
@@ -36,62 +48,64 @@ function row(label: string): HTMLElement {
   return element;
 }
 
+function badgeLabels(root: HTMLElement): string[] {
+  return [...root.querySelectorAll<HTMLElement>(".badge")].map((badge) =>
+    baseText(badge),
+  );
+}
+
 describe("LocationAccessSection", () => {
   it("バス停名と徒歩距離を同じ行に並べ、警告のない距離にはバッジを付けない", () => {
     renderSection();
 
-    expect(row("バス停")).toHaveTextContent("区役所前");
-    expect(row("徒歩距離")).toHaveTextContent("320m");
-    expect(within(row("徒歩距離")).queryByText("バス停から遠い")).toBeNull();
+    expect(baseText(row("バス停"))).toContain("区役所前");
+    expect(baseText(row("徒歩距離"))).toContain("320m");
+    expect(badgeLabels(row("徒歩距離"))).toEqual([]);
   });
 
   it("警告線を超える距離に結果ページと同じバッジを添える", () => {
     renderSection({ walkMeters: 640 });
 
     const distance = row("徒歩距離");
-    expect(distance).toHaveTextContent("640m");
-    const label = within(distance).getByText("バス停から遠い");
-    expect(label).toHaveClass("ruby-text");
-    expect(label.closest(".badge")).toHaveClass("badge", "badge-warning");
-    expect(label.closest(".badge")).not.toHaveClass("badge-outline");
+    expect(baseText(distance)).toContain("640m");
+    expect(badgeLabels(distance)).toEqual(["バス停から遠い"]);
+    const badge = distance.querySelector(".badge");
+    expect(badge?.querySelector("ruby")).not.toBeNull();
+    expect(badge).toHaveClass("badge", "badge-warning");
+    expect(badge).not.toHaveClass("badge-outline");
   });
 
   it("階段と坂道を結果ページと同じバッジと説明文で示す", () => {
     renderSection({ hasSteps: true, hasSteepSlope: true });
 
     const detour = row("道のり");
-    expect(within(detour).getByText("階段").closest(".badge")).toHaveClass("badge-warning");
-    expect(detour).toHaveTextContent("この道には1つ以上の階段があります。");
-    expect(within(detour).getByText("坂道").closest(".badge")).toHaveClass("badge-warning");
-    expect(detour).toHaveTextContent("この道には勾配8%を超える坂があります。");
+    expect(badgeLabels(detour)).toEqual(["階段", "坂道"]);
+    detour.querySelectorAll(".badge").forEach((badge) =>
+      expect(badge).toHaveClass("badge-warning"),
+    );
+    expect(baseText(detour)).toContain("この道には1つ以上の階段があります。");
+    expect(baseText(detour)).toContain("この道には勾配8%を超える坂があります。");
   });
 
   it("階段だけを検出したときも、道のりの行を出す", () => {
     renderSection({ hasSteps: true, hasSteepSlope: false });
 
     const detour = row("道のり");
-    expect(within(detour).getByText("階段")).toBeInTheDocument();
-    expect(within(detour).queryByText("坂道")).toBeNull();
+    expect(badgeLabels(detour)).toEqual(["階段"]);
   });
 
   it("坂だけを検出したときも、道のりの行を出す", () => {
     renderSection({ hasSteps: false, hasSteepSlope: true });
 
     const detour = row("道のり");
-    expect(within(detour).getByText("坂道")).toBeInTheDocument();
-    expect(within(detour).queryByText("階段")).toBeNull();
+    expect(badgeLabels(detour)).toEqual(["坂道"]);
   });
 
   it("階段も坂も検出しないときは、道のりの行を出さない", () => {
     renderSection();
 
-    expect(screen.queryByText("道のり", { selector: "dt" })).toBeNull();
-    expect(
-      screen.queryByText("階段も勾配8%を超える坂もありません。"),
-    ).toBeNull();
-    const labels = screen
-      .getAllByRole("term")
-      .map((term) => term.textContent);
+    const labels = screen.getAllByRole("term").map((term) => baseText(term));
+    expect(labels).not.toContain("道のり");
     expect(labels).toEqual(["バス停", "徒歩距離", "徒歩経路"]);
   });
 

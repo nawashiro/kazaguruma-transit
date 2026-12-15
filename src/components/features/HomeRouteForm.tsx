@@ -22,6 +22,7 @@ import type { RouteDestinationCategory } from "@/types/route-destinations";
 import { logger } from "@/utils/logger";
 import { markSearchStart, track } from "@/lib/analytics/tracking";
 import { isUnsearchablePlace } from "@/lib/transit/walk-access-level";
+import RubyText from "@/lib/ruby/RubyText";
 
 const UNSEARCHABLE_MESSAGE =
   "経路を検索できない地点があります。地点を選び直してください。";
@@ -153,11 +154,11 @@ export default function HomeRouteForm({
               : selectedDestination && <input type="hidden" name="destination" value={`${selectedDestination.lat},${selectedDestination.lng}`} />}
           <DateTimeSelector />
           <fieldset className="fieldset min-w-0 w-full border border-base-300 rounded-box bg-base-200 p-4 text-base">
-            <legend className="fieldset-legend text-xl"><span className="ruby-text">優先条件</span></legend>
+            <legend className="fieldset-legend text-xl"><RubyText>優先条件</RubyText></legend>
             {[{ value: false, label: "なるべく歩きたくない、時間がかかってもいい" }, { value: true, label: "歩いてもいい、早く着きたい" }].map(option => (
               <label key={String(option.value)} className="flex items-center gap-2 text-base cursor-pointer">
                 <input type="radio" className="radio shrink-0" name="prioritizeSpeed" value={String(option.value)} checked={prioritizeSpeed === option.value} onChange={() => selectPriority(option.value)} />
-                <span className="ruby-text">{option.label}</span>
+                <RubyText>{option.label}</RubyText>
               </label>
             ))}
           </fieldset>
@@ -169,7 +170,7 @@ export default function HomeRouteForm({
           <Button type="submit" testId="search-route" disabled={unsearchable}>経路を検索</Button>
         </form>
         <SiteNotice />
-        <p className="ruby-text text-base"><a href="https://kazaguruma.bus-go.com/sp/sp-busgo.php" target="_blank" rel="noopener noreferrer" className="link">最新の運行情報はこちら【千代田区公式】</a></p>
+        <p className="text-base"><RubyText><a href="https://kazaguruma.bus-go.com/sp/sp-busgo.php" target="_blank" rel="noopener noreferrer" className="link">最新の運行情報はこちら【千代田区公式】</a></RubyText></p>
       </div>
     </div>
   );

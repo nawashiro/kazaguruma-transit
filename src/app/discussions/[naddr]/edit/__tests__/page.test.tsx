@@ -5,6 +5,13 @@ import DiscussionEditPage from "../page";
 import type { Discussion } from "@/types/discussion";
 import type { DiscussionDetailModel } from "@/components/discussion/DiscussionDetailProvider";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 const authState = {
   user: {
     pubkey: "f".repeat(64),
@@ -284,12 +291,13 @@ describe("DiscussionEditPage listing request", () => {
 
     render(<DiscussionEditPage />);
 
-    expect(
-      await screen.findByRole("heading", { name: "基本情報を編集できません" }),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByText("会話の基本情報を編集できるのは会話作成者だけです。"),
-    ).toBeInTheDocument();
+    const heading = await screen.findByRole("heading", {
+      name: "基本情報を編集できません",
+    });
+    expect(heading).toBeInTheDocument();
+    expect(baseText(heading.closest("header")?.querySelector("p") ?? null)).toBe(
+      "会話の基本情報を編集できるのは会話作成者だけです。",
+    );
     expect(
       screen.queryByRole("link", { name: "会話に戻る" }),
     ).not.toBeInTheDocument();
@@ -342,9 +350,12 @@ describe("DiscussionEditPage listing request", () => {
     authState.user = { pubkey: "", isLoggedIn: false };
     const view = render(<DiscussionEditPage />);
 
-    expect(
-      await screen.findByText("会話の基本情報を編集できるのは会話作成者だけです。"),
-    ).toBeInTheDocument();
+    const heading = await screen.findByRole("heading", {
+      name: "基本情報を編集できません",
+    });
+    expect(baseText(heading.closest("header")?.querySelector("p") ?? null)).toBe(
+      "会話の基本情報を編集できるのは会話作成者だけです。",
+    );
     expect(routerPushMock).not.toHaveBeenCalled();
     const loginLink = await screen.findByRole("link", { name: /ログイン/ });
     if (loginLink instanceof HTMLButtonElement) {

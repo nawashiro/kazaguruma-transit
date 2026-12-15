@@ -38,6 +38,7 @@ import { buildLoginRoute } from "@/lib/navigation/auth-route";
 import { getCurrentRoute } from "@/lib/navigation/current-route";
 import { useSessionDraft } from "@/lib/forms/use-session-draft";
 import { POST_CONTENT_MAX_LENGTH } from "@/lib/discussion/limits";
+import RubyText from "@/lib/ruby/RubyText";
 
 const nostrServiceConfig = getNostrServiceConfig();
 const nostrService = createNostrService(nostrServiceConfig);
@@ -93,7 +94,7 @@ export default function DiscussionDetailPage() {
       aria-live="polite"
     >
       <div className="loading loading-spinner loading-sm" aria-hidden="true"></div>
-      <p className="ruby-text">{label}</p>
+      <p><RubyText>{label}</RubyText></p>
     </div>
   );
 
@@ -244,7 +245,7 @@ export default function DiscussionDetailPage() {
           <Link
             href="/discussions"
             className="btn text-base btn-primary gap-0 rounded-full dark:rounded-sm"
-          ><span className="ruby-text">会話一覧に戻る</span></Link>
+          ><RubyText>会話一覧に戻る</RubyText></Link>
         </div>
       </div>
     );
@@ -405,12 +406,12 @@ export default function DiscussionDetailPage() {
             role="status"
             aria-live="polite"
           >
-            <p className="ruby-text">{detail.error ?? "会話データの取得に失敗しました。"}</p>
+            <p><RubyText>{detail.error ?? "会話データの取得に失敗しました。"}</RubyText></p>
             <button
               type="button"
               className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
               onClick={() => void detail.reload()}
-            ><span className="ruby-text">再読み込み</span></button>
+            ><RubyText>再読み込み</RubyText></button>
           </div>
         </div>
       );
@@ -427,16 +428,16 @@ export default function DiscussionDetailPage() {
             role="status"
             aria-live="polite"
           >
-            <p className="ruby-text">
-              会話データの取得に時間がかかっています（{discussionCompletionReason}）。
+            <p>
+              <RubyText>会話データの取得に時間がかかっています（{discussionCompletionReason}）。
               受信待機中または relay 応答遅延の可能性があります。
-            </p>
+            </RubyText></p>
           </div>
           <button
             type="button"
             className="btn text-base btn-outline gap-0 rounded-full dark:rounded-sm"
             onClick={() => window.location.reload()}
-          ><span className="ruby-text">再読み込み</span></button>
+          ><RubyText>再読み込み</RubyText></button>
         </div>
       );
     }
@@ -448,7 +449,7 @@ export default function DiscussionDetailPage() {
           <Link
             href="/discussions"
             className="btn text-base btn-primary gap-0 rounded-full dark:rounded-sm"
-          ><span className="ruby-text">会話一覧に戻る</span></Link>
+          ><RubyText>会話一覧に戻る</RubyText></Link>
         </div>
       </div>
     );
@@ -476,12 +477,12 @@ export default function DiscussionDetailPage() {
                     role="status"
                     aria-live="polite"
                   >
-                    <p className="ruby-text">{postsLoadError}</p>
+                    <p><RubyText>{postsLoadError}</RubyText></p>
                     <button
                       type="button"
                       className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
                       onClick={() => void reloadContent()}
-                    ><span className="ruby-text">再読み込み</span></button>
+                    ><RubyText>再読み込み</RubyText></button>
                   </div>
                 ) : (
                   <EvaluationComponent
@@ -496,14 +497,14 @@ export default function DiscussionDetailPage() {
             <section aria-labelledby="opinion-groups-heading">
               <h2
                 id="opinion-groups-heading"
-                className="text-xl font-semibold mb-4 ruby-text"
+                className="text-xl font-semibold mb-4"
               >
-                意見グループ
-              </h2>
+                <RubyText>意見グループ
+              </RubyText></h2>
 
-              <p className="text-base-content mb-4 ruby-text">
-                投票を統計処理して、意見はグループ分けされます。どのグループでも共通した意見が評価されます。
-              </p>
+              <p className="text-base-content mb-4">
+                <RubyText>投票を統計処理して、意見はグループ分けされます。どのグループでも共通した意見が評価されます。
+              </RubyText></p>
 
               {isPostsLoading ? (
                 renderInlineLoading("分析データを読み込み中...")
@@ -513,16 +514,16 @@ export default function DiscussionDetailPage() {
                   role="status"
                   aria-live="polite"
                 >
-                  <p className="ruby-text">{postsLoadError}</p>
+                  <p><RubyText>{postsLoadError}</RubyText></p>
                 </div>
               ) : (
                 <>
                   {isAnalyzing && (
                     <div className="flex items-center justify-center p-4 mb-4">
                       <div className="loading loading-spinner loading-md mr-2"></div>
-                      <p className="text-base text-base-content ruby-text">
-                        コンセンサス分析中...
-                      </p>
+                      <p className="text-base text-base-content">
+                        <RubyText>コンセンサス分析中...
+                      </RubyText></p>
                     </div>
                   )}
 
@@ -543,7 +544,7 @@ export default function DiscussionDetailPage() {
                           role="tab"
                           aria-selected={consensusTab === "group-consensus"}
                           aria-label="共通の意見タブ"
-                        ><span className="ruby-text">共通の意見</span></button>
+                        ><RubyText>共通の意見</RubyText></button>
                         {analysisResult.groupRepresentativeComments.map(
                           (group, index) => (
                             <button
@@ -568,9 +569,9 @@ export default function DiscussionDetailPage() {
                                 65 + index
                               )}タブ`}
                             >
-                              <span className="ruby-text">
+                              <RubyText>
                                 グループ {String.fromCharCode(65 + index)}
-                              </span>
+                              </RubyText>
                             </button>
                           )
                         )}
@@ -588,14 +589,14 @@ export default function DiscussionDetailPage() {
                                 >
                                   <div className="card-body p-4">
                                     <div className="flex items-start justify-between mb-2">
-                                      <span className="badge badge-primary badge-md"><span className="ruby-text">{item.overallAgreePercentage}%の人が賛成</span></span>
+                                      <span className="badge badge-primary badge-md"><RubyText>{item.overallAgreePercentage}%の人が賛成</RubyText></span>
                                     </div>
                                     {item.post?.busStopTag && (
                                       <div className="mb-2">
-                                        <span className="badge badge-outline badge-md"><span className="ruby-text">{item.post.busStopTag}</span></span>
+                                        <span className="badge badge-outline badge-md"><RubyText>{item.post.busStopTag}</RubyText></span>
                                       </div>
                                     )}
-                                    <div className="prose prose-sm dark:prose-invert max-w-none ruby-text">
+                                    <div className="prose prose-sm dark:prose-invert max-w-none">
                                       {item.post?.content ? (
                                         item.post.content
                                           .split("\n")
@@ -619,9 +620,9 @@ export default function DiscussionDetailPage() {
                                 </div>
                               ))
                           ) : (
-                            <p className="text-base-content ruby-text">
-                              コンセンサス意見がありません。
-                            </p>
+                            <p className="text-base-content">
+                              <RubyText>コンセンサス意見がありません。
+                            </RubyText></p>
                           )}
                         </div>
                       ) : (
@@ -643,24 +644,24 @@ export default function DiscussionDetailPage() {
                                     <div className="flex items-start justify-between mb-2">
                                       <div className="flex gap-2">
                                         {item.voteType == "agree" ? (
-                                          <span className="badge badge-primary badge-md"><span className="ruby-text">{String.fromCharCode(65 + groupIndex)}
+                                          <span className="badge badge-primary badge-md"><RubyText>{String.fromCharCode(65 + groupIndex)}
                                             のうち
                                             {Math.round(item.agreeRatio * 100)}
-                                            %が賛成</span></span>
+                                            %が賛成</RubyText></span>
                                         ) : (
-                                          <span className="badge badge-warning badge-md"><span className="ruby-text">{String.fromCharCode(65 + groupIndex)}
+                                          <span className="badge badge-warning badge-md"><RubyText>{String.fromCharCode(65 + groupIndex)}
                                             のうち
                                             {Math.round(item.disagreeRatio * 100)}
-                                            %が反対</span></span>
+                                            %が反対</RubyText></span>
                                         )}
                                       </div>
                                     </div>
                                     {item.post?.busStopTag && (
                                       <div className="mb-2">
-                                        <span className="badge badge-outline badge-md"><span className="ruby-text">{item.post.busStopTag}</span></span>
+                                        <span className="badge badge-outline badge-md"><RubyText>{item.post.busStopTag}</RubyText></span>
                                       </div>
                                     )}
-                                    <div className="prose prose-sm dark:prose-invert max-w-none ruby-text">
+                                    <div className="prose prose-sm dark:prose-invert max-w-none">
                                       {item.post?.content ? (
                                         item.post.content
                                           .split("\n")
@@ -684,9 +685,9 @@ export default function DiscussionDetailPage() {
                                 </div>
                               ))
                             ) : (
-                              <p className="text-base-content ruby-text">
-                                このグループの代表的意見がありません。
-                              </p>
+                              <p className="text-base-content">
+                                <RubyText>このグループの代表的意見がありません。
+                              </RubyText></p>
                             );
                           })()}
                         </div>
@@ -705,13 +706,13 @@ export default function DiscussionDetailPage() {
           <section aria-labelledby="new-post-heading">
               <h2
                 id="new-post-heading"
-                className="text-xl font-semibold mb-4 ruby-text"
+                className="text-xl font-semibold mb-4"
               >
-                新しい投稿
-              </h2>
-              <p className="text-base text-base-content mb-4 ruby-text">
-                不足している論点や、課題へのアイデアを投稿してください。
-              </p>
+                <RubyText>新しい投稿
+              </RubyText></h2>
+              <p className="text-base text-base-content mb-4">
+                <RubyText>不足している論点や、課題へのアイデアを投稿してください。
+              </RubyText></p>
 
               <div className="card bg-base-100 shadow-sm border border-gray-200 dark:border-gray-700">
                 <div className="card-body">
@@ -720,10 +721,10 @@ export default function DiscussionDetailPage() {
                       <div>
                         <label
                           htmlFor="post-content"
-                          className="label ruby-text"
+                          className="label"
                         >
-                          <span className="label-text">投稿内容 *</span>
-                        </label>
+                          <RubyText><span className="label-text">投稿内容 *</span>
+                        </RubyText></label>
                         <textarea
                           id="post-content"
                           value={postForm.content}
@@ -746,9 +747,9 @@ export default function DiscussionDetailPage() {
                       </div>
 
                       <div>
-                        <label className="label ruby-text">
-                          <span className="label-text">バス停タグ（任意）</span>
-                        </label>
+                        <label className="label">
+                          <RubyText><span className="label-text">バス停タグ（任意）</span>
+                        </RubyText></label>
 
                         <div className="space-y-2">
                           <select

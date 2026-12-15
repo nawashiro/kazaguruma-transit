@@ -1,6 +1,13 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import Sidebar from "../Sidebar";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 describe("Sidebar", () => {
   const getSidebarNavigation = () =>
     screen.getByRole("navigation", { name: "サイトナビゲーション" });
@@ -53,6 +60,24 @@ describe("Sidebar", () => {
     expect(toggleSidebar).toHaveBeenCalledTimes(1);
   });
 
+  it("メニューのリンク直下にラベルの文字を直接置かないこと", () => {
+    render(<Sidebar toggleSidebar={jest.fn()} koFiUsername="nawashiro" />);
+
+    const links = [
+      ...getSidebarNavigation().querySelectorAll("ul > li > a"),
+    ];
+
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      const labelNodes = [...link.childNodes].filter(
+        (node) =>
+          !(node instanceof SVGElement) &&
+          (node.textContent ?? "").trim().length > 0,
+      );
+      expect(labelNodes).toHaveLength(1);
+    }
+  });
+
   it("サイトマップへの導線を表示しないこと", () => {
     render(<Sidebar toggleSidebar={jest.fn()} koFiUsername="nawashiro" />);
 
@@ -95,7 +120,8 @@ describe("Sidebar", () => {
   it("DaisyUI menu gridの各項目を単一のlabel wrapperで構成すること", () => {
     render(<Sidebar toggleSidebar={jest.fn()} koFiUsername="nawashiro" />);
 
-    const items = getSidebarNavigation().querySelectorAll(
+    const navigation = getSidebarNavigation();
+    const items = navigation.querySelectorAll(
       ".menu li > a, .menu li > details > summary",
     );
     expect(items).toHaveLength(12);
@@ -106,7 +132,7 @@ describe("Sidebar", () => {
       "場所をさがす",
       "意見交換",
       "使い方やサイト情報",
-      "はじめての方かたへ",
+      "はじめての方へ",
       "サイトの使い方",
       "受賞について",
       "ライセンス",
@@ -114,19 +140,24 @@ describe("Sidebar", () => {
       "設定",
       "開発者を支援する",
     ];
+    const expectedWrapperCounts = [1, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1];
     const normalizedItemLabels = Array.from(items).map((item) =>
-      (item.textContent ?? "").replace(/\s+/g, "").trim(),
+      baseText(item).replace(/\s+/g, "").trim(),
     );
     expect(normalizedItemLabels).toEqual(expectedLabels);
 
+    expect(navigation.querySelectorAll(".ruby-text")).toHaveLength(0);
+
     items.forEach((item, index) => {
-      const wrappers = item.querySelectorAll(":scope > span.ruby-text");
-      expect(wrappers).toHaveLength(1);
+      const wrappers = item.querySelectorAll(":scope > span");
+      expect(wrappers).toHaveLength(expectedWrapperCounts[index]);
       const wrapper = wrappers[0];
-      if (!wrapper) throw new Error(`missing label wrapper at index ${index}`);
-      expect(wrapper).toHaveTextContent(expectedLabels[index]);
-      expect(wrapper.querySelector("svg")).toBeNull();
-      expect(item).not.toHaveClass("ruby-text");
+      if (wrapper) {
+        expect(baseText(wrapper)).toBe(expectedLabels[index]);
+        expect(wrapper.querySelector("svg")).toBeNull();
+        expect(wrapper.querySelector("ruby")).not.toBeNull();
+      }
+      expect(item.querySelectorAll("svg")).toHaveLength(1);
       expect(item).not.toHaveClass("gap-0");
     });
 

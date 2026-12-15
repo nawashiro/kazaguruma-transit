@@ -2,6 +2,13 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, jest } from "@jest/globals";
 import LicensePage from "@/app/license/page";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 jest.mock("@/lib/license/licensePayload", () => ({
   getLicensePagePayload: jest.fn(async () => ({
     software: { name: "app", version: "1.0.0", license: "MIT", author: "Team" },
@@ -14,9 +21,14 @@ jest.mock("@/lib/license/licensePayload", () => ({
 describe("LicensePage sections", () => {
   it("open data 名の風ぐるまを、風だけの既存ルビで表示する", async () => {
     const ui = await LicensePage();
-    const { container } = render(ui);
+    render(ui);
 
-    const ruby = container.querySelector("table ruby");
+    const openDataTable = screen.getByRole("table", {
+      name: "使用オープンデータ",
+    });
+    const ruby = Array.from(openDataTable.querySelectorAll("ruby")).find(
+      (candidate) => baseText(candidate) === "風",
+    );
     expect(ruby?.querySelector("rt")?.textContent).toBe("かざ");
     expect(ruby?.textContent).toBe("風かざ");
   });

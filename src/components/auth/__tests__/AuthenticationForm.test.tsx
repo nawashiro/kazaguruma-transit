@@ -22,6 +22,13 @@ jest.mock("@/lib/auth/auth-context", () => ({
   useAuth: () => mockAuth,
 }));
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -205,7 +212,8 @@ describe("AuthenticationForm public boundary", () => {
             : screen.getByRole("checkbox", { name: /プライバシー/ });
       fireEvent.invalid(invalidControl);
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(expectedMessage);
+      const alert = await screen.findByRole("alert");
+      expect(baseText(alert)).toContain(expectedMessage);
     },
   );
 

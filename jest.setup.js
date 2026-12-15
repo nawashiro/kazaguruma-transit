@@ -4,6 +4,16 @@
 // learn more: https://github.com/testing-library/jest-dom
 import "@testing-library/jest-dom";
 
+// jsdomは`display: ruby`を持たない。アクセシブル名の計算は、インライン以外の
+// 子要素の前後に空白を入れるため、ブラウザと同じくルビをインラインとして扱わせる。
+if (typeof document !== "undefined") {
+  document.head.appendChild(
+    Object.assign(document.createElement("style"), {
+      textContent: "ruby, span { display: inline; }",
+    }),
+  );
+}
+
 // Keep NDK's protocol codecs real while isolating transport and signing in tests.
 jest.mock("@nostr-dev-kit/ndk", () => {
   const actual = jest.requireActual("@nostr-dev-kit/ndk");

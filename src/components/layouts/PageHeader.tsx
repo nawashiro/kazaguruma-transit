@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+
+import Ruby from "@/lib/ruby/Ruby";
 import Breadcrumbs, { type BreadcrumbItem } from "./Breadcrumbs";
 
 interface PageHeaderProps {
@@ -6,6 +8,10 @@ interface PageHeaderProps {
   description?: ReactNode;
   eyebrow?: ReactNode;
   breadcrumbs?: BreadcrumbItem[];
+}
+
+function withRuby(node: ReactNode): ReactNode {
+  return typeof node === "string" ? <Ruby text={node} /> : node;
 }
 
 /**
@@ -18,15 +24,14 @@ export default function PageHeader({
   breadcrumbs,
 }: PageHeaderProps) {
   return (
-    // ヘッダー自体に.ruby-textを付けると内側のパンくずまでRubyful v2の置換対象になるため、ルビは本文側の要素に付ける
     <header className="my-4 space-y-2">
       {breadcrumbs && breadcrumbs.length > 0 && (
         <Breadcrumbs items={breadcrumbs} />
       )}
-      {eyebrow && <p className="font-semibold ruby-text">{eyebrow}</p>}
-      <h1 className="text-3xl font-bold ruby-text">{title}</h1>
+      {eyebrow && <p className="font-semibold">{withRuby(eyebrow)}</p>}
+      <h1 className="text-3xl font-bold">{withRuby(title)}</h1>
       {description && (
-        <p className="whitespace-pre-line text-lg ruby-text">{description}</p>
+        <p className="whitespace-pre-line text-lg">{withRuby(description)}</p>
       )}
     </header>
   );

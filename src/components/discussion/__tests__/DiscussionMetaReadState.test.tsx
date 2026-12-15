@@ -3,6 +3,13 @@ import "@testing-library/jest-dom";
 import { DiscussionMetaReadState } from "../DiscussionMetaReadState";
 import type { Discussion } from "@/types/discussion";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 const knownDiscussion: Discussion = {
   id: "34550:" + "a".repeat(64) + ":test-discussion",
   dTag: "test-discussion",
@@ -42,11 +49,12 @@ describe("DiscussionMetaReadState", () => {
       screen.queryByRole("heading", { level: 1, name: "会話情報" }),
     ).not.toBeInTheDocument();
     const status = screen.getByRole("status");
-    expect(status).toHaveTextContent("読み込み中");
-    const message = status.querySelector<HTMLElement>(":scope > p.ruby-text");
+    expect(baseText(status)).toContain("読み込み中");
+    const message = status.querySelector<HTMLElement>(":scope > p");
     expect(message).not.toBeNull();
     if (!message) throw new Error("loading message paragraph was not rendered");
-    expect(message).toHaveTextContent("会話情報を読み込み中");
+    expect(baseText(message)).toContain("会話情報を読み込み中");
+    expect(message.querySelector("ruby")).not.toBeNull();
     expect(status).toHaveAttribute("aria-live", "polite");
   });
 
@@ -64,7 +72,12 @@ describe("DiscussionMetaReadState", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "テスト会話" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("説明", { selector: "p" })).toBeInTheDocument();
+    const header = screen
+      .getByRole("heading", { level: 1, name: "テスト会話" })
+      .closest("header");
+    const description = header?.querySelector("p") ?? null;
+    expect(baseText(description)).toBe("説明");
+    expect(description?.querySelector("ruby")).not.toBeNull();
   });
 
   it("エラー時は汎用見出しを描画せず再試行をアクセシブルに表示する", () => {
@@ -83,7 +96,7 @@ describe("DiscussionMetaReadState", () => {
       screen.queryByRole("heading", { level: 1, name: "会話情報" }),
     ).not.toBeInTheDocument();
     const status = screen.getByRole("status");
-    expect(status).toHaveTextContent("取得に失敗");
+    expect(baseText(status)).toContain("取得に失敗");
     expect(status).toHaveAttribute("aria-live", "polite");
     expect(status).toHaveClass(
       "alert",
@@ -111,7 +124,7 @@ describe("DiscussionMetaReadState", () => {
       screen.queryByRole("heading", { level: 1, name: "会話情報" }),
     ).not.toBeInTheDocument();
     const status = screen.getByRole("status");
-    expect(status).toHaveTextContent("表示内容は暫定です");
+    expect(baseText(status)).toContain("表示内容は暫定です");
     expect(status).toHaveAttribute("aria-live", "polite");
     expect(status).toHaveClass(
       "alert",

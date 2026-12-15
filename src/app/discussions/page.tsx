@@ -13,6 +13,7 @@ import { buildNaddrFromDiscussion } from "@/lib/nostr/naddr-utils";
 import { truncateDiscussionDescription } from "@/lib/discussion/display";
 import { resolveDiscussionReferences } from "@/lib/discussion/discussion-reference-resolver";
 import { useDiscussionManagement } from "@/components/discussion/DiscussionManagementProvider";
+import RubyText from "@/lib/ruby/RubyText";
 
 export default function DiscussionsPage() {
   const { user } = useAuth();
@@ -43,12 +44,12 @@ export default function DiscussionsPage() {
   // ディスカッション機能が有効になっているか確認し、それに応じて表示を切り替える
   if (!isDiscussionsEnabled()) {
     return (
-      <div className="py-8 ruby-text">
-        <PageHeader
+      <div className="py-8">
+        <RubyText><PageHeader
           title="意見交換機能"
           description="この機能は現在利用できません。"
         />
-      </div>
+      </RubyText></div>
     );
   }
 
@@ -57,10 +58,10 @@ export default function DiscussionsPage() {
             <section aria-labelledby="discussions-list-heading">
               <h2
                 id="discussions-list-heading"
-                className="text-xl font-semibold mb-4 ruby-text"
+                className="text-xl font-semibold mb-4"
               >
-                会話一覧
-              </h2>
+                <RubyText>会話一覧
+              </RubyText></h2>
 
               {isLoading ? (
                 <div role="status" aria-live="polite" className="space-y-4">
@@ -80,7 +81,7 @@ export default function DiscussionsPage() {
                     type="button"
                     className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
                     onClick={() => void reload()}
-                  ><span className="ruby-text">再読み込み</span></button>
+                  ><RubyText>再読み込み</RubyText></button>
                 </div>
               ) : discussions.length > 0 ? (
                 <>
@@ -91,7 +92,7 @@ export default function DiscussionsPage() {
                         type="button"
                         className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
                         onClick={() => void reload()}
-                      ><span className="ruby-text">再読み込み</span></button>
+                      ><RubyText>再読み込み</RubyText></button>
                     </div>
                   )}
                   <div className="space-y-4">
@@ -105,27 +106,26 @@ export default function DiscussionsPage() {
                       >
                         <div className="card bg-base-100 shadow-sm hover:shadow-md transition-shadow border border-gray-200 dark:border-gray-700">
                           <div className="card-body p-4">
-                            <h3 className="card-title inline text-lg gap-0"><span className="ruby-text">{discussion.title}</span></h3>
-                            <p className="text-base text-base-content ruby-text">
-                              {truncateDiscussionDescription(discussion.description)}
-                            </p>
+                            <h3 className="card-title inline text-lg gap-0"><RubyText>{discussion.title}</RubyText></h3>
+                            <p className="text-base text-base-content">
+                              <RubyText>{truncateDiscussionDescription(discussion.description)}
+                            </RubyText></p>
                             <div className="flex justify-between items-center mt-2">
                               <div className="text-base-content space-y-1">
                                 <time
-                                  className="ruby-text"
                                   dateTime={new Date(
                                     discussion.createdAt * 1000
                                   ).toISOString()}
                                 >
-                                  {formatRelativeTime(discussion.createdAt)}
-                                </time>
+                                  <RubyText>{formatRelativeTime(discussion.createdAt)}
+                                </RubyText></time>
                               </div>
                               <div className="flex items-center gap-2">
                                 {(user.pubkey === discussion.authorPubkey ||
                                   discussion.moderators.some(
                                     (m) => m.pubkey === user.pubkey
                                   )) && (
-                                  <p className="badge badge-primary badge-md"><span className="ruby-text">参加中</span></p>
+                                  <p className="badge badge-primary badge-md"><RubyText>参加中</RubyText></p>
                                 )}
                                 <p className="text-base">
                                   {discussion.moderators.length + 1}
@@ -147,13 +147,13 @@ export default function DiscussionsPage() {
                     type="button"
                     className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
                     onClick={() => void reload()}
-                  ><span className="ruby-text">再読み込み</span></button>
+                  ><RubyText>再読み込み</RubyText></button>
                 </div>
               ) : (
                 <div className="py-8">
-                  <p className="text-base-content ruby-text">
-                    会話がまだありません。
-                  </p>
+                  <p className="text-base-content">
+                    <RubyText>会話がまだありません。
+                  </RubyText></p>
                 </div>
               )}
             </section>
@@ -162,20 +162,20 @@ export default function DiscussionsPage() {
             <section aria-labelledby="create-discussion-section">
               <h2
                 id="create-discussion-section"
-                className="text-xl font-semibold mb-4 ruby-text"
+                className="text-xl font-semibold mb-4"
               >
-                会話を作成
-              </h2>
+                <RubyText>会話を作成
+              </RubyText></h2>
 
               <div className="card bg-base-100 shadow-sm border border-gray-200 dark:border-gray-700">
                 <div className="card-body">
-                  <p className="text-base text-base-content ruby-text mb-4">
-                    誰でも新しい会話を作成できます。
-                  </p>
+                  <p className="text-base text-base-content mb-4">
+                    <RubyText>誰でも新しい会話を作成できます。
+                  </RubyText></p>
                   <Link
                     href="/discussions/create"
                     className="btn text-base btn-primary gap-0 w-full rounded-full dark:rounded-sm"
-                  ><span className="ruby-text">新しい会話を作成</span></Link>
+                  ><RubyText>新しい会話を作成</RubyText></Link>
                 </div>
               </div>
             </section>

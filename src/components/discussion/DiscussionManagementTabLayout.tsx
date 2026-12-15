@@ -10,6 +10,7 @@ import { DiscussionRoleCard, type DiscussionRole } from "@/components/discussion
 import PageHeader from "@/components/layouts/PageHeader";
 import { useDiscussionManagement } from "@/components/discussion/DiscussionManagementProvider";
 import { DiscussionReadStatus } from "@/components/discussion/DiscussionReadStatus";
+import RubyText from "@/lib/ruby/RubyText";
 
 const MANAGEMENT_TABS = [
   { href: "/discussions", label: "会話一覧" },
@@ -104,14 +105,14 @@ function DiscussionManagementTabLayoutContent({
           role="status"
           aria-live="polite"
         >
-          <p className="ruby-text">
-            {management.error ?? "掲載一覧の会話情報を取得できませんでした。"}
-          </p>
+          <p>
+            <RubyText>{management.error ?? "掲載一覧の会話情報を取得できませんでした。"}
+          </RubyText></p>
           <button
             type="button"
             className="btn text-base btn-outline gap-0 min-h-[44px] rounded-full dark:rounded-sm"
             onClick={() => void management.reload()}
-          ><span className="ruby-text">再読み込み</span></button>
+          ><RubyText>再読み込み</RubyText></button>
         </div>
       ) : (
         <DiscussionReadStatus
@@ -142,7 +143,7 @@ function DiscussionManagementTabLayoutContent({
               aria-current={isActive ? "page" : undefined}
               tabIndex={isActive ? 0 : -1}
               onKeyDown={(event) => handleKeyDown(event, index)}
-            ><span className="ruby-text">{tab.label}</span></Link>
+            ><RubyText>{tab.label}</RubyText></Link>
           );
         })}
       </nav>

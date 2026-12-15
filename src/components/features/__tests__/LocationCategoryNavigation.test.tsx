@@ -132,6 +132,13 @@ const LOCATION_CATEGORY_PANEL_ID = "location-category-panel";
 
 const BASE_URL = "https://kazaguruma.invalid";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 function renderNavigation(
   pathname = "/locations/1302",
   searchParams = new URLSearchParams(),
@@ -175,7 +182,7 @@ describe("LocationCategoryNavigation", () => {
     expect(navigation).toHaveClass("tabs", "tabs-box");
 
     const tabs = getCategoryLinks();
-    expect(tabs.map((tab) => tab.textContent)).toEqual(
+    expect(tabs.map((tab) => baseText(tab))).toEqual(
       categories.map(({ category }) => category),
     );
 
@@ -355,7 +362,7 @@ describe("LocationCategoryNavigation", () => {
     renderNavigation();
 
     getCategoryLinks().forEach((link, index) => {
-      expect(link.textContent).toBe(categories[index]?.category);
+      expect(baseText(link)).toBe(categories[index]?.category);
       expect(link).toHaveClass("whitespace-nowrap");
       expect(link.querySelector("br")).toBeNull();
       expect(link).not.toHaveClass(
@@ -379,11 +386,11 @@ describe("LocationCategoryNavigation", () => {
         "text-base",
         "px-4",
         "text-base-content",
-        "ruby-text",
         "gap-0",
         "min-h-[44px]",
         "min-w-[44px]",
       );
+      expect(link.querySelector("ruby")).not.toBeNull();
       expect(link).toHaveClass(
         "focus-visible:outline",
         "focus-visible:outline-2",

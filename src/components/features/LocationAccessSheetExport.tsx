@@ -7,6 +7,7 @@ import Button from "@/components/ui/Button";
 import type { LocationAccess } from "@/lib/location/location-access";
 import { track } from "@/lib/analytics/tracking";
 import { logger } from "@/utils/logger";
+import RubyText from "@/lib/ruby/RubyText";
 
 const SHEET_ENDPOINT = "/api/pdf/location-access";
 const DEFAULT_ERROR = "PDFの生成に失敗しました。時間をおいて再度お試しください。";
@@ -78,7 +79,7 @@ export function LocationAccessSheetExport({
     <>
       {error !== null && (
         <div role="alert" className="alert alert-error alert-soft mt-2 text-base-content!">
-          <p className="ruby-text">{error}</p>
+          <p><RubyText>{error}</RubyText></p>
         </div>
       )}
       <Button

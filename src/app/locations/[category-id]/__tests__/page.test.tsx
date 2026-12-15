@@ -267,6 +267,13 @@ function expectNoLegacyLocationLoaderCalls(): void {
   expect(mockLoadLocationCategories).not.toHaveBeenCalled();
 }
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 beforeEach(() => {
   mockNotFound.mockClear();
   mockLoadLocationPageData.mockReset();
@@ -298,9 +305,15 @@ describe("server category page", () => {
     }
 
     expect(screen.getByRole("heading", { level: 1, name: "場所をさがす" })).toBeInTheDocument();
-    expect(screen.getByText(farLocation.name)).toBeInTheDocument();
-    expect(screen.getByText(nearLocation.name)).toBeInTheDocument();
-    expect(screen.queryByText(unrelatedLocation.name)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 3, name: farLocation.name }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 3, name: nearLocation.name }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { level: 3, name: unrelatedLocation.name }),
+    ).not.toBeInTheDocument();
     expect(mockLoadLocationPageData).toHaveBeenCalledTimes(1);
 
     const detailLinks = getNativeDetailLinks();
@@ -339,8 +352,8 @@ describe("server category page", () => {
 
     expectAreaHeadingOrder("九段南", "神田");
     const detailLinks = getNativeDetailLinks();
-    expect(detailLinks[0]).toHaveTextContent(nearLocation.name);
-    expect(detailLinks[1]).toHaveTextContent(farLocation.name);
+    expect(baseText(detailLinks[0])).toContain(nearLocation.name);
+    expect(baseText(detailLinks[1])).toContain(farLocation.name);
   });
 
   it("shows a non-URI license as text on the card", async () => {
@@ -369,7 +382,7 @@ describe("server category page", () => {
     }
 
     const attribution = Array.from(document.querySelectorAll("p")).find(
-      (candidate) => candidate.textContent === "写真 さくら・Public domain",
+      (candidate) => baseText(candidate) === "写真 さくら・Public domain",
     );
     expect(attribution).toBeDefined();
     expect(attribution?.tagName).toBe("P");
@@ -403,7 +416,7 @@ describe("server category page", () => {
     }
 
     const attribution = Array.from(document.querySelectorAll("p")).find(
-      (candidate) => candidate.textContent === "写真 作者不明・CC BY 4.0",
+      (candidate) => baseText(candidate) === "写真 作者不明・CC BY 4.0",
     );
     expect(attribution).toBeDefined();
     expect(attribution?.tagName).toBe("P");
@@ -487,7 +500,7 @@ describe("server category page", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent(/距離|近い順/);
     const detailLinks = getNativeDetailLinks();
-    expect(detailLinks.map((link) => link.textContent)).toEqual([
+    expect(detailLinks.map((link) => baseText(link))).toEqual([
       expect.stringContaining(nearLocation.name),
       expect.stringContaining(farLocation.name),
     ]);
@@ -514,7 +527,7 @@ describe("server category page", () => {
 
     const detailLinks = getNativeDetailLinks();
     expect(
-      detailLinks.some((link) => link.textContent?.includes(nearLocation.name)),
+      detailLinks.some((link) => baseText(link).includes(nearLocation.name)),
     ).toBe(true);
     expect(mockNotFound).not.toHaveBeenCalled();
   });

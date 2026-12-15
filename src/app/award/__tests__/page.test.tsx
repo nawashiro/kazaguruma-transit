@@ -4,6 +4,13 @@ import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import AwardPage from "../page";
 
+function baseText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent ?? "";
+}
+
 describe("AwardPage", () => {
   it("受賞ページは専用award-dataをimportしない", () => {
     const awardPageSource = readFileSync(
@@ -23,21 +30,23 @@ describe("AwardPage", () => {
   });
 
   it("受賞内容と公式な確認先を表示する", () => {
-    render(<AwardPage />);
+    const { container } = render(<AwardPage />);
 
     expect(
       screen.getByRole("heading", { level: 1, name: "受賞について" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("行政課題解決賞")).toBeInTheDocument();
-    expect(screen.getByText("サービス開発部門 ファイナリスト")).toBeInTheDocument();
-    expect(screen.getByText("2025年10月25日")).toBeInTheDocument();
     expect(
-      screen.getByText("東京都デジタルサービス局（都知事杯オープンデータ・ハッカソン運営事務局）"),
+      screen.getByRole("heading", { level: 2, name: "行政課題解決賞" }),
     ).toBeInTheDocument();
+    expect(Array.from(container.querySelectorAll("dd"), baseText)).toEqual([
+      "サービス開発部門 ファイナリスト",
+      "2025年10月25日",
+      "東京都デジタルサービス局（都知事杯オープンデータ・ハッカソン運営事務局）",
+    ]);
 
     const projectLink = screen.getByRole("link", { name: /東京都の作品紹介を見る/ });
     expect(projectLink).not.toHaveClass("ruby-text");
-    expect(projectLink.querySelector("span.ruby-text")).not.toBeNull();
+    expect(projectLink.querySelector("span ruby")).not.toBeNull();
     expect(projectLink).toHaveAttribute(
       "href",
       "https://odhackathon.metro.tokyo.lg.jp/collection/54/?year=2025",
@@ -45,7 +54,7 @@ describe("AwardPage", () => {
 
     const badgeLink = screen.getByRole("link", { name: "オープンバッジを確認する" });
     expect(badgeLink).not.toHaveClass("ruby-text");
-    expect(badgeLink.querySelector("span.ruby-text")).not.toBeNull();
+    expect(badgeLink.querySelector("span ruby")).not.toBeNull();
     expect(badgeLink).toHaveAttribute(
       "href",
       "https://www.openbadge-global.com/ns/portal/openbadge/public/assertions/detail/RWRseGxrR0NmM0Q5QnAwdTdjeHFHdz09",
@@ -55,9 +64,14 @@ describe("AwardPage", () => {
   it("説明の風ぐるまを、風だけの既存ルビで表示する", () => {
     const { container } = render(<AwardPage />);
 
-    const ruby = container.querySelector("p.ruby-text ruby");
-    expect(ruby?.querySelector("rt")).toHaveTextContent("かざ");
-    expect(ruby?.textContent).toBe("風かざ");
+    const windRubies = Array.from(container.querySelectorAll("ruby")).filter(
+      (ruby) => baseText(ruby) === "風",
+    );
+
+    expect(windRubies).toHaveLength(1);
+    const [ruby] = windRubies;
+    expect(ruby.querySelector("rt")).toHaveTextContent("かざ");
+    expect(ruby.textContent).toBe("風かざ");
   });
 
   it("見出しを直接ルビ対象にし、低コントラストなテーマ色を使わない", () => {
@@ -65,7 +79,9 @@ describe("AwardPage", () => {
 
     for (const heading of screen.getAllByRole("heading", { level: 2 })) {
       expect(heading).not.toHaveClass("ruby-text");
-      expect(heading.querySelector(":scope > span.ruby-text")).not.toBeNull();
+      const label = heading.querySelector(":scope > span");
+      expect(label).not.toBeNull();
+      expect(label?.querySelector("ruby")).not.toBeNull();
     }
 
     expect(container.querySelector(".text-primary")).not.toBeInTheDocument();
@@ -77,7 +93,9 @@ describe("AwardPage", () => {
   it("見出しと重複する受賞バッジを表示しない", () => {
     const { container } = render(<AwardPage />);
 
-    expect(screen.queryByText("受賞")).not.toBeInTheDocument();
+    for (const element of screen.queryAllByText("受賞")) {
+      expect(element.closest("h1, h2, ruby")).not.toBeNull();
+    }
     expect(container.querySelector(".badge")).not.toBeInTheDocument();
   });
 });

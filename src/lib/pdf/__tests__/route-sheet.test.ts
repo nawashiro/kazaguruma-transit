@@ -2,7 +2,7 @@
 
 import sharp from "sharp";
 
-import { renderRouteSheet, truncateMemo } from "../route-sheet";
+import { renderRouteSheet } from "../route-sheet";
 import {
   altTexts,
   catalogEntry,
@@ -665,25 +665,105 @@ describeIfFonts("1ページ目の内容", () => {
     expect(boarding?.text).not.toContain("メモの本文です。");
   });
 
-  it("メモの本文を1行に収める", async () => {
+  it("メモの本文が余白に収まるときは、折り返して全文を載せる", async () => {
+    const content =
+      "この停留所は入口が狭く、車いすの方は介助が必要です。朝は混み合いますので余裕を持ってお越しください。";
     const pdf = await render({
       ...base,
       memoData: {
         麹町出張所: {
           id: "memo",
-          content:
-            "この停留所は入口が狭く、車いすの方は介助が必要です。朝は混み合いますので余裕を持ってお越しください。",
+          content,
           busStopTag: "麹町出張所",
           evaluationStats: { positiveCount: 0, negativeCount: 0, score: 0 },
         },
       },
     });
-    const lines = bodyLines(pdf).filter((item) => item.text.includes("この停留所は"));
-    const heading = bodyLines(pdf).find((item) => item.text === "コミュニティによるアドバイス");
+    const rows = bodyLines(pdf);
+    const heading = rows.find(
+      (item) => item.text === "コミュニティによるアドバイス",
+    );
+    const contentLines = rows.filter(
+      (item) =>
+        heading !== undefined &&
+        item.y < heading.y &&
+        content.includes(item.text),
+    );
+    const text = sheetText(pdf);
 
-    expect(lines).toHaveLength(1);
-    expect(lines[0].text.endsWith("…")).toBe(true);
     expect(heading).toBeDefined();
+    expect(contentLines.length).toBeGreaterThan(1);
+    expect(text).toContain(content);
+    expect(text).not.toContain("…");
+  });
+
+  it("複数の停留所に長いメモがあるとき、各停留所の本文を1行ずつ載せ、余りを乗降順に配る", async () => {
+    const originContent = `出発側の助言です。${"あ".repeat(360)}`;
+    const destinationContent = `到着側の助言です。${"い".repeat(360)}`;
+    const pdf = await render({
+      ...base,
+      memoData: {
+        麹町出張所: {
+          id: "memo-origin",
+          content: originContent,
+          busStopTag: "麹町出張所",
+          evaluationStats: { positiveCount: 0, negativeCount: 0, score: 0 },
+        },
+        区役所: {
+          id: "memo-destination",
+          content: destinationContent,
+          busStopTag: "区役所",
+          evaluationStats: { positiveCount: 0, negativeCount: 0, score: 0 },
+        },
+      },
+    });
+    const rows = bodyLines(pdf);
+    const heading = rows.find(
+      (item) => item.text === "コミュニティによるアドバイス",
+    );
+    const below = rows.filter(
+      (item) => heading !== undefined && item.y < heading.y,
+    );
+    const originLines = below.filter((item) => item.text.includes("あ"));
+    const destinationLines = below.filter((item) => item.text.includes("い"));
+
+    expect(below.some((item) => item.text === "麹町出張所")).toBe(true);
+    expect(below.some((item) => item.text === "区役所")).toBe(true);
+    expect(originLines.length).toBeGreaterThanOrEqual(1);
+    expect(destinationLines.length).toBeGreaterThanOrEqual(1);
+    expect(originLines.length).toBeGreaterThan(destinationLines.length);
+    expect(destinationLines.at(-1)?.text.endsWith("…")).toBe(true);
+  });
+
+  it("余白に収まらないメモは、最後に描いた行で省略記号を付ける", async () => {
+    const pdf = await render({
+      ...base,
+      memoData: {
+        麹町出張所: {
+          id: "memo",
+          content: "あ".repeat(1000),
+          busStopTag: "麹町出張所",
+          evaluationStats: { positiveCount: 0, negativeCount: 0, score: 0 },
+        },
+      },
+    });
+    const rows = bodyLines(pdf);
+    const heading = rows.find(
+      (item) => item.text === "コミュニティによるアドバイス",
+    );
+    const contentLines = rows.filter(
+      (item) =>
+        heading !== undefined && item.y < heading.y && item.text.includes("あ"),
+    );
+    const items = extractText(pdf).filter(
+      (item) => item.page === 1 && !isRuby(item),
+    );
+    const lowest = items.reduce((left, right) => (left.y < right.y ? left : right));
+    const limit = SHEET_HEIGHT - SHEET_MARGIN;
+
+    expect(contentLines.length).toBeGreaterThan(5);
+    expect(lowest.text.endsWith("…")).toBe(true);
+    expect(textBottomPt(lowest, SHEET_HEIGHT)).toBeLessThanOrEqual(limit);
   });
 
   it("組版に使う文字をすべて12pt以上で組む", async () => {
@@ -1066,24 +1146,6 @@ describeIfFonts("紙面に置く画像", () => {
     expect(raw).toContain("/ColorSpace /DeviceGray");
     expect(raw).not.toContain("/DeviceRGB");
     expect(raw).not.toContain("/DeviceCMYK");
-  });
-});
-
-describe("truncateMemo", () => {
-  it("短いメモはそのまま返す", () => {
-    expect(truncateMemo("メモの本文です。")).toBe("メモの本文です。");
-  });
-
-  it("長いメモは1行の長さで切って省略記号を付ける", () => {
-    const memo = "メモの本文です。".repeat(20);
-    const truncated = truncateMemo(memo);
-
-    expect(truncated.endsWith("…")).toBe(true);
-    expect(truncated.length).toBeLessThanOrEqual(32);
-  });
-
-  it("空白だけのメモは空にする", () => {
-    expect(truncateMemo("   ")).toBe("");
   });
 });
 

@@ -30,6 +30,7 @@ const WIDTH = SHEET_WIDTH - SHEET_MARGIN * 2;
 async function renderParagraph(
   text: string,
   glyphs: Array<{ kind: "stop" | "place" } | { step: number }>,
+  maxLines?: number,
 ): Promise<{ pdf: Buffer; next: number }> {
   const doc = new PDFDocument({ size: "A4", margin: 0 });
   const chunks: Buffer[] = [];
@@ -42,6 +43,7 @@ async function renderParagraph(
     fontSize: SHEET_BODY_SIZE,
     bold: true,
     glyphs,
+    maxLines,
   });
   doc.end();
   await finished;
@@ -136,5 +138,56 @@ describeIfFonts("番号の印を置く見出し", () => {
         1,
       );
     }
+  });
+});
+
+describeIfFonts("段落の最大行数", () => {
+  it("指定した行数で切り、最後の行に省略記号を付ける", async () => {
+    const text = "あ".repeat(100);
+    const fullHeight = paragraphHeight(fonts!, text, {
+      width: WIDTH,
+      fontSize: SHEET_BODY_SIZE,
+    });
+    const clippedHeight = paragraphHeight(fonts!, text, {
+      width: WIDTH,
+      fontSize: SHEET_BODY_SIZE,
+      maxLines: 2,
+    });
+    const { pdf } = await renderParagraph(text, [], 2);
+    const lines = extractText(pdf)
+      .filter((item) => item.fontSize === SHEET_BODY_SIZE)
+      .map((item) => item.text);
+
+    expect(clippedHeight).toBeCloseTo(SHEET_BODY_SIZE * 1.7 * 2, 5);
+    expect(clippedHeight).toBeLessThan(fullHeight);
+    expect(lines).toHaveLength(2);
+    expect(lines.at(-1)?.endsWith("…")).toBe(true);
+  });
+
+  it("全文が収まるときは省略記号を付けない", async () => {
+    const text = "短いメモの本文です。";
+    const { pdf } = await renderParagraph(text, [], 5);
+    const shown = extractText(pdf)
+      .filter((item) => item.fontSize === SHEET_BODY_SIZE)
+      .map((item) => item.text)
+      .join("");
+
+    expect(shown).toBe(text);
+    expect(shown).not.toContain("…");
+  });
+
+  it("最大行数を渡さないときは全行を組む", () => {
+    const text = "あ".repeat(100);
+    const withoutMaxLines = paragraphHeight(fonts!, text, {
+      width: WIDTH,
+      fontSize: SHEET_BODY_SIZE,
+    });
+    const withMaxLines = paragraphHeight(fonts!, text, {
+      width: WIDTH,
+      fontSize: SHEET_BODY_SIZE,
+      maxLines: 2,
+    });
+
+    expect(withoutMaxLines).toBeGreaterThan(withMaxLines);
   });
 });

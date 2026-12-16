@@ -194,7 +194,78 @@ function measurable(
   return (character) => (isRubyMarker(character) ? 0 : width(character));
 }
 
-/** 段落を組む。禁則に合わせて折り返す。 */
+/** 段落を組むときの行と高さ。描画と測定で同じ折り返しを使う。 */
+interface ParagraphLayout {
+  readonly lines: readonly string[];
+  readonly headroom: number;
+  readonly lineHeight: number;
+}
+
+/** 最後に描く行を、省略記号を含めて幅に収まる長さへ縮める。 */
+function withEllipsis(
+  line: string,
+  width: number,
+  measure: (character: string) => number,
+): string {
+  const characters = [...line];
+  while (
+    characters.length > 0 &&
+    measure(`${characters.join("")}…`) > width
+  ) {
+    characters.pop();
+  }
+  return `${characters.join("")}…`;
+}
+
+/** 行を最大行数に切り、続きがある最後の行には省略記号を付ける。 */
+function clipLines(
+  lines: readonly string[],
+  maxLines: number | undefined,
+  width: number,
+  measure: (character: string) => number,
+): readonly string[] {
+  if (maxLines === undefined || lines.length <= maxLines) {
+    return lines;
+  }
+  const shown = lines.slice(0, Math.max(0, Math.floor(maxLines)));
+  if (shown.length === 0) {
+    return shown;
+  }
+  shown[shown.length - 1] = withEllipsis(
+    shown[shown.length - 1],
+    width,
+    measure,
+  );
+  return shown;
+}
+
+function paragraphLayout(
+  fonts: Fonts,
+  text: string,
+  options: {
+    width: number;
+    fontSize: number;
+    bold?: boolean;
+    lineHeight?: number;
+    glyphs?: readonly InlineGlyph[];
+    maxLines?: number;
+  },
+): ParagraphLayout {
+  const font = options.bold === true ? fonts.bold : fonts.regular;
+  const measure = measurable(widthFunction(fonts, font, options.fontSize));
+  return {
+    lines: clipLines(
+      breakLines(text, options.width, measure),
+      options.maxLines,
+      options.width,
+      measure,
+    ),
+    headroom: needsHeadroom(text, options.fontSize, options.glyphs),
+    lineHeight: (options.lineHeight ?? LINE_HEIGHT) * options.fontSize,
+  };
+}
+
+/** 段落を組む。禁則に合わせて折り返す。`maxLines`を渡すと、その行数で切る。 */
 export function paragraph(
   doc: PDFKit.PDFDocument,
   fonts: Fonts,
@@ -207,19 +278,13 @@ export function paragraph(
     bold?: boolean;
     lineHeight?: number;
     glyphs?: readonly InlineGlyph[];
+    maxLines?: number;
   },
 ): number {
-  const font = options.bold === true ? fonts.bold : fonts.regular;
-  const lines = breakLines(
-    text,
-    options.width,
-    measurable(widthFunction(fonts, font, options.fontSize)),
-  );
-  const lineHeight = (options.lineHeight ?? LINE_HEIGHT) * options.fontSize;
+  const layout = paragraphLayout(fonts, text, options);
   const glyphs = [...(options.glyphs ?? [])];
-  const headroom = needsHeadroom(text, options.fontSize, glyphs);
-  let baseline = options.y + headroom + options.fontSize;
-  for (const line of lines) {
+  let baseline = options.y + layout.headroom + options.fontSize;
+  for (const line of layout.lines) {
     drawInlineLine(doc, fonts, line, {
       x: options.x,
       baselineY: baseline,
@@ -227,12 +292,12 @@ export function paragraph(
       bold: options.bold === true,
       glyphs,
     });
-    baseline += lineHeight;
+    baseline += layout.lineHeight;
   }
-  return options.y + headroom + lines.length * lineHeight;
+  return options.y + layout.headroom + layout.lines.length * layout.lineHeight;
 }
 
-/** 折り返しを含めた段落の高さ。 */
+/** 折り返しを含めた段落の高さ。`maxLines`を渡すと、その行数で測る。 */
 export function paragraphHeight(
   fonts: Fonts,
   text: string,
@@ -242,18 +307,11 @@ export function paragraphHeight(
     bold?: boolean;
     lineHeight?: number;
     glyphs?: readonly InlineGlyph[];
+    maxLines?: number;
   },
 ): number {
-  const font = options.bold === true ? fonts.bold : fonts.regular;
-  const lines = breakLines(
-    text,
-    options.width,
-    measurable(widthFunction(fonts, font, options.fontSize)),
-  );
-  return (
-    needsHeadroom(text, options.fontSize, options.glyphs) +
-    lines.length * (options.lineHeight ?? LINE_HEIGHT) * options.fontSize
-  );
+  const layout = paragraphLayout(fonts, text, options);
+  return layout.headroom + layout.lines.length * layout.lineHeight;
 }
 
 /** 警告の語を囲む枠の、文字との間（pt）。 */

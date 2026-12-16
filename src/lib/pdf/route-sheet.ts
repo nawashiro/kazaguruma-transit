@@ -119,24 +119,9 @@ function placeNameOrCoordinates(
     : withoutRuby(formatRoutePlaceCoordinates(lat, lng));
 }
 
-/** メモの本文を1行に収める文字数。本文の幅を14ptの和文で割った数から、省略記号の分を引く。 */
-const MEMO_LINE_CHARS = Math.max(
-  1,
-  Math.floor(BODY_WIDTH / SHEET_BODY_SIZE) - 1,
-);
-
-/**
- * メモの文面を1行に切り、収まらない部分を省略記号にする。Webの結果ページは
- * 何行でも載せるが、紙面は1ページに収めるため1行に限る。
- */
-export function truncateMemo(content: string): string {
-  const normalized = content.replace(/\s+/g, " ").trim();
-  if (normalized.length === 0) {
-    return "";
-  }
-  return normalized.length <= MEMO_LINE_CHARS
-    ? normalized
-    : `${normalized.slice(0, MEMO_LINE_CHARS - 1)}…`;
+/** メモの文面の空白を詰める。紙面に収める行数は、組むときに高さから決める。 */
+function normalizeMemo(content: string): string {
+  return content.replace(/\s+/g, " ").trim();
 }
 
 /**
@@ -174,6 +159,32 @@ interface SheetMemo {
   readonly content: string;
 }
 
+/** 紙面に載せるメモ。本文は`maxLines`行まで組む。 */
+interface FittedMemo extends SheetMemo {
+  readonly maxLines: number;
+}
+
+/** メモ1件の、本文を`maxLines`行で組んだときの高さ。 */
+function memoHeight(
+  fonts: Fonts,
+  memo: SheetMemo,
+  width: number,
+  maxLines?: number,
+): number {
+  return (
+    GAP_AFTER_MEMO_HEADING +
+    paragraphHeight(fonts, memo.stopName, {
+      width,
+      fontSize: SHEET_BODY_SIZE,
+    }) +
+    paragraphHeight(fonts, memo.content, {
+      width,
+      fontSize: SHEET_BODY_SIZE,
+      maxLines,
+    })
+  );
+}
+
 /**
  * 停留所のメモを、乗降する停留所の順に集める。Webの結果ページは経路の下に
  * メモを独立した欄として並べるため、行程の行には混ぜない。
@@ -197,7 +208,7 @@ function memosOf(request: GeneratePdfRequest): SheetMemo[] {
     if (memo === undefined) {
       continue;
     }
-    const content = truncateMemo(memo.content);
+    const content = normalizeMemo(memo.content);
     if (content.length > 0) {
       memos.push({ stopName, content });
     }
@@ -580,43 +591,96 @@ function timelineBottom(
   );
 }
 
+/** 停留所`count`件を、それぞれ本文1行で組んだときの高さ。 */
+function minimumMemosHeight(
+  fonts: Fonts,
+  memos: readonly SheetMemo[],
+  width: number,
+  count: number,
+): number {
+  let total = 0;
+  for (const [index, memo] of memos.entries()) {
+    if (index >= count) {
+      break;
+    }
+    total += memoHeight(fonts, memo, width, 1);
+    if (index > 0) {
+      total += GAP_BETWEEN_MEMOS;
+    }
+  }
+  return total;
+}
+
+/** 予約した1行に加えて、余りで何行まで組めるかを返す。 */
+function contentLinesWithin(
+  fonts: Fonts,
+  memo: SheetMemo,
+  width: number,
+  minimum: number,
+  extra: number,
+): number {
+  if (extra <= 0) {
+    return 1;
+  }
+  let low = 1;
+  let high = Math.max(1, memo.content.length);
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    const height = memoHeight(fonts, memo, width, middle);
+    if (height - minimum <= extra) {
+      low = middle;
+    } else {
+      high = middle - 1;
+    }
+  }
+  return low;
+}
+
 /**
- * メモの欄のうち、1ページ目の余白に収まる分を上から選ぶ。見出しから最後の
- * メモの本文までが余白の内側に収まるものだけを残し、入らないメモは省く。
+ * 余白に収まる範囲で、各停留所の本文の行数を決める。まず全件の本文1行を
+ * 確保し、余りを乗降順に配る。全件の1行が入らないときは、乗降順に本文1行を
+ * 確保できる停留所までを載せる。
  */
-function fittingMemos(
+function fitMemos(
   fonts: Fonts,
   memos: readonly SheetMemo[],
   top: number,
   width: number,
-): SheetMemo[] {
+): FittedMemo[] {
   const limit = SHEET_HEIGHT - SHEET_MARGIN;
-  const heading =
-    paragraphHeight(fonts, MEMO_HEADING, {
-      width,
-      fontSize: SHEET_BODY_SIZE,
-      bold: true,
-    }) + GAP_AFTER_MEMO_HEADING;
-  let y = top + GAP_BEFORE_MEMO_SECTION + heading;
-  const fitting: SheetMemo[] = [];
-  for (const memo of memos) {
-    const height =
-      paragraphHeight(fonts, memo.stopName, {
-        width,
-        fontSize: SHEET_BODY_SIZE,
-      }) +
-      paragraphHeight(fonts, memo.content, {
-        width,
-        fontSize: SHEET_BODY_SIZE,
-      }) +
-      GAP_BETWEEN_MEMOS;
-    if (y + height > limit) {
+  const headingHeight = paragraphHeight(fonts, MEMO_HEADING, {
+    width,
+    fontSize: SHEET_BODY_SIZE,
+    bold: true,
+  });
+  const budget = limit - (top + GAP_BEFORE_MEMO_SECTION + headingHeight);
+  if (budget <= 0 || memos.length === 0) {
+    return [];
+  }
+
+  let count = 0;
+  while (
+    count < memos.length &&
+    minimumMemosHeight(fonts, memos, width, count + 1) <= budget
+  ) {
+    count += 1;
+  }
+  if (count === 0) {
+    return [];
+  }
+
+  let extra = budget - minimumMemosHeight(fonts, memos, width, count);
+  const fitted: FittedMemo[] = [];
+  for (const [index, memo] of memos.entries()) {
+    if (index >= count) {
       break;
     }
-    fitting.push(memo);
-    y += height;
+    const minimum = memoHeight(fonts, memo, width, 1);
+    const maxLines = contentLinesWithin(fonts, memo, width, minimum, extra);
+    extra -= memoHeight(fonts, memo, width, maxLines) - minimum;
+    fitted.push({ ...memo, maxLines });
   }
-  return fitting;
+  return fitted;
 }
 
 /** 1ページ目の本文を組む。 */
@@ -698,7 +762,7 @@ function sheetPage(
   const memos =
     rows === undefined || heights === undefined
       ? []
-      : fittingMemos(
+      : fitMemos(
           fonts,
           memosOf(request),
           timelineBottom(fonts, request, rows, heights, width),
@@ -732,6 +796,7 @@ function sheetPage(
             y: state.y,
             width,
             fontSize: SHEET_BODY_SIZE,
+            maxLines: memo.maxLines,
           });
           state.y += GAP_BETWEEN_MEMOS;
         }),

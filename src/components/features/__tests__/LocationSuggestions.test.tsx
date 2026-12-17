@@ -90,6 +90,14 @@ describe("LocationSuggestions", () => {
     }
   });
 
+  it("施設のボタンはポインタ操作で選べることを示す", () => {
+    renderSuggestions();
+    fireEvent.click(elementByBaseText(document.body, categories[0].category));
+    expect(screen.getByRole("button", { name: facility.name })).toHaveClass(
+      "cursor-pointer",
+    );
+  });
+
   it("カテゴリは同名のnameグループで開閉し、施設をulとliのボタンとして提供する", async () => {
     const user = userEvent.setup();
     const { container } = renderSuggestions();

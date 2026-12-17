@@ -31,7 +31,7 @@ function LocationSuggestions({
                   <li key={location.id} className="min-w-0">
                     <button
                       type="button"
-                      className="min-h-[44px] w-full min-w-0 p-2 text-start text-base whitespace-normal break-words rounded-box hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2"
+                      className="min-h-[44px] w-full min-w-0 cursor-pointer p-2 text-start text-base whitespace-normal break-words rounded-box hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2"
                       onClick={() =>
                         onLocationSelected({
                           lat: location.lat,

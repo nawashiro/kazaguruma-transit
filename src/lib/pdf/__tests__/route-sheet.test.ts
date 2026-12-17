@@ -2,6 +2,8 @@
 
 import sharp from "sharp";
 
+import { loadPrintFonts } from "../font-set";
+import { textWidth, toFonts } from "../typography";
 import { renderRouteSheet } from "../route-sheet";
 import {
   altTexts,
@@ -19,7 +21,12 @@ import {
   textBottomPt,
   textTopPt,
 } from "../test-support/pdf-inspect";
-import { SHEET_BODY_SIZE, SHEET_HEIGHT, SHEET_MARGIN } from "../route-sheet";
+import {
+  SHEET_BODY_SIZE,
+  SHEET_HEIGHT,
+  SHEET_MARGIN,
+  SHEET_WIDTH,
+} from "../route-sheet";
 import type { GeneratePdfRequest } from "../request";
 import {
   printFontsAvailable,
@@ -29,6 +36,18 @@ import {
 const directory = printFontsDirectory();
 
 const describeIfFonts = printFontsAvailable(directory) ? describe : describe.skip;
+
+const sheetFonts = printFontsAvailable(directory)
+  ? toFonts(loadPrintFonts(directory))
+  : undefined;
+
+/** 抽出した文字の幅。太字と本文のどちらで組まれていても収まる側で測る。 */
+function itemWidth(item: { text: string; fontSize: number }): number {
+  return Math.max(
+    textWidth(sheetFonts!.regular, item.fontSize, item.text),
+    textWidth(sheetFonts!.bold, item.fontSize, item.text),
+  );
+}
 
 const base: GeneratePdfRequest = {
   originStop: {
@@ -858,6 +877,47 @@ describeIfFonts("1ページ目の内容", () => {
       .filter((item) => textBottomPt(item, SHEET_HEIGHT) > limit);
 
     expect(over.map((item) => item.text)).toEqual([]);
+  });
+
+  it("ルビを重ねず、文字を左右の余白の内側に収める", async () => {
+    const pdf = await render({
+      ...base,
+      originPlace: {
+        label: "千代田区営東松下町住宅",
+        address: "千代田区神田岩本町2番",
+      },
+      destinationPlace: {
+        label: "千代田区障害者よろず相談 Light",
+        address: "千代田区神田錦町3丁目1",
+      },
+    });
+    const items = extractText(pdf).filter(
+      (item) => item.page === 1 && item.text.trim().length > 0,
+    );
+    const right = SHEET_WIDTH - SHEET_MARGIN;
+
+    for (const item of items) {
+      expect(item.x).toBeGreaterThanOrEqual(SHEET_MARGIN - 0.5);
+      expect(item.x + itemWidth(item)).toBeLessThanOrEqual(right + 0.5);
+    }
+
+    const rows = new Map<number, typeof items>();
+    for (const item of items.filter(
+      (candidate) => candidate.fontSize < SHEET_BODY_SIZE,
+    )) {
+      const key = Math.round(item.y * 10) / 10;
+      const row = rows.get(key) ?? [];
+      row.push(item);
+      rows.set(key, row);
+    }
+    for (const row of rows.values()) {
+      const sorted = [...row].sort((left, rightItem) => left.x - rightItem.x);
+      for (let index = 1; index < sorted.length; index += 1) {
+        expect(sorted[index].x).toBeGreaterThanOrEqual(
+          sorted[index - 1].x + itemWidth(sorted[index - 1]) - 0.01,
+        );
+      }
+    }
   });
 
   it("2ページ目の帰属表示を余白の内側に収める", async () => {

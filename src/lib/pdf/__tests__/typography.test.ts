@@ -11,9 +11,12 @@ import {
 } from "../route-sheet";
 import {
   inlineRuns,
+  inlineUnits,
   paragraph,
   paragraphHeight,
+  textWidth,
   toFonts,
+  warningHeight,
 } from "../typography";
 import { extractText, textBottomPt } from "../test-support/pdf-inspect";
 import {
@@ -36,6 +39,7 @@ async function renderParagraph(
   text: string,
   glyphs: Array<{ kind: "stop" | "place" } | { step: number }>,
   maxLines?: number,
+  width = WIDTH,
 ): Promise<{ pdf: Buffer; next: number }> {
   const doc = new PDFDocument({ size: "A4", margin: 0 });
   const chunks: Buffer[] = [];
@@ -44,7 +48,7 @@ async function renderParagraph(
   const next = paragraph(doc, fonts!, text, {
     x: SHEET_MARGIN,
     y: SHEET_MARGIN,
-    width: WIDTH,
+    width,
     fontSize: SHEET_BODY_SIZE,
     bold: true,
     glyphs,
@@ -189,6 +193,101 @@ describeIfFonts("番号の印を置く見出し", () => {
         1,
       );
     }
+  });
+});
+
+describeIfFonts("ルビの横の幅", () => {
+  it("ルビを持つ区間の幅を、親文字と読みの長いほうにする", () => {
+    const units = inlineUnits(fonts!, "乗車 麹町出張所", {
+      fontSize: SHEET_BODY_SIZE,
+      bold: true,
+      glyphs: [],
+    });
+    const jousha = units.find(
+      (unit) => unit.kind === "text" && unit.text === "乗車",
+    );
+    const kojimachi = units.find(
+      (unit) => unit.kind === "text" && unit.text === "麹町出張所",
+    );
+
+    if (jousha?.kind !== "text") throw new Error("乗車の単位がありません");
+    expect(jousha.ruby).toBe("じょうしゃ");
+    expect(jousha.width).toBeCloseTo(
+      Math.max(
+        textWidth(fonts!.bold, SHEET_BODY_SIZE, "乗車"),
+        textWidth(fonts!.bold, SHEET_BODY_SIZE / 2, "じょうしゃ"),
+      ),
+      5,
+    );
+
+    if (kojimachi?.kind !== "text") {
+      throw new Error("麹町出張所の単位がありません");
+    }
+    expect(kojimachi.width).toBeGreaterThan(
+      textWidth(fonts!.bold, SHEET_BODY_SIZE, "麹町出張所"),
+    );
+  });
+
+  it("隣り合うルビを重ねずに組む", async () => {
+    const { pdf } = await renderParagraph("乗車 麹町出張所", []);
+    const rubies = extractText(pdf).filter(
+      (item) => item.fontSize < SHEET_BODY_SIZE && item.text.trim().length > 0,
+    );
+
+    expect(rubies.map((item) => item.text)).toEqual([
+      "じょうしゃ",
+      "こうじまちしゅっちょうしょ",
+    ]);
+    const [first, second] = rubies;
+    expect(
+      first.x + textWidth(fonts!.bold, first.fontSize, first.text),
+    ).toBeLessThanOrEqual(second.x + 0.01);
+    expect(first.x).toBeGreaterThanOrEqual(SHEET_MARGIN - 0.01);
+  });
+
+  it("ルビの幅で段落を折り返す", () => {
+    const narrow = paragraphHeight(fonts!, "ああ乗車", {
+      width: 60,
+      fontSize: SHEET_BODY_SIZE,
+    });
+    const wide = paragraphHeight(fonts!, "ああ乗車", {
+      width: 70,
+      fontSize: SHEET_BODY_SIZE,
+    });
+
+    expect(narrow - wide).toBeCloseTo(SHEET_BODY_SIZE * 1.7, 5);
+  });
+
+  it("行末のルビを組んだ幅の内側に収める", async () => {
+    const width = SHEET_BODY_SIZE * 13;
+    const { pdf } = await renderParagraph(
+      `${"あ".repeat(9)}東松下町`,
+      [],
+      undefined,
+      width,
+    );
+    const over = extractText(pdf).filter(
+      (item) =>
+        item.x + textWidth(fonts!.bold, item.fontSize, item.text) >
+        SHEET_MARGIN + width + 0.5,
+    );
+
+    expect(over.map((item) => item.text)).toEqual([]);
+  });
+
+  it("警告の枠の幅にルビの全幅を含める", () => {
+    const inline = warningHeight(
+      fonts!,
+      { badge: "東松下町", description: "ああ" },
+      { x: SHEET_MARGIN, width: 120, fontSize: SHEET_BODY_SIZE },
+    );
+    const stacked = warningHeight(
+      fonts!,
+      { badge: "東松下町", description: "ああ" },
+      { x: SHEET_MARGIN, width: 100, fontSize: SHEET_BODY_SIZE },
+    );
+
+    expect(stacked - inline).toBeCloseTo(SHEET_BODY_SIZE * 1.7, 5);
   });
 });
 

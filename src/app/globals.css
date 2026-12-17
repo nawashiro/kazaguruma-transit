@@ -198,9 +198,12 @@ html:not([data-ruby="off"]) .ruby-toggle-off {
   display: none;
 }
 
-.badge rt,
-.btn rt {
+.badge rt {
   color: var(--color-base-content);
+}
+
+.btn rt {
+  color: currentColor;
 }
 
 .btn:has(ruby) {

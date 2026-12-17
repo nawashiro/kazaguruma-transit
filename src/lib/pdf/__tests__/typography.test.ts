@@ -9,7 +9,12 @@ import {
   SHEET_MARGIN,
   SHEET_WIDTH,
 } from "../route-sheet";
-import { paragraph, paragraphHeight, toFonts } from "../typography";
+import {
+  inlineRuns,
+  paragraph,
+  paragraphHeight,
+  toFonts,
+} from "../typography";
 import { extractText, textBottomPt } from "../test-support/pdf-inspect";
 import {
   printFontsAvailable,
@@ -49,6 +54,52 @@ async function renderParagraph(
   await finished;
   return { pdf: Buffer.concat(chunks), next };
 }
+
+/** 並びを、印と文字のまとまりに直す。連続する文字は1つに連結する。 */
+function sequenceOf(runs: ReturnType<typeof inlineRuns>): string[] {
+  const sequence: string[] = [];
+  for (const run of runs) {
+    if (run.kind === "glyph") {
+      if (!("step" in run.glyph)) {
+        throw new Error("番号の印ではありません");
+      }
+      sequence.push(`印${run.glyph.step}`);
+      continue;
+    }
+    const last = sequence.at(-1);
+    if (last !== undefined && last.startsWith("文字:")) {
+      sequence[sequence.length - 1] = `${last}${run.text}`;
+    } else {
+      sequence.push(`文字:${run.text}`);
+    }
+  }
+  return sequence;
+}
+
+describe("inlineRuns", () => {
+  it("印をプレースホルダの位置にだけ置く", () => {
+    const runs = inlineRuns(
+      `${GLYPH_PLACEHOLDER}降車バス停 から ${GLYPH_PLACEHOLDER}目的地`,
+      [{ step: 3 }, { step: 4 }],
+    );
+
+    expect(sequenceOf(runs)).toEqual([
+      "印3",
+      "文字:降車バス停 から ",
+      "印4",
+      "文字:目的地",
+    ]);
+  });
+
+  it("印の無い行では番号を取り出さない", () => {
+    const runs = inlineRuns("目的地", [{ step: 4 }]);
+
+    expect(runs.some((run) => run.kind === "glyph")).toBe(false);
+    expect(
+      runs.map((run) => (run.kind === "text" ? run.text : "")).join(""),
+    ).toBe("目的地");
+  });
+});
 
 describeIfFonts("番号の印を置く見出し", () => {
   it("印の数だけ番号を置き、地名を残す", async () => {

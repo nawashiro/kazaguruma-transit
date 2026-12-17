@@ -102,9 +102,49 @@ export function textWidth(
   return [...text].reduce((total, character) => total + width(character), 0);
 }
 
+/** 行を組むときの、文字のまとまりと印の並び。 */
+export type InlineRun =
+  | { readonly kind: "text"; readonly text: string; readonly ruby?: string }
+  | { readonly kind: "glyph"; readonly glyph: InlineGlyph };
+
+/**
+ * 行を、文字のまとまりと印の並びへ分ける。印は`GLYPH_PLACEHOLDER`の直後に
+ * だけ置き、`glyphs`の先頭から順に使う。印を含まない区切りでは番号を
+ * 取り出さない。返す並びは、行を組み直しても変わらない。
+ */
+export function inlineRuns(
+  line: string,
+  glyphs: readonly InlineGlyph[],
+): InlineRun[] {
+  const runs: InlineRun[] = [];
+  let nextGlyph = 0;
+  for (const segment of rubySegments(line)) {
+    const pieces = segment.text.split(GLYPH_PLACEHOLDER);
+    for (const [index, piece] of pieces.entries()) {
+      if (index > 0) {
+        const glyph = glyphs[nextGlyph];
+        if (glyph !== undefined) {
+          nextGlyph += 1;
+          runs.push({ kind: "glyph", glyph });
+        }
+      }
+      if (piece.length === 0) {
+        continue;
+      }
+      runs.push(
+        segment.ruby === undefined
+          ? { kind: "text", text: piece }
+          : { kind: "text", text: piece, ruby: segment.ruby },
+      );
+    }
+  }
+  return runs;
+}
+
 /**
  * 1行を組む。字はベースラインに置き、読みは字の上へ、印は行の中央へ置く。
- * 印は`GLYPH_PLACEHOLDER`の位置に、`glyphs`の順で置く。
+ * 印は`GLYPH_PLACEHOLDER`の位置に、`glyphs`の順で置く。使った印の数を返す。
+ * 呼び出し側は、続く行のために残りの印を渡す。
  */
 export function drawInlineLine(
   doc: PDFKit.PDFDocument,
@@ -115,9 +155,9 @@ export function drawInlineLine(
     baselineY: number;
     fontSize: number;
     bold: boolean;
-    glyphs: InlineGlyph[];
+    glyphs: readonly InlineGlyph[];
   },
-): void {
+): number {
   const font = options.bold ? fonts.bold : fonts.regular;
   const rubySize = rubySizeOf(options.fontSize);
   const write = (text: string, size: number, baselineY: number, x: number) =>
@@ -128,39 +168,39 @@ export function drawInlineLine(
       font,
     );
   let cursor = options.x;
+  let glyphCount = 0;
 
-  for (const segment of rubySegments(line)) {
-    for (const piece of segment.text.split(GLYPH_PLACEHOLDER)) {
-      if (piece.length > 0) {
-        const pieceWidth = textWidth(font, options.fontSize, piece);
-        write(piece, options.fontSize, options.baselineY, cursor);
-        if (segment.ruby !== undefined) {
-          const rubyWidth = textWidth(font, rubySize, segment.ruby);
-          write(
-            segment.ruby,
-            rubySize,
-            options.baselineY - options.fontSize * RUBY_RISE,
-            cursor + (pieceWidth - rubyWidth) / 2,
-          );
-        }
-        cursor += pieceWidth;
+  for (const run of inlineRuns(line, options.glyphs)) {
+    if (run.kind === "glyph") {
+      const center = {
+        x: cursor + HEADING_MARKER_SIZE / 2,
+        y: options.baselineY - options.fontSize * 0.34,
+        size: HEADING_MARKER_SIZE,
+      };
+      if ("kind" in run.glyph) {
+        drawMarkerGlyph(doc, run.glyph.kind, center);
+      } else {
+        drawStepMark(doc, stepMarkPath(font, run.glyph.step), center);
       }
-      const glyph = options.glyphs.shift();
-      if (glyph !== undefined) {
-        const center = {
-          x: cursor + HEADING_MARKER_SIZE / 2,
-          y: options.baselineY - options.fontSize * 0.34,
-          size: HEADING_MARKER_SIZE,
-        };
-        if ("kind" in glyph) {
-          drawMarkerGlyph(doc, glyph.kind, center);
-        } else {
-          drawStepMark(doc, stepMarkPath(font, glyph.step), center);
-        }
-        cursor += HEADING_GLYPH_WIDTH;
-      }
+      cursor += HEADING_GLYPH_WIDTH;
+      glyphCount += 1;
+      continue;
     }
+
+    const pieceWidth = textWidth(font, options.fontSize, run.text);
+    write(run.text, options.fontSize, options.baselineY, cursor);
+    if (run.ruby !== undefined) {
+      const rubyWidth = textWidth(font, rubySize, run.ruby);
+      write(
+        run.ruby,
+        rubySize,
+        options.baselineY - options.fontSize * RUBY_RISE,
+        cursor + (pieceWidth - rubyWidth) / 2,
+      );
+    }
+    cursor += pieceWidth;
   }
+  return glyphCount;
 }
 
 /** 行送りの、文字の大きさに対する比。 */
@@ -260,16 +300,17 @@ export function paragraph(
   },
 ): number {
   const layout = paragraphLayout(fonts, text, options);
-  const glyphs = [...(options.glyphs ?? [])];
+  let glyphs = options.glyphs ?? [];
   let baseline = options.y + layout.headroom + options.fontSize;
   for (const line of layout.lines) {
-    drawInlineLine(doc, fonts, line, {
+    const consumed = drawInlineLine(doc, fonts, line, {
       x: options.x,
       baselineY: baseline,
       fontSize: options.fontSize,
       bold: options.bold === true,
       glyphs,
     });
+    glyphs = glyphs.slice(consumed);
     baseline += layout.lineHeight;
   }
   return options.y + layout.headroom + layout.lines.length * layout.lineHeight;

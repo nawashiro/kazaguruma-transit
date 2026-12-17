@@ -70,7 +70,7 @@ export default function AwardPage() {
               href="https://odhackathon.metro.tokyo.lg.jp/collection/54/?year=2025"
               target="_blank"
               rel="noopener noreferrer"
-              className="btn text-base btn-neutral gap-0 rounded-full dark:rounded-sm"
+              className="btn text-base btn-outline gap-0 rounded-full dark:rounded-sm"
             ><RubyText>東京都の作品紹介を見る</RubyText></a>
             <a
               href="https://www.openbadge-global.com/ns/portal/openbadge/public/assertions/detail/RWRseGxrR0NmM0Q5QnAwdTdjeHFHdz09"

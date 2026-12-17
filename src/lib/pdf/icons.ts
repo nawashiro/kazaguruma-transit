@@ -7,7 +7,7 @@
  * `scale`で与える。与えないと図形が24単位のまま置かれ、円の中で
  * 左上へ寄る。
  *
- * 番号の印は、黒い丸に白抜きの数字を置く。数字の輪郭は`step-marks`が
+ * 番号の印は、白い丸に黒い縁と黒い数字を置く。数字の輪郭は`step-marks`が
  * 紙面の書体から作る。種類のマーカーと同じ24×24の箱に入るため、
  * 写し方は共通にする。
  */
@@ -101,7 +101,7 @@ export function markerGlyphSvg(
 }
 
 /**
- * 番号のマーカー1つ分のSVG。黒い丸に白抜きの数字を置く。`path`は
+ * 番号のマーカー1つ分のSVG。白い丸に黒い縁と黒い数字を置く。`path`は
  * `stepMarkPath`が返す、24×24の箱に収めた数字の輪郭。
  */
 export function stepMarkerSvg(
@@ -113,8 +113,8 @@ export function stepMarkerSvg(
   const [x, y] = center;
   const scale = digitSize / ICON_VIEWBOX;
   return `<g transform="translate(${x.toFixed(2)} ${y.toFixed(2)})">
-    <circle r="${diameter / 2}" fill="${MARKER_INK}"/>
-    <g transform="translate(${-digitSize / 2} ${-digitSize / 2}) scale(${scale})" fill="#ffffff">
+    <circle r="${diameter / 2}" fill="#ffffff" stroke="${MARKER_INK}" stroke-width="${(diameter * 0.11).toFixed(2)}"/>
+    <g transform="translate(${-digitSize / 2} ${-digitSize / 2}) scale(${scale})" fill="${MARKER_INK}">
       <path d="${escapeAttribute(path)}"/>
     </g>
   </g>`;
@@ -232,8 +232,8 @@ export function drawMarkerGlyph(
 }
 
 /**
- * 番号の印を紙面の座標に置く。黒い丸を塗り、その上に白で数字の輪郭を塗る。
- * `path`は`stepMarkPath`が返す、24×24の箱に収めた数字の輪郭。
+ * 番号の印を紙面の座標に置く。白い丸に黒い縁を付け、その上に黒で数字の
+ * 輪郭を塗る。`path`は`stepMarkPath`が返す、24×24の箱に収めた数字の輪郭。
  */
 export function drawStepMark(
   doc: PDFKit.PDFDocument,
@@ -242,9 +242,14 @@ export function drawStepMark(
 ): void {
   const scale = options.size / ICON_VIEWBOX;
   doc.save();
-  doc.circle(options.x, options.y, options.size / 2).fillColor(MARKER_INK).fill();
+  doc
+    .circle(options.x, options.y, options.size / 2)
+    .lineWidth(options.size * 0.11)
+    .fillColor("#ffffff")
+    .strokeColor(MARKER_INK)
+    .fillAndStroke();
   doc.translate(options.x - options.size / 2, options.y - options.size / 2);
   doc.scale(scale);
-  doc.path(path).fillColor("#ffffff").fill();
+  doc.path(path).fillColor(MARKER_INK).fill();
   doc.restore();
 }

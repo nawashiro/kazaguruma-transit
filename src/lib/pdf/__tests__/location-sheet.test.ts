@@ -3,6 +3,8 @@
 import sharp from "sharp";
 
 import type { LocationAccessSheetRequest } from "../location-access-request";
+import { loadPrintFonts } from "../font-set";
+import { textWidth, toFonts } from "../typography";
 import {
   LOCATION_SHEET_HEIGHT,
   LOCATION_SHEET_MARGIN,
@@ -29,6 +31,18 @@ import {
 const directory = printFontsDirectory();
 
 const describeIfFonts = printFontsAvailable(directory) ? describe : describe.skip;
+
+const sheetFonts = printFontsAvailable(directory)
+  ? toFonts(loadPrintFonts(directory))
+  : undefined;
+
+/** 抽出した文字の幅。太字と本文のどちらで組まれていても収まる側で測る。 */
+function itemWidth(item: { text: string; fontSize: number }): number {
+  return Math.max(
+    textWidth(sheetFonts!.regular, item.fontSize, item.text),
+    textWidth(sheetFonts!.bold, item.fontSize, item.text),
+  );
+}
 
 const tileFetcher = () => ({
   tile: async () =>
@@ -94,6 +108,37 @@ describeIfFonts("場所のアクセス紙面", () => {
     const pdf = await render();
 
     expect(pageCount(pdf)).toBe(1);
+  });
+
+  it("ルビを重ねず、文字を左右の余白の内側に収める", async () => {
+    const pdf = await render({ facilityName: "千代田区営東松下町住宅" });
+    const items = extractText(pdf).filter(
+      (item) => item.page === 1 && item.text.trim().length > 0,
+    );
+    const right = LOCATION_SHEET_WIDTH - LOCATION_SHEET_MARGIN;
+
+    for (const item of items) {
+      expect(item.x).toBeGreaterThanOrEqual(LOCATION_SHEET_MARGIN - 0.5);
+      expect(item.x + itemWidth(item)).toBeLessThanOrEqual(right + 0.5);
+    }
+
+    const rows = new Map<number, typeof items>();
+    for (const item of items.filter(
+      (candidate) => candidate.fontSize < LOCATION_SHEET_BODY_SIZE,
+    )) {
+      const key = Math.round(item.y * 10) / 10;
+      const row = rows.get(key) ?? [];
+      row.push(item);
+      rows.set(key, row);
+    }
+    for (const row of rows.values()) {
+      const sorted = [...row].sort((left, rightItem) => left.x - rightItem.x);
+      for (let index = 1; index < sorted.length; index += 1) {
+        expect(sorted[index].x).toBeGreaterThanOrEqual(
+          sorted[index - 1].x + itemWidth(sorted[index - 1]) - 0.01,
+        );
+      }
+    }
   });
 
   it("警告があるときは、施設名、バス停、徒歩距離、道のり、地図の見出し、帰属の順に組む", async () => {

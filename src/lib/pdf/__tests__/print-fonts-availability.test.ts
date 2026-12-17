@@ -25,7 +25,7 @@ function place(fileName: string): void {
 }
 
 describe("printFontsAvailable", () => {
-  it("3本がそろっているときだけ真を返す", () => {
+  it("2本がそろっているときだけ真を返す", () => {
     for (const label of PRINT_FONT_LABELS) {
       place(label.fileName);
     }

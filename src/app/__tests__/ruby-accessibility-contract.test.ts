@@ -35,10 +35,14 @@ describe("ルビのアクセシビリティCSS契約", () => {
     );
   });
 
-  it("バッジとボタンのルビはページの本文色で読む", () => {
-    expect(globalsCss).toMatch(
-      /\.badge rt,\s*\.btn rt\s*\{[^}]*color:\s*var\(--color-base-content\)/,
+  it("バッジのルビはページの本文色で読む", () => {
+    expect(readTopLevelRule("\\.badge rt")).toMatch(
+      /color:\s*var\(--color-base-content\)/,
     );
+  });
+
+  it("ボタンのルビはボタンの文字色で読む", () => {
+    expect(readTopLevelRule("\\.btn rt")).toMatch(/color:\s*currentColor/);
   });
 });
 

@@ -1,6 +1,6 @@
 import "./globals.css";
 import type { Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Noto_Sans_JP } from "next/font/google";
 import SidebarLayout from "@/components/layouts/SidebarLayout";
 import GoogleAnalytics from "@/components/layouts/GoogleAnalytics";
 import StructuredData from "@/components/layouts/StructuredData";
@@ -14,9 +14,11 @@ import { appConfig } from "@/lib/config/app-config";
 import { createSiteMetadata } from "@/lib/site/site-metadata";
 import { rubyPreferenceBootstrapScript } from "@/lib/preferences/ruby-preference";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const notoSans = Noto_Sans_JP({
+  variable: "--font-noto-sans-jp",
+  weight: "variable",
   subsets: ["latin"],
+  display: "swap",
 });
 
 const geistMono = Geist_Mono({
@@ -47,7 +49,7 @@ export default function RootLayout({
         <StructuredData />
         <CustomHead />
       </head>
-      <body className={`${geistSans.variable} ${geistMono.variable}`}>
+      <body className={`${notoSans.variable} ${geistMono.variable}`}>
         <script
           dangerouslySetInnerHTML={{ __html: rubyPreferenceBootstrapScript() }}
         />

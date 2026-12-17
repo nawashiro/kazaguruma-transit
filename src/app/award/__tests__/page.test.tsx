@@ -46,6 +46,8 @@ describe("AwardPage", () => {
 
     const projectLink = screen.getByRole("link", { name: /東京都の作品紹介を見る/ });
     expect(projectLink).not.toHaveClass("ruby-text");
+    expect(projectLink).toHaveClass("btn-outline");
+    expect(projectLink).not.toHaveClass("btn-neutral");
     expect(projectLink.querySelector("span ruby")).not.toBeNull();
     expect(projectLink).toHaveAttribute(
       "href",

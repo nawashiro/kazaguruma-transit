@@ -6,7 +6,7 @@
 
 import type * as fontkit from "fontkit";
 
-import { drawRunsOnBaseline } from "./baseline";
+import { drawTextOnBaseline } from "./baseline";
 import { breakLines } from "./line-break";
 import {
   GLYPH_PLACEHOLDER,
@@ -17,50 +17,29 @@ import {
   type MapEndpointKind,
 } from "./icons";
 import { stepMarkPath } from "./step-marks";
-import { isRubyMarker, rubySegments } from "./ruby";
-import { splitRuns, type TextRun } from "./text-runs";
-import type { PrintFonts } from "./font-set";
+import { rubySegments } from "./ruby";
+import { assertGlyph, type PrintFonts } from "./font-set";
 
 export interface Fonts {
   readonly regular: fontkit.Font;
   readonly bold: fontkit.Font;
-  readonly fallback: fontkit.Font;
-  readonly primary: fontkit.Font;
 }
 
 export function toFonts(loaded: PrintFonts): Fonts {
   return {
-    regular: loaded.primaryRegular,
-    bold: loaded.primaryBold,
-    fallback: loaded.fallback,
-    primary: loaded.primaryRegular,
+    regular: loaded.regular,
+    bold: loaded.bold,
   };
 }
 
-export function runsFor(fonts: Fonts, text: string): TextRun[] {
-  const primary = (character: string) =>
-    fonts.primary.hasGlyphForCodePoint(character.codePointAt(0) ?? 0);
-  const fallback = (character: string) =>
-    fonts.fallback.hasGlyphForCodePoint(character.codePointAt(0) ?? 0);
-  return splitRuns(text, primary, fallback);
-}
-
-/** 文字の幅をフォントサイズに対する比で返す。 */
-export function widthFunction(
-  fonts: Fonts,
-  font: fontkit.Font,
-  fontSize: number,
-) {
+/** 文字の幅をフォントサイズに対する比で返す。字形が無ければ例外にする。 */
+export function widthFunction(font: fontkit.Font, fontSize: number) {
   return (character: string): number => {
     if (character === GLYPH_PLACEHOLDER) {
       return HEADING_GLYPH_WIDTH;
     }
-    const target = fonts.primary.hasGlyphForCodePoint(
-      character.codePointAt(0) ?? 0,
-    )
-      ? font
-      : fonts.fallback;
-    return (target.layout(character).advanceWidth / target.unitsPerEm) * fontSize;
+    assertGlyph(font, character);
+    return (font.layout(character).advanceWidth / font.unitsPerEm) * fontSize;
   };
 }
 
@@ -115,18 +94,216 @@ export function rubySizeOf(fontSize: number): number {
 
 /** 文字列の幅。印の位置には印の幅を数える。 */
 export function textWidth(
-  fonts: Fonts,
   font: fontkit.Font,
   fontSize: number,
   text: string,
 ): number {
-  const width = widthFunction(fonts, font, fontSize);
+  const width = widthFunction(font, fontSize);
   return [...text].reduce((total, character) => total + width(character), 0);
+}
+
+/** 行を組むときの、文字のまとまりと印の並び。 */
+export type InlineRun =
+  | { readonly kind: "text"; readonly text: string; readonly ruby?: string }
+  | { readonly kind: "glyph"; readonly glyph: InlineGlyph };
+
+/**
+ * 行を、文字のまとまりと印の並びへ分ける。印は`GLYPH_PLACEHOLDER`の直後に
+ * だけ置き、`glyphs`の先頭から順に使う。印を含まない区切りでは番号を
+ * 取り出さない。返す並びは、行を組み直しても変わらない。
+ */
+export function inlineRuns(
+  line: string,
+  glyphs: readonly InlineGlyph[],
+): InlineRun[] {
+  const runs: InlineRun[] = [];
+  let nextGlyph = 0;
+  for (const segment of rubySegments(line)) {
+    const pieces = segment.text.split(GLYPH_PLACEHOLDER);
+    for (const [index, piece] of pieces.entries()) {
+      if (index > 0) {
+        const glyph = glyphs[nextGlyph];
+        if (glyph !== undefined) {
+          nextGlyph += 1;
+          runs.push({ kind: "glyph", glyph });
+        }
+      }
+      if (piece.length === 0) {
+        continue;
+      }
+      runs.push(
+        segment.ruby === undefined
+          ? { kind: "text", text: piece }
+          : { kind: "text", text: piece, ruby: segment.ruby },
+      );
+    }
+  }
+  return runs;
+}
+
+/** 組版の単位。ルビを持つ語は、読みの全幅を送りとして持つ。 */
+export interface InlineTextUnit {
+  readonly kind: "text";
+  readonly text: string;
+  readonly width: number;
+  readonly baseWidth: number;
+  readonly ruby?: string;
+  readonly rubyWidth?: number;
+}
+
+export interface InlineGlyphUnit {
+  readonly kind: "glyph";
+  readonly text: string;
+  readonly width: number;
+  readonly glyph: InlineGlyph;
+}
+
+export type InlineUnit = InlineTextUnit | InlineGlyphUnit;
+
+/**
+ * 行を組版の単位へ分ける。ルビを持つ区間の幅は親文字と読みの長いほうにし、
+ * 余った幅は語の前・字間・後ろへ均等に配る。折り返しと描画はこの単位を
+ * 共有し、幅の測り違いでルビが重ならないようにする。
+ */
+export function inlineUnits(
+  fonts: Fonts,
+  text: string,
+  options: {
+    fontSize: number;
+    bold?: boolean;
+    glyphs?: readonly InlineGlyph[];
+  },
+): InlineUnit[] {
+  const font = options.bold === true ? fonts.bold : fonts.regular;
+  const width = widthFunction(font, options.fontSize);
+  const rubySize = rubySizeOf(options.fontSize);
+  const units: InlineUnit[] = [];
+
+  for (const run of inlineRuns(text, options.glyphs ?? [])) {
+    if (run.kind === "glyph") {
+      units.push({
+        kind: "glyph",
+        text: GLYPH_PLACEHOLDER,
+        width: HEADING_GLYPH_WIDTH,
+        glyph: run.glyph,
+      });
+      continue;
+    }
+    if (run.ruby === undefined) {
+      for (const character of run.text) {
+        const characterWidth = character === "\n" ? 0 : width(character);
+        units.push({
+          kind: "text",
+          text: character,
+          width: characterWidth,
+          baseWidth: characterWidth,
+        });
+      }
+      continue;
+    }
+    const baseWidth = textWidth(font, options.fontSize, run.text);
+    const rubyWidth = textWidth(font, rubySize, run.ruby);
+    units.push({
+      kind: "text",
+      text: run.text,
+      width: Math.max(baseWidth, rubyWidth),
+      baseWidth,
+      ruby: run.ruby,
+      rubyWidth,
+    });
+  }
+  return units;
+}
+
+/** 単位の並びの幅。 */
+function lineWidth(units: readonly InlineUnit[]): number {
+  return units.reduce((total, unit) => total + unit.width, 0);
 }
 
 /**
  * 1行を組む。字はベースラインに置き、読みは字の上へ、印は行の中央へ置く。
- * 印は`GLYPH_PLACEHOLDER`の位置に、`glyphs`の順で置く。
+ * ルビを持つ単位は、読みの全幅を確保した範囲に字を配る。
+ */
+function drawUnits(
+  doc: PDFKit.PDFDocument,
+  fonts: Fonts,
+  units: readonly InlineUnit[],
+  options: {
+    x: number;
+    baselineY: number;
+    fontSize: number;
+    bold: boolean;
+  },
+): void {
+  const font = options.bold ? fonts.bold : fonts.regular;
+  const rubySize = rubySizeOf(options.fontSize);
+  const write = (text: string, size: number, baselineY: number, x: number) =>
+    drawTextOnBaseline(
+      doc as unknown as Parameters<typeof drawTextOnBaseline>[0],
+      text,
+      { x, baselineY, fontSize: size },
+      font,
+    );
+  let cursor = options.x;
+  let pending = "";
+  const flush = (): void => {
+    if (pending.length === 0) return;
+    write(pending, options.fontSize, options.baselineY, cursor);
+    cursor += textWidth(font, options.fontSize, pending);
+    pending = "";
+  };
+
+  for (const unit of units) {
+    if (unit.kind === "glyph") {
+      flush();
+      const center = {
+        x: cursor + HEADING_MARKER_SIZE / 2,
+        y: options.baselineY - options.fontSize * 0.34,
+        size: HEADING_MARKER_SIZE,
+      };
+      if ("kind" in unit.glyph) {
+        drawMarkerGlyph(doc, unit.glyph.kind, center);
+      } else {
+        drawStepMark(doc, stepMarkPath(font, unit.glyph.step), center);
+      }
+      cursor += unit.width;
+      continue;
+    }
+
+    if (unit.ruby === undefined) {
+      pending += unit.text;
+      continue;
+    }
+
+    flush();
+    const characters = [...unit.text];
+    const gap = (unit.width - unit.baseWidth) / (characters.length + 1);
+    if (gap < 0.01) {
+      write(unit.text, options.fontSize, options.baselineY, cursor);
+    } else {
+      let x = cursor + gap;
+      for (const character of characters) {
+        write(character, options.fontSize, options.baselineY, x);
+        x += textWidth(font, options.fontSize, character) + gap;
+      }
+    }
+    write(
+      unit.ruby,
+      rubySize,
+      options.baselineY - options.fontSize * RUBY_RISE,
+      cursor +
+        (unit.width -
+          (unit.rubyWidth ?? textWidth(font, rubySize, unit.ruby))) /
+          2,
+    );
+    cursor += unit.width;
+  }
+  flush();
+}
+
+/**
+ * 1行を組む。呼び出し側は、続く行のために残りの印を渡す。
+ * 使った印の数を返す。
  */
 export function drawInlineLine(
   doc: PDFKit.PDFDocument,
@@ -137,93 +314,57 @@ export function drawInlineLine(
     baselineY: number;
     fontSize: number;
     bold: boolean;
-    glyphs: InlineGlyph[];
+    glyphs: readonly InlineGlyph[];
   },
-): void {
-  const font = options.bold ? fonts.bold : fonts.regular;
-  const rubySize = rubySizeOf(options.fontSize);
-  const write = (text: string, size: number, baselineY: number, x: number) =>
-    drawRunsOnBaseline(
-      doc as unknown as Parameters<typeof drawRunsOnBaseline>[0],
-      runsFor(fonts, text),
-      { x, baselineY, fontSize: size },
-      { primary: font, fallback: fonts.fallback },
-    );
-  let cursor = options.x;
-
-  for (const segment of rubySegments(line)) {
-    for (const piece of segment.text.split(GLYPH_PLACEHOLDER)) {
-      if (piece.length > 0) {
-        const pieceWidth = textWidth(fonts, font, options.fontSize, piece);
-        write(piece, options.fontSize, options.baselineY, cursor);
-        if (segment.ruby !== undefined) {
-          const rubyWidth = textWidth(fonts, font, rubySize, segment.ruby);
-          write(
-            segment.ruby,
-            rubySize,
-            options.baselineY - options.fontSize * RUBY_RISE,
-            cursor + (pieceWidth - rubyWidth) / 2,
-          );
-        }
-        cursor += pieceWidth;
-      }
-      const glyph = options.glyphs.shift();
-      if (glyph !== undefined) {
-        const center = {
-          x: cursor + HEADING_MARKER_SIZE / 2,
-          y: options.baselineY - options.fontSize * 0.34,
-          size: HEADING_MARKER_SIZE,
-        };
-        if ("kind" in glyph) {
-          drawMarkerGlyph(doc, glyph.kind, center);
-        } else {
-          drawStepMark(doc, stepMarkPath(font, glyph.step), center);
-        }
-        cursor += HEADING_GLYPH_WIDTH;
-      }
-    }
-  }
+): number {
+  const units = inlineUnits(fonts, line, {
+    fontSize: options.fontSize,
+    bold: options.bold,
+    glyphs: options.glyphs,
+  });
+  drawUnits(doc, fonts, units, options);
+  return units.filter((unit) => unit.kind === "glyph").length;
 }
 
 /** 行送りの、文字の大きさに対する比。 */
 export const LINE_HEIGHT = 1.7;
 
-function measurable(
-  width: (character: string) => number,
-): (character: string) => number {
-  return (character) => (isRubyMarker(character) ? 0 : width(character));
-}
-
 /** 段落を組むときの行と高さ。描画と測定で同じ折り返しを使う。 */
 interface ParagraphLayout {
-  readonly lines: readonly string[];
+  readonly lines: readonly InlineUnit[][];
   readonly headroom: number;
   readonly lineHeight: number;
 }
 
+/** 省略記号1つ分の単位。 */
+function ellipsisUnit(font: fontkit.Font, fontSize: number): InlineTextUnit {
+  const width = widthFunction(font, fontSize)("…");
+  return { kind: "text", text: "…", width, baseWidth: width };
+}
+
 /** 最後に描く行を、省略記号を含めて幅に収まる長さへ縮める。 */
 function withEllipsis(
-  line: string,
+  line: readonly InlineUnit[],
   width: number,
-  measure: (character: string) => number,
-): string {
-  const characters = [...line];
-  while (
-    characters.length > 0 &&
-    measure(`${characters.join("")}…`) > width
-  ) {
-    characters.pop();
+  font: fontkit.Font,
+  fontSize: number,
+): InlineUnit[] {
+  const kept = [...line];
+  const ellipsis = ellipsisUnit(font, fontSize);
+  while (kept.length > 0 && lineWidth(kept) + ellipsis.width > width) {
+    kept.pop();
   }
-  return `${characters.join("")}…`;
+  return [...kept, ellipsis];
 }
 
 /** 行を最大行数に切り、続きがある最後の行には省略記号を付ける。 */
 function clipLines(
-  lines: readonly string[],
+  lines: readonly InlineUnit[][],
   maxLines: number | undefined,
   width: number,
-  measure: (character: string) => number,
-): readonly string[] {
+  font: fontkit.Font,
+  fontSize: number,
+): readonly InlineUnit[][] {
   if (maxLines === undefined || lines.length <= maxLines) {
     return lines;
   }
@@ -234,7 +375,8 @@ function clipLines(
   shown[shown.length - 1] = withEllipsis(
     shown[shown.length - 1],
     width,
-    measure,
+    font,
+    fontSize,
   );
   return shown;
 }
@@ -252,13 +394,18 @@ function paragraphLayout(
   },
 ): ParagraphLayout {
   const font = options.bold === true ? fonts.bold : fonts.regular;
-  const measure = measurable(widthFunction(fonts, font, options.fontSize));
+  const units = inlineUnits(fonts, text, {
+    fontSize: options.fontSize,
+    bold: options.bold === true,
+    glyphs: options.glyphs,
+  });
   return {
     lines: clipLines(
-      breakLines(text, options.width, measure),
+      breakLines(units, options.width),
       options.maxLines,
       options.width,
-      measure,
+      font,
+      options.fontSize,
     ),
     headroom: needsHeadroom(text, options.fontSize, options.glyphs),
     lineHeight: (options.lineHeight ?? LINE_HEIGHT) * options.fontSize,
@@ -282,15 +429,13 @@ export function paragraph(
   },
 ): number {
   const layout = paragraphLayout(fonts, text, options);
-  const glyphs = [...(options.glyphs ?? [])];
   let baseline = options.y + layout.headroom + options.fontSize;
   for (const line of layout.lines) {
-    drawInlineLine(doc, fonts, line, {
+    drawUnits(doc, fonts, line, {
       x: options.x,
       baselineY: baseline,
       fontSize: options.fontSize,
       bold: options.bold === true,
-      glyphs,
     });
     baseline += layout.lineHeight;
   }
@@ -351,13 +496,15 @@ function warningLayout(
   frame: WarningFrame,
 ): WarningLayout {
   const badgeWidth =
-    textWidth(fonts, fonts.bold, frame.fontSize, warning.badge) +
+    lineWidth(
+      inlineUnits(fonts, warning.badge, {
+        fontSize: frame.fontSize,
+        bold: true,
+      }),
+    ) +
     WARNING_BOX_PADDING_X * 2;
-  const descriptionWidth = textWidth(
-    fonts,
-    fonts.regular,
-    frame.fontSize,
-    warning.description,
+  const descriptionWidth = lineWidth(
+    inlineUnits(fonts, warning.description, { fontSize: frame.fontSize }),
   );
   return {
     badgeWidth,

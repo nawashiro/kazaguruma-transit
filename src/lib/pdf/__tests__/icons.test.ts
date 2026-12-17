@@ -169,22 +169,26 @@ describe("stepMarkerSvg", () => {
     expect(svg).toContain(`r="${MARKER_DIAMETER / 2}"`);
   });
 
-  it("黒地に白の数字で描く", () => {
+  it("白地に黒い縁と黒い数字で描く", () => {
     const svg = stepMarkerSvg([0, 0], "M1 1Z", MARKER_DIAMETER, MARKER_ICON_SIZE);
 
-    expect(svg).toContain('fill="#111111"');
-    expect(svg).toContain('fill="#ffffff"');
+    expect(svg).toContain(
+      `<circle r="${MARKER_DIAMETER / 2}" fill="#ffffff" stroke="#111111" stroke-width="${(MARKER_DIAMETER * 0.11).toFixed(2)}"/>`,
+    );
+    expect(svg).toContain('fill="#111111">');
   });
 });
 
 describe("drawStepMark", () => {
-  it("黒い丸を塗り、白い数字をその上に塗る", async () => {
+  it("白い丸に黒い縁を付け、黒い数字を塗る", async () => {
     const content = await drawOnDocument((doc) => {
       drawStepMark(doc, "M1 1L2 2Z", { x: 30, y: 30, size: HEADING_MARKER_SIZE });
     });
 
-    expect(content).toContain("0.06666666666666667 0.06666666666666667 0.06666666666666667 scn");
     expect(content).toContain("1 1 1 scn");
+    expect(content).toContain("0.06666666666666667 0.06666666666666667 0.06666666666666667 SCN");
+    expect(content).toContain("B");
+    expect(content).toContain("0.06666666666666667 0.06666666666666667 0.06666666666666667 scn");
     expect(content).toContain("f");
   });
 

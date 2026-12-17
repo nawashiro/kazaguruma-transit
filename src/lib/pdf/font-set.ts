@@ -1,12 +1,9 @@
 /**
- * 紙面の組版に使う3本の書体を読み込む。
+ * 紙面の組版に使う2本の書体を読み込む。
  *
- * BIZ UDGothicはユニバーサルデザインの和文書体で、SIL Open Font License 1.1。
- * https://github.com/googlefonts/morisawa-biz-ud-gothic
- * 時刻を縦に並べる紙面のため、数字が0.5emで揃う等幅のUDGothicを使う。
- *
- * Noto Sans CJK JPは、BIZ UDGothicが持たない字形を補う。同じくOFL 1.1。
+ * Noto Sans CJK JPは SIL Open Font License 1.1。
  * https://github.com/notofonts/noto-cjk
+ * 時刻を縦に並べる紙面のため、数字が0.555emで揃う等幅の数字を使う。
  */
 
 import { readFileSync } from "node:fs";
@@ -16,23 +13,21 @@ import * as fontkit from "fontkit";
 
 export interface PrintFontLabel {
   readonly fileName: string;
-  readonly role: "primaryRegular" | "primaryBold" | "fallback";
+  readonly role: "regular" | "bold";
 }
 
 export const PRINT_FONT_LABELS: readonly PrintFontLabel[] = [
-  { fileName: "BIZUDGothic-Regular.ttf", role: "primaryRegular" },
-  { fileName: "BIZUDGothic-Bold.ttf", role: "primaryBold" },
-  { fileName: "NotoSansCJKjp-Regular.otf", role: "fallback" },
+  { fileName: "NotoSansCJKjp-Regular.otf", role: "regular" },
+  { fileName: "NotoSansCJKjp-Bold.otf", role: "bold" },
 ];
 
 export interface PrintFonts {
-  readonly primaryRegular: fontkit.Font;
-  readonly primaryBold: fontkit.Font;
-  readonly fallback: fontkit.Font;
+  readonly regular: fontkit.Font;
+  readonly bold: fontkit.Font;
 }
 
 /**
- * 字体の置き場所から3本を読む。組版の途中で初めて欠けに気づくのを避ける
+ * 字体の置き場所から2本を読む。組版の途中で初めて欠けに気づくのを避ける
  * ため、読み込みは1か所にまとめ、欠けていれば例外にする。
  */
 export function loadPrintFonts(directory: string): PrintFonts {
@@ -49,12 +44,14 @@ export function loadPrintFonts(directory: string): PrintFonts {
   return loaded as PrintFonts;
 }
 
-/** 文字の送り幅を、フォントサイズの倍数で返す。 */
-export function advanceEm(font: fontkit.Font, character: string): number {
-  return font.layout(character).advanceWidth / font.unitsPerEm;
-}
-
-/** 文字を主書体で描けるか。 */
-export function primaryHas(font: fontkit.Font, character: string): boolean {
-  return font.hasGlyphForCodePoint(character.codePointAt(0) ?? 0);
+/** 文字を書体で描けることを確かめ、描けなければ例外にする。 */
+export function assertGlyph(font: fontkit.Font, character: string): void {
+  const codePoint = character.codePointAt(0) ?? 0;
+  if (!font.hasGlyphForCodePoint(codePoint)) {
+    throw new Error(
+      `組版に使う書体が字形を持ちません: ${character} (U+${codePoint
+        .toString(16)
+        .toUpperCase()})`,
+    );
+  }
 }

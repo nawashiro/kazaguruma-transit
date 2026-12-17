@@ -12,7 +12,7 @@
 
 import PDFDocument from "pdfkit";
 
-import { drawRunsOnBaseline } from "./baseline";
+import { drawTextOnBaseline } from "./baseline";
 import { loadPrintFonts } from "./font-set";
 import { mapPixelSize, mapViewport, type LngLat } from "./map-projection";
 import { PRINT_MAP_ATTRIBUTION, renderPrintMap } from "./map-image";
@@ -40,7 +40,6 @@ import {
   drawWarning,
   paragraph,
   paragraphHeight,
-  runsFor,
   toFonts,
   warningHeight,
   type Fonts,
@@ -479,11 +478,11 @@ function drawTimeline(
   let y = top;
   for (const [index, row] of rows.entries()) {
     if (row.time !== undefined) {
-      drawRunsOnBaseline(
-        doc as unknown as Parameters<typeof drawRunsOnBaseline>[0],
-        runsFor(fonts, row.time),
+      drawTextOnBaseline(
+        doc as unknown as Parameters<typeof drawTextOnBaseline>[0],
+        row.time,
         { x: SHEET_MARGIN, baselineY: y + SHEET_BODY_SIZE, fontSize: SHEET_BODY_SIZE },
-        { primary: fonts.bold, fallback: fonts.fallback },
+        fonts.bold,
       );
     }
     drawNode(doc, centers[index], row.role);

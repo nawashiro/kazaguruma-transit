@@ -1,13 +1,11 @@
 /**
  * 印刷用PDFの組版に使う和文フォントを取得し、内容のハッシュで固定する。
  *
- * 同梱しない理由は、リポジトリへ26MBのバイナリを積まないため。取得物は
+ * 同梱しない理由は、リポジトリへ33MBのバイナリを積まないため。取得物は
  * 内容がハッシュと一致したときだけキャッシュとして扱う。同梱と違って
  * 取得元が消えれば取得できないので、ハッシュを照合して別物を黙って
  * 使わないようにする。
  *
- * BIZ UDGothicは SIL Open Font License 1.1。
- * https://github.com/googlefonts/morisawa-biz-ud-gothic
  * Noto Sans CJK JPは SIL Open Font License 1.1。
  * https://github.com/notofonts/noto-cjk
  */
@@ -42,29 +40,21 @@ export interface EnsurePrintFontsOptions {
   readonly report?: (message: string) => void;
 }
 
-const BIZ_REPOSITORY =
-  "https://raw.githubusercontent.com/googlefonts/morisawa-biz-ud-gothic/v1.051/fonts/ttf";
 const NOTO_REPOSITORY =
   "https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/Sans/OTF/Japanese";
 
 export const PRINT_FONT_FILES: readonly PrintFontSource[] = [
   {
-    fileName: "BIZUDGothic-Regular.ttf",
-    url: `${BIZ_REPOSITORY}/BIZUDGothic-Regular.ttf`,
-    sha256:
-      "7d2b48d84ef4e65c9f85bcf65fb1fb41c92b134be641fab6a7141d597c9a92b0",
-  },
-  {
-    fileName: "BIZUDGothic-Bold.ttf",
-    url: `${BIZ_REPOSITORY}/BIZUDGothic-Bold.ttf`,
-    sha256:
-      "c686d1b05b36d98473d98f67e74e96048a5ad6695de143111b8328b78900006e",
-  },
-  {
     fileName: "NotoSansCJKjp-Regular.otf",
     url: `${NOTO_REPOSITORY}/NotoSansCJKjp-Regular.otf`,
     sha256:
       "68a3fc98800b2a27b371f2fb79991daf3633bd89309d4ffaa6946fd587f375b5",
+  },
+  {
+    fileName: "NotoSansCJKjp-Bold.otf",
+    url: `${NOTO_REPOSITORY}/NotoSansCJKjp-Bold.otf`,
+    sha256:
+      "e53dcb0dcb2922e45d01aae1ebd2f382bb81d4229b18b6b883bd170678af1f76",
   },
 ];
 

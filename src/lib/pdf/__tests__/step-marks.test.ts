@@ -42,7 +42,7 @@ describeIfFonts("stepMarkPath", () => {
 
   it("1と4の輪郭を24×24の箱の内側に置く", () => {
     for (const step of [1, 4]) {
-      const bounds = boundsOf(stepMarkPath(fonts.primaryBold, step));
+      const bounds = boundsOf(stepMarkPath(fonts.bold, step));
 
       expect(bounds.minX).toBeGreaterThanOrEqual(-0.01);
       expect(bounds.minY).toBeGreaterThanOrEqual(-0.01);
@@ -53,7 +53,7 @@ describeIfFonts("stepMarkPath", () => {
 
   it("数字の高さを箱の5/8にそろえる", () => {
     for (const step of [1, 2, 4, 10]) {
-      const bounds = boundsOf(stepMarkPath(fonts.primaryBold, step));
+      const bounds = boundsOf(stepMarkPath(fonts.bold, step));
 
       expect(bounds.maxY - bounds.minY).toBeCloseTo(STEP_DIGIT_HEIGHT, 1);
     }
@@ -61,21 +61,21 @@ describeIfFonts("stepMarkPath", () => {
 
   it("数字ごとに別の輪郭を返す", () => {
     const paths = [1, 2, 3, 4].map((step) =>
-      stepMarkPath(fonts.primaryBold, step),
+      stepMarkPath(fonts.bold, step),
     );
 
     expect(new Set(paths).size).toBe(paths.length);
   });
 
   it("同じ書体と数字で2回呼ぶと同じ輪郭を返す", () => {
-    const first = stepMarkPath(fonts.primaryBold, 2);
-    const second = stepMarkPath(fonts.primaryBold, 2);
+    const first = stepMarkPath(fonts.bold, 2);
+    const second = stepMarkPath(fonts.bold, 2);
 
     expect(second).toBe(first);
   });
 
   it("Truetypeの輪郭に無い命令を残さない", () => {
-    const data = stepMarkPath(fonts.primaryBold, 3);
+    const data = stepMarkPath(fonts.bold, 3);
 
     expect(data).not.toMatch(/[AaSsTtHhVv]/);
     expect(data.endsWith("Z")).toBe(true);
@@ -90,22 +90,22 @@ describeIfFonts("stepMarkPathの受け付ける番号", () => {
   });
 
   it("1以上の整数を受け付ける", () => {
-    expect(stepMarkPath(fonts.primaryBold, 1)).toContain("M");
-    expect(stepMarkPath(fonts.primaryBold, 12)).toContain("M");
+    expect(stepMarkPath(fonts.bold, 1)).toContain("M");
+    expect(stepMarkPath(fonts.bold, 12)).toContain("M");
   });
 
   it("0と負の数と小数を例外にする", () => {
-    expect(() => stepMarkPath(fonts.primaryBold, 0)).toThrow(/1以上の整数/);
-    expect(() => stepMarkPath(fonts.primaryBold, -1)).toThrow(/1以上の整数/);
-    expect(() => stepMarkPath(fonts.primaryBold, 1.5)).toThrow(/1以上の整数/);
+    expect(() => stepMarkPath(fonts.bold, 0)).toThrow(/1以上の整数/);
+    expect(() => stepMarkPath(fonts.bold, -1)).toThrow(/1以上の整数/);
+    expect(() => stepMarkPath(fonts.bold, 1.5)).toThrow(/1以上の整数/);
   });
 });
 
 describeIfFonts("書体と輪郭の対応", () => {
   it("書体が変われば同じ番号でも輪郭が変わる", () => {
     const fonts = loadPrintFonts(directory);
-    const bold = stepMarkPath(fonts.primaryBold, 1);
-    const regular = stepMarkPath(fonts.primaryRegular, 1);
+    const bold = stepMarkPath(fonts.bold, 1);
+    const regular = stepMarkPath(fonts.regular, 1);
 
     expect(regular).not.toBe(bold);
   });
@@ -113,7 +113,7 @@ describeIfFonts("書体と輪郭の対応", () => {
   it("書体が持たない字形の番号で例外にする", () => {
     const fonts = loadPrintFonts(directory);
     const stub = {
-      ...fonts.primaryBold,
+      ...fonts.bold,
       layout: () => ({ advanceWidth: 0, glyphs: [] }),
       hasGlyphForCodePoint: () => false,
     };

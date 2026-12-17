@@ -28,10 +28,9 @@ describe("sha256Of", () => {
 });
 
 describe("PRINT_FONT_FILES", () => {
-  it("PDFの組版に使う3本を、取得元とハッシュつきで持つ", () => {
+  it("PDFの組版に使う2本を、取得元とハッシュつきで持つ", () => {
     expect(PRINT_FONT_FILES.map((entry) => entry.fileName).sort()).toEqual([
-      "BIZUDGothic-Bold.ttf",
-      "BIZUDGothic-Regular.ttf",
+      "NotoSansCJKjp-Bold.otf",
       "NotoSansCJKjp-Regular.otf",
     ]);
     for (const entry of PRINT_FONT_FILES) {
@@ -54,7 +53,7 @@ describe("ensurePrintFonts", () => {
 
   const bytesOf = (seed: string) => Buffer.from(`font-${seed}`, "utf8");
 
-  it("取得した3本をキャッシュのディレクトリへ置き、パスを返す", async () => {
+  it("取得した2本をキャッシュのディレクトリへ置き、パスを返す", async () => {
     const requests: string[] = [];
     const sources = PRINT_FONT_FILES.map((entry) => ({
       ...entry,

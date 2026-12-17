@@ -191,3 +191,14 @@ describeIfFonts("段落の最大行数", () => {
     expect(withoutMaxLines).toBeGreaterThan(withMaxLines);
   });
 });
+
+describeIfFonts("字形の欠け", () => {
+  it("字形を持たない文字はコードポイントを含むエラーにする", () => {
+    expect(() =>
+      paragraphHeight(fonts!, "🔍", {
+        width: WIDTH,
+        fontSize: SHEET_BODY_SIZE,
+      }),
+    ).toThrow(/U\+1F50D/i);
+  });
+});

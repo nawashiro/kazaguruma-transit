@@ -6,7 +6,7 @@
 
 import type * as fontkit from "fontkit";
 
-import { drawRunsOnBaseline } from "./baseline";
+import { drawTextOnBaseline } from "./baseline";
 import { breakLines } from "./line-break";
 import {
   GLYPH_PLACEHOLDER,
@@ -18,49 +18,28 @@ import {
 } from "./icons";
 import { stepMarkPath } from "./step-marks";
 import { isRubyMarker, rubySegments } from "./ruby";
-import { splitRuns, type TextRun } from "./text-runs";
-import type { PrintFonts } from "./font-set";
+import { assertGlyph, type PrintFonts } from "./font-set";
 
 export interface Fonts {
   readonly regular: fontkit.Font;
   readonly bold: fontkit.Font;
-  readonly fallback: fontkit.Font;
-  readonly primary: fontkit.Font;
 }
 
 export function toFonts(loaded: PrintFonts): Fonts {
   return {
-    regular: loaded.primaryRegular,
-    bold: loaded.primaryBold,
-    fallback: loaded.fallback,
-    primary: loaded.primaryRegular,
+    regular: loaded.regular,
+    bold: loaded.bold,
   };
 }
 
-export function runsFor(fonts: Fonts, text: string): TextRun[] {
-  const primary = (character: string) =>
-    fonts.primary.hasGlyphForCodePoint(character.codePointAt(0) ?? 0);
-  const fallback = (character: string) =>
-    fonts.fallback.hasGlyphForCodePoint(character.codePointAt(0) ?? 0);
-  return splitRuns(text, primary, fallback);
-}
-
-/** 文字の幅をフォントサイズに対する比で返す。 */
-export function widthFunction(
-  fonts: Fonts,
-  font: fontkit.Font,
-  fontSize: number,
-) {
+/** 文字の幅をフォントサイズに対する比で返す。字形が無ければ例外にする。 */
+export function widthFunction(font: fontkit.Font, fontSize: number) {
   return (character: string): number => {
     if (character === GLYPH_PLACEHOLDER) {
       return HEADING_GLYPH_WIDTH;
     }
-    const target = fonts.primary.hasGlyphForCodePoint(
-      character.codePointAt(0) ?? 0,
-    )
-      ? font
-      : fonts.fallback;
-    return (target.layout(character).advanceWidth / target.unitsPerEm) * fontSize;
+    assertGlyph(font, character);
+    return (font.layout(character).advanceWidth / font.unitsPerEm) * fontSize;
   };
 }
 
@@ -115,12 +94,11 @@ export function rubySizeOf(fontSize: number): number {
 
 /** 文字列の幅。印の位置には印の幅を数える。 */
 export function textWidth(
-  fonts: Fonts,
   font: fontkit.Font,
   fontSize: number,
   text: string,
 ): number {
-  const width = widthFunction(fonts, font, fontSize);
+  const width = widthFunction(font, fontSize);
   return [...text].reduce((total, character) => total + width(character), 0);
 }
 
@@ -143,21 +121,21 @@ export function drawInlineLine(
   const font = options.bold ? fonts.bold : fonts.regular;
   const rubySize = rubySizeOf(options.fontSize);
   const write = (text: string, size: number, baselineY: number, x: number) =>
-    drawRunsOnBaseline(
-      doc as unknown as Parameters<typeof drawRunsOnBaseline>[0],
-      runsFor(fonts, text),
+    drawTextOnBaseline(
+      doc as unknown as Parameters<typeof drawTextOnBaseline>[0],
+      text,
       { x, baselineY, fontSize: size },
-      { primary: font, fallback: fonts.fallback },
+      font,
     );
   let cursor = options.x;
 
   for (const segment of rubySegments(line)) {
     for (const piece of segment.text.split(GLYPH_PLACEHOLDER)) {
       if (piece.length > 0) {
-        const pieceWidth = textWidth(fonts, font, options.fontSize, piece);
+        const pieceWidth = textWidth(font, options.fontSize, piece);
         write(piece, options.fontSize, options.baselineY, cursor);
         if (segment.ruby !== undefined) {
-          const rubyWidth = textWidth(fonts, font, rubySize, segment.ruby);
+          const rubyWidth = textWidth(font, rubySize, segment.ruby);
           write(
             segment.ruby,
             rubySize,
@@ -252,7 +230,7 @@ function paragraphLayout(
   },
 ): ParagraphLayout {
   const font = options.bold === true ? fonts.bold : fonts.regular;
-  const measure = measurable(widthFunction(fonts, font, options.fontSize));
+  const measure = measurable(widthFunction(font, options.fontSize));
   return {
     lines: clipLines(
       breakLines(text, options.width, measure),
@@ -351,10 +329,9 @@ function warningLayout(
   frame: WarningFrame,
 ): WarningLayout {
   const badgeWidth =
-    textWidth(fonts, fonts.bold, frame.fontSize, warning.badge) +
+    textWidth(fonts.bold, frame.fontSize, warning.badge) +
     WARNING_BOX_PADDING_X * 2;
   const descriptionWidth = textWidth(
-    fonts,
     fonts.regular,
     frame.fontSize,
     warning.description,

@@ -21,8 +21,8 @@ export function printFontsDirectory(
 }
 
 /**
- * 組版が読み込む3本がすべてそろっているか。`loadPrintFonts`は1本でも
- * 欠けると例外にするため、有無の判定も同じ3本で行う。
+ * 組版が読み込む2本がすべてそろっているか。`loadPrintFonts`は1本でも
+ * 欠けると例外にするため、有無の判定も同じ2本で行う。
  */
 export function printFontsAvailable(directory: string): boolean {
   try {

@@ -189,14 +189,15 @@ export function extractText(pdf: Buffer): ExtractedText[] {
         fontSize = Number(font[2]);
         continue;
       }
-      const show = /^\[<([0-9a-fA-F]*)>[^\]]*\] TJ$/.exec(trimmed);
+      const show = /^\[([\s\S]*?)\] TJ$/.exec(trimmed);
       if (show === null) {
         continue;
       }
-      const hex = show[1];
       const codes: number[] = [];
-      for (let index = 0; index + 4 <= hex.length; index += 4) {
-        codes.push(Number.parseInt(hex.slice(index, index + 4), 16));
+      for (const hex of show[1].matchAll(/<([0-9a-fA-F]*)>/g)) {
+        for (let index = 0; index + 4 <= hex[1].length; index += 4) {
+          codes.push(Number.parseInt(hex[1].slice(index, index + 4), 16));
+        }
       }
       if (codes.length === 0) {
         continue;

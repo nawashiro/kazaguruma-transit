@@ -239,8 +239,8 @@ export default function DiscussionManagePage() {
           className="tabs tabs-box mb-6 w-full overflow-x-auto"
           aria-hidden="true"
         >
-          <span className="tab tab-active min-h-[44px] px-4"><RubyText>承認待ち</RubyText></span>
-          <span className="tab min-h-[44px] px-4"><RubyText>承認済み</RubyText></span>
+          <span className="tab tab-active text-base-content text-base min-h-[44px] px-4"><RubyText>承認待ち</RubyText></span>
+          <span className="tab text-base-content text-base min-h-[44px] px-4"><RubyText>承認済み</RubyText></span>
         </div>
         <div className="animate-pulse space-y-4" aria-hidden="true">
           {[...Array(3)].map((_, i) => (

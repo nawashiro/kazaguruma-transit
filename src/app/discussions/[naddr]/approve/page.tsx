@@ -357,7 +357,7 @@ export default function PostApprovalPage() {
                                 post.approvalState === "unknown" ||
                                 approvingIds.has(post.id)
                               }
-                              className="ml-4 btn text-base btn-primary gap-0 min-h-[44px] rounded-full dark:rounded-sm"
+                              className="ml-4 btn text-base btn-primary gap-0 min-h-[44px] rounded-full disabled:text-base-content dark:rounded-sm"
                             ><RubyText>{approvingIds.has(post.id) ? "" : "承認"}</RubyText></button>
                           </div>
                           {user.isLoggedIn && (

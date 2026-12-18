@@ -22,17 +22,28 @@ export interface AccessibilityAuditPlan {
   port: string | null;
 }
 
+export interface LighthouseAuditNode {
+  selector?: string;
+  snippet?: string;
+  nodeLabel?: string;
+  explanation?: string;
+}
+
 export interface LighthouseAuditReport {
   categories?: {
     accessibility?: {
       score?: number | null;
     };
   };
-  audits?: {
-    "color-contrast"?: {
+  audits?: Record<
+    string,
+    {
       score?: number | null;
-    };
-  };
+      details?: {
+        items?: Array<{ node?: LighthouseAuditNode }>;
+      };
+    }
+  >;
 }
 
 export type AccessibilityEnvironment = Record<string, string | undefined>;

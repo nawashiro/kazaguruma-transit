@@ -469,6 +469,7 @@ describe("DiscussionDetailPage streaming", () => {
   afterEach(() => {
     window.sessionStorage.clear();
     window.history.replaceState({}, "", "/");
+    document.title = "";
   });
 
   it("shows loading state until the detail snapshot completes", async () => {
@@ -544,6 +545,16 @@ describe("DiscussionDetailPage streaming", () => {
     const status = screen.getByRole("status");
     expect(status).toHaveAttribute("aria-live", "polite");
     expect(status).toHaveTextContent(/読み込み中/);
+  });
+
+  it("sets the document title to the discussion title", async () => {
+    document.title = "意見交換 - 風ぐるま";
+
+    render(<DiscussionDetailPage />);
+
+    await waitFor(() =>
+      expect(document.title).toBe("Streamed Discussion - 風ぐるま"),
+    );
   });
 
   it("sets the new post textarea maxLength to 1000 characters", async () => {
@@ -705,6 +716,32 @@ describe("DiscussionDetailPage unauthenticated public actions", () => {
       expect(comboboxes[0]).toHaveValue("Route A");
       expect(comboboxes[1]).toHaveValue("A");
     });
+  });
+
+  it("gives the route and bus stop selects accessible names", async () => {
+    window.sessionStorage.setItem(
+      DETAIL_DRAFT_KEY,
+      JSON.stringify({
+        content: "",
+        busStopTag: "A",
+        selectedRoute: "Route A",
+      }),
+    );
+    global.fetch = jest.fn().mockResolvedValue({
+      json: jest.fn().mockResolvedValue({
+        success: true,
+        data: [{ route: "Route A", stops: ["A", "B"] }],
+      }),
+    });
+
+    render(<DiscussionDetailPage />);
+
+    expect(
+      await screen.findByRole("combobox", { name: "ルート" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("combobox", { name: "バス停" }),
+    ).toBeInTheDocument();
   });
 
   it("restores only the draft belonging to the current naddr", async () => {

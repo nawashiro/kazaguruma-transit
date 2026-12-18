@@ -27,8 +27,11 @@
 1. `npm run typecheck`
 2. `npm run lint`
 3. `npm test -- --runInBand --ci`
-4. `npm run accessibility`
-5. `npm run accessibility:strict`
+4. `npm run a11y:ci`
+
+`a11y:ci`はproductionビルドを`next start`で起動し、Lighthouseの画面監査と、Puppeteerとaxeによる動的状態の監査を実行します。対象はトップ、はじめての方へ、場所、ライセンス、ログイン、討論一覧、討論管理、討論作成、サインアップ、設定、404です。動的状態では、モバイルのドロワー、サインアップのエラー、コントラスト、404のタイトルと言語を確認します。Lighthouseは404を致命的な読み込みエラーとして扱うため、404は動的監査で確認します。
+
+サーバーを起動済みの状態でLighthouseだけを実行するときは、`npm run accessibility`と`npm run accessibility:strict`を使います。
 
 Lighthouseの既定値は[`scripts/accessibility-audit-config.ts`](../../../scripts/accessibility-audit-config.ts)で管理します。ルート、ベースURL、出力先、Chromeフラグは次の設定名で変更します。
 
@@ -37,5 +40,6 @@ Lighthouseの既定値は[`scripts/accessibility-audit-config.ts`](../../../scri
 - `LIGHTHOUSE_OUTPUT_DIR`
 - `LIGHTHOUSE_CHROME_FLAGS`
 - `LIGHTHOUSE_ASSERTION_LEVEL`
+- `LIGHTHOUSE_PORT`（既存のChromeへ接続する場合）
 
 自動検査に加えて、キーボード、フォーカス、読み上げ、拡大表示、狭い画面、エラー回復を手動確認します。監査の未達を文書の変更だけで隠しません。

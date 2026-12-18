@@ -225,6 +225,11 @@ describe("/signup public page", () => {
     const Page = getSignupPage();
     renderInHostMain(Page);
 
+    fireEvent.change(screen.getByRole("textbox", { name: "パスキー名" }), {
+      target: { value: "共有端末" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: /利用規約/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /プライバシー/ }));
     fireEvent.submit(screen.getByRole("form"));
 
     await waitFor(() => expect(mockReplace).toHaveBeenCalledTimes(1));
@@ -240,6 +245,11 @@ describe("/signup public page", () => {
     const Page = getSignupPage();
     renderInHostMain(Page);
 
+    fireEvent.change(screen.getByRole("textbox", { name: "パスキー名" }), {
+      target: { value: "共有端末" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: /利用規約/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /プライバシー/ }));
     fireEvent.submit(screen.getByRole("form"));
     await waitFor(() => expect(mockReplace).toHaveBeenCalledTimes(1));
 

@@ -112,6 +112,12 @@ export default function DiscussionDetailPage() {
   const { user, signEvent } = useAuth();
   const detail = useDiscussionDetail();
   const discussion = detail.snapshot?.discussion ?? null;
+
+  useEffect(() => {
+    if (discussion?.title) {
+      document.title = `${discussion.title} - 風ぐるま`;
+    }
+  }, [discussion?.title]);
   const posts = useMemo(() => detail.snapshot?.posts ?? [], [detail.snapshot?.posts]);
   const evaluations = useMemo(
     () => [...(detail.snapshot?.evaluations ?? []), ...optimisticEvaluations],
@@ -748,12 +754,16 @@ export default function DiscussionDetailPage() {
                       </div>
 
                       <div>
-                        <label className="label">
-                          <RubyText><span className="label-text">バス停タグ（任意）</span>
-                        </RubyText></label>
+                        <p className="mb-2 text-base font-medium">
+                          <RubyText>バス停タグ（任意）</RubyText>
+                        </p>
 
                         <div className="space-y-2">
+                          <label htmlFor="post-route-select" className="label">
+                            <RubyText><span className="label-text">ルート</span></RubyText>
+                          </label>
                           <select
+                            id="post-route-select"
                             value={selectedRoute}
                             onChange={(e) => handleRouteSelect(e.target.value)}
                             className="select w-full"
@@ -769,27 +779,33 @@ export default function DiscussionDetailPage() {
                           </select>
 
                           {selectedRoute && (
-                            <select
-                              value={postForm.busStopTag}
-                              onChange={(e) =>
-                                setDraft((prev) => ({
-                                  ...prev,
-                                  busStopTag: e.target.value,
-                                }))
-                              }
-                              className="select w-full"
-                              disabled={isSubmitting}
-                              autoComplete="off"
-                            >
-                              <option value="">バス停を選択してください</option>
-                              {busStops
-                                .find((route) => route.route === selectedRoute)
-                                ?.stops.map((stop) => (
-                                  <option key={stop} value={stop}>
-                                    {stop}
-                                  </option>
-                                ))}
-                            </select>
+                            <>
+                              <label htmlFor="post-bus-stop-select" className="label">
+                                <RubyText><span className="label-text">バス停</span></RubyText>
+                              </label>
+                              <select
+                                id="post-bus-stop-select"
+                                value={postForm.busStopTag}
+                                onChange={(e) =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    busStopTag: e.target.value,
+                                  }))
+                                }
+                                className="select w-full"
+                                disabled={isSubmitting}
+                                autoComplete="off"
+                              >
+                                <option value="">バス停を選択してください</option>
+                                {busStops
+                                  .find((route) => route.route === selectedRoute)
+                                  ?.stops.map((stop) => (
+                                    <option key={stop} value={stop}>
+                                      {stop}
+                                    </option>
+                                  ))}
+                              </select>
+                            </>
                           )}
                         </div>
                       </div>

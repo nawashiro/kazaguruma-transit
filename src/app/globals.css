@@ -168,6 +168,27 @@ textarea:focus-visible {
   color: var(--color-base-content);
 }
 
+/* Form labels and placeholders must stay readable at the project's 16px floor. */
+.label-text {
+  font-size: 1rem;
+  color: var(--color-base-content);
+}
+
+::placeholder {
+  color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+  opacity: 1;
+}
+
+.input:not(.input-error),
+.select:not(.select-error),
+.textarea:not(.textarea-error) {
+  border-color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+}
+
+.checkbox:not(:checked):not(:indeterminate) {
+  border-color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+}
+
 /* Ruby annotations use the ruby line box for cross-browser vertical spacing. */
 
 p,

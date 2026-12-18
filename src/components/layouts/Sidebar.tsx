@@ -28,6 +28,7 @@ export default function Sidebar({
 }: SidebarProps) {
   return (
     <nav
+      id="site-navigation"
       aria-label="サイトナビゲーション"
       className="h-full w-80 border-r bg-base-200"
     >

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
+  A11Y_NOT_FOUND_ROUTE,
   buildAccessibilityAuditPlan,
   buildLighthouseArgs,
   DEFAULT_A11Y_ROUTES,
@@ -28,6 +29,7 @@ describe("Lighthouse accessibility tooling", () => {
 
     expect(packageJson.devDependencies).toEqual(
       expect.objectContaining({
+        "axe-core": expect.any(String),
         lighthouse: expect.any(String),
         "start-server-and-test": expect.any(String),
       }),
@@ -37,8 +39,11 @@ describe("Lighthouse accessibility tooling", () => {
         a11y: "npm run accessibility",
         accessibility: "tsx scripts/accessibility-audit.ts",
         "accessibility:strict": "tsx scripts/accessibility-audit.ts --strict",
-        "accessibility:ci":
-          "start-server-and-test dev http://127.0.0.1:3000 accessibility:strict",
+        "accessibility:ci": "npm run a11y:ci",
+        "a11y:interactive":
+          'start-server-and-test "next start -p 3100" http://127.0.0.1:3100 "ACCESSIBILITY_BASE_URL=http://127.0.0.1:3100 tsx scripts/accessibility-interactive-audit.ts"',
+        "a11y:ci":
+          'start-server-and-test "next start -p 3100" http://127.0.0.1:3100 "LIGHTHOUSE_BASE_URL=http://127.0.0.1:3100 npm run accessibility:strict && ACCESSIBILITY_BASE_URL=http://127.0.0.1:3100 tsx scripts/accessibility-interactive-audit.ts"',
       }),
     );
   });
@@ -65,11 +70,15 @@ describe("Lighthouse accessibility tooling", () => {
   it("audits accessibility and color contrast for the default pages", () => {
     const plan = buildAccessibilityAuditPlan({});
 
+    const lighthouseRoutes = DEFAULT_A11Y_ROUTES.filter(
+      (route) => route !== A11Y_NOT_FOUND_ROUTE,
+    );
     expect(plan.urls).toEqual(
-      DEFAULT_A11Y_ROUTES.map((route) => `http://127.0.0.1:3000${route}`),
+      lighthouseRoutes.map((route) => `http://127.0.0.1:3000${route}`),
     );
     expect(plan.outputDirectory).toBe("./artifacts/lighthouse");
     expect(plan.strict).toBe(false);
+    expect(plan.port).toBeNull();
 
     expect(
       buildLighthouseArgs(
@@ -107,6 +116,21 @@ describe("Lighthouse accessibility tooling", () => {
       outputDirectory: "./tmp/a11y",
       strict: true,
       chromeFlags: "--headless --no-sandbox",
+      port: null,
     });
+  });
+
+  it("connects Lighthouse to an existing Chrome when a port is configured", () => {
+    const plan = buildAccessibilityAuditPlan({ LIGHTHOUSE_PORT: "9222" });
+
+    expect(plan.port).toBe("9222");
+    expect(
+      buildLighthouseArgs(
+        plan.urls[0],
+        "./artifacts/lighthouse/01-home",
+        plan.chromeFlags,
+        plan.port,
+      ),
+    ).toContain("--port=9222");
   });
 });

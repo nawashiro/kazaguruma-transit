@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { LocationWithArea } from "@/lib/location/location-page-data";
 import SidebarLayout from "../SidebarLayout";
 
@@ -47,7 +47,12 @@ jest.mock("@/lib/preferences/ruby-preference", () => ({
 }));
 jest.mock("../Sidebar", () => ({
   __esModule: true,
-  default: () => <nav aria-label="サイドバー" />,
+  default: ({ toggleSidebar }: { toggleSidebar: () => void }) => (
+    <nav id="site-navigation" aria-label="サイドバー">
+      <a href="https://example.com/home" onClick={toggleSidebar}>ホーム</a>
+      <a href="https://example.com/settings" onClick={toggleSidebar}>設定</a>
+    </nav>
+  ),
 }));
 jest.mock("../../ui/ThemeToggle", () => ({
   __esModule: true,
@@ -83,8 +88,8 @@ describe("SidebarLayout", () => {
     expect(toggle).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("drawerの内部checkboxをTab順から除外し、メニューボタンでdrawerを制御する", () => {
-    render(
+  it("drawerの実装用checkboxを支援技術とTab順から隠し、メニューボタンからナビゲーションを制御する", () => {
+    const { container } = render(
       <SidebarLayout
         koFiUsername={null}
         koFiContent={{
@@ -96,22 +101,23 @@ describe("SidebarLayout", () => {
       </SidebarLayout>,
     );
 
-    const drawerToggle = screen.getByRole("checkbox", {
-      name: "ナビゲーションメニュー",
-    });
+    const drawerToggle = container.querySelector<HTMLInputElement>("#drawer");
     const menuButton = screen.getByRole("button", { name: "メニュー" });
+    const navigation = screen.getByRole("navigation", { name: "サイドバー" });
 
-    expect(drawerToggle).toHaveAttribute("id", "drawer");
+    expect(drawerToggle).not.toBeNull();
+    expect(drawerToggle).toHaveAttribute("aria-hidden", "true");
     expect(drawerToggle).toHaveAttribute("tabindex", "-1");
-    expect((drawerToggle as HTMLInputElement).tabIndex).toBe(-1);
-    expect(menuButton.tagName).toBe("BUTTON");
-    expect(menuButton).toHaveAttribute("aria-controls", "drawer");
+    expect(
+      screen.queryByRole("checkbox", { name: "ナビゲーションメニュー" }),
+    ).not.toBeInTheDocument();
+    expect(navigation).toHaveAttribute("id", "site-navigation");
+    expect(menuButton).toHaveAttribute("aria-controls", "site-navigation");
     expect(menuButton).toHaveAttribute("aria-expanded", "false");
-    expect((menuButton as HTMLButtonElement).tabIndex).toBeGreaterThanOrEqual(0);
   });
 
-  it("メニューボタンでdrawerを開き、チェックを外すと閉じる", () => {
-    render(
+  it("メニューを開くと可視の閉じる操作へフォーカスを移し、本文をinertにする", async () => {
+    const { container } = render(
       <SidebarLayout
         koFiUsername={null}
         koFiContent={{
@@ -124,20 +130,120 @@ describe("SidebarLayout", () => {
     );
 
     const menuButton = screen.getByRole("button", { name: "メニュー" });
-    const drawerToggle = screen.getByRole("checkbox", {
-      name: "ナビゲーションメニュー",
-    }) as HTMLInputElement;
+    const closeButton = screen.getByRole("button", { name: "閉じる" });
+    const drawerContent = container.querySelector(".drawer-content");
+    const dialog = screen.getByRole("dialog", { name: "メニュー" });
 
     fireEvent.click(menuButton);
-    expect(menuButton).toHaveAttribute("aria-expanded", "true");
-    expect(drawerToggle.checked).toBe(true);
 
-    fireEvent.click(drawerToggle);
-    expect(menuButton).toHaveAttribute("aria-expanded", "false");
-    expect(drawerToggle.checked).toBe(false);
+    expect(menuButton).toHaveAttribute("aria-expanded", "true");
+    await waitFor(() => expect(closeButton).toHaveFocus());
+    expect(dialog).toContainElement(closeButton);
+    expect(drawerContent).toHaveAttribute("inert");
   });
 
-  it("drawerを閉じる面は読み上げ名を隠し、操作の説明をメニューボタン側に持たせる", () => {
+  it("Escapeと閉じる操作で閉じ、フォーカスをメニューボタンへ戻す", async () => {
+    const { container } = render(
+      <SidebarLayout
+        koFiUsername={null}
+        koFiContent={{
+          heading: "開発者を支援する",
+          message: "支援をお願いします。",
+        }}
+      >
+        <div>ページ本文</div>
+      </SidebarLayout>,
+    );
+
+    const menuButton = screen.getByRole("button", { name: "メニュー" });
+    const closeButton = screen.getByRole("button", { name: "閉じる" });
+    const drawerContent = container.querySelector(".drawer-content");
+
+    fireEvent.click(menuButton);
+    await waitFor(() => expect(closeButton).toHaveFocus());
+
+    fireEvent.keyDown(closeButton, { key: "Escape" });
+
+    await waitFor(() => expect(menuButton).toHaveFocus());
+    expect(menuButton).toHaveAttribute("aria-expanded", "false");
+    expect(drawerContent).not.toHaveAttribute("inert");
+
+    fireEvent.click(menuButton);
+    await waitFor(() => expect(closeButton).toHaveFocus());
+    fireEvent.click(closeButton);
+
+    await waitFor(() => expect(menuButton).toHaveFocus());
+    expect(menuButton).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("Tabをナビゲーション内で循環させる", async () => {
+    render(
+      <SidebarLayout
+        koFiUsername={null}
+        koFiContent={{
+          heading: "開発者を支援する",
+          message: "支援をお願いします。",
+        }}
+      >
+        <div>ページ本文</div>
+      </SidebarLayout>,
+    );
+
+    const menuButton = screen.getByRole("button", { name: "メニュー" });
+    const closeButton = screen.getByRole("button", { name: "閉じる" });
+    const navigation = screen.getByRole("navigation", { name: "サイドバー" });
+
+    fireEvent.click(menuButton);
+    await waitFor(() => expect(closeButton).toHaveFocus());
+
+    const links = within(navigation).getAllByRole("link");
+    const lastLink = links[links.length - 1];
+
+    lastLink.focus();
+    fireEvent.keyDown(lastLink, { key: "Tab" });
+    expect(closeButton).toHaveFocus();
+
+    fireEvent.keyDown(closeButton, { key: "Tab", shiftKey: true });
+    expect(lastLink).toHaveFocus();
+  });
+
+  it("デスクトップ幅では本文をinertにしない", async () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = jest.fn().mockReturnValue({
+      matches: true,
+      media: "(min-width: 1024px)",
+      onchange: null,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      dispatchEvent: jest.fn(),
+    }) as unknown as typeof window.matchMedia;
+
+    try {
+      const { container } = render(
+        <SidebarLayout
+          koFiUsername={null}
+          koFiContent={{
+            heading: "開発者を支援する",
+            message: "支援をお願いします。",
+          }}
+        >
+          <div>ページ本文</div>
+        </SidebarLayout>,
+      );
+
+      const drawerContent = container.querySelector(".drawer-content");
+      await waitFor(() => expect(drawerContent).not.toHaveAttribute("inert"));
+
+      fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
+      expect(drawerContent).not.toHaveAttribute("inert");
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it("drawerを閉じる面は読み上げ名を隠す", () => {
     const { container } = render(
       <SidebarLayout
         koFiUsername={null}
@@ -156,9 +262,6 @@ describe("SidebarLayout", () => {
     }
     expect(overlay).not.toHaveAttribute("aria-label");
     expect(overlay).toHaveAttribute("aria-hidden", "true");
-    expect(
-      screen.queryByRole("generic", { name: "メニューを閉じる" }),
-    ).not.toBeInTheDocument();
   });
 
   it("ヘッダーはスマホの左右配置を維持しつつPC幅でテーマ切替を右寄せにする", () => {

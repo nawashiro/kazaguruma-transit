@@ -43,7 +43,12 @@ async function main(): Promise<void> {
       outputDirectory,
       `${String(index + 1).padStart(2, "0")}-${routeToFileSlug(url)}`,
     );
-    const args = buildLighthouseArgs(url, outputBasePath, plan.chromeFlags);
+    const args = buildLighthouseArgs(
+      url,
+      outputBasePath,
+      plan.chromeFlags,
+      plan.port,
+    );
 
     console.log(`\nRunning Lighthouse accessibility audit: ${url}`);
     const exitCode = await runLighthouse(args);

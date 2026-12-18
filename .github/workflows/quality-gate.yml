@@ -78,6 +78,9 @@ jobs:
       - name: Run skip-link browser test
         run: npm run test:skip-link
 
+      - name: Run accessibility audit
+        run: npm run a11y:ci
+
       - name: Remove synthetic transit configuration
         if: always()
         working-directory: .

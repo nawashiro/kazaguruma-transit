@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useAuth } from "@/lib/auth/auth-context";
 import RubyText from "@/lib/ruby/RubyText";
 
@@ -10,6 +11,9 @@ export interface AuthenticationFormProps {
   mode: AuthenticationMode;
   onSuccess?: () => void | Promise<void>;
 }
+
+type SignupField = "passkeyName" | "terms" | "privacy";
+type SignupFieldErrors = Partial<Record<SignupField, string>>;
 
 function formatAuthenticationError(
   mode: AuthenticationMode,
@@ -61,26 +65,6 @@ function formatAuthenticationError(
   return "アカウント作成に失敗しました。もう一度お試しください。";
 }
 
-function getValidationMessage(
-  inputId: string,
-  fieldIds: {
-    passkeyNameId: string;
-    termsId: string;
-    privacyId: string;
-  },
-): string {
-  if (inputId === fieldIds.passkeyNameId) {
-    return "パスキー名を入力してください。";
-  }
-  if (inputId === fieldIds.termsId) {
-    return "利用規約への同意が必要です。";
-  }
-  if (inputId === fieldIds.privacyId) {
-    return "プライバシーポリシーへの同意が必要です。";
-  }
-  return "入力内容を確認してください。";
-}
-
 export function AuthenticationForm({
   mode,
   onSuccess,
@@ -91,22 +75,42 @@ export function AuthenticationForm({
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [attemptError, setAttemptError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<SignupFieldErrors>({});
   const isSubmittingRef = useRef(false);
+  const errorSummaryRef = useRef<HTMLDivElement>(null);
   const idPrefix = useId().replace(/:/g, "");
   const passkeyNameId = `${idPrefix}-passkey-name`;
   const termsId = `${idPrefix}-terms-accepted`;
   const privacyId = `${idPrefix}-privacy-accepted`;
   const errorId = `${idPrefix}-authentication-error`;
+  const errorSummaryId = `${idPrefix}-validation-summary`;
+  const passkeyNameErrorId = `${idPrefix}-passkey-name-error`;
+  const termsErrorId = `${idPrefix}-terms-error`;
+  const privacyErrorId = `${idPrefix}-privacy-error`;
 
-  const handleInvalid = (event: React.InvalidEvent<HTMLInputElement>) => {
-    event.preventDefault();
-    setAttemptError(
-      getValidationMessage(event.currentTarget.id, {
-        passkeyNameId,
-        termsId,
-        privacyId,
-      }),
-    );
+  const clearFieldError = (field: SignupField) => {
+    setFieldErrors((previous) => {
+      if (previous[field] === undefined) return previous;
+
+      const next = { ...previous };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const updatePasskeyName = (value: string) => {
+    setPasskeyName(value);
+    clearFieldError("passkeyName");
+  };
+
+  const updateTermsAccepted = (checked: boolean) => {
+    setTermsAccepted(checked);
+    if (checked) clearFieldError("terms");
+  };
+
+  const updatePrivacyAccepted = (checked: boolean) => {
+    setPrivacyAccepted(checked);
+    if (checked) clearFieldError("privacy");
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -114,6 +118,29 @@ export function AuthenticationForm({
     if (isSubmittingRef.current) return;
 
     setAttemptError(null);
+
+    if (mode === "signup") {
+      const nextErrors: SignupFieldErrors = {};
+
+      if (!passkeyName.trim()) {
+        nextErrors.passkeyName = "パスキー名を入力してください。";
+      }
+      if (!termsAccepted) {
+        nextErrors.terms = "利用規約への同意が必要です。";
+      }
+      if (!privacyAccepted) {
+        nextErrors.privacy = "プライバシーポリシーへの同意が必要です。";
+      }
+
+      if (Object.keys(nextErrors).length > 0) {
+        flushSync(() => setFieldErrors(nextErrors));
+        errorSummaryRef.current?.focus();
+        return;
+      }
+
+      setFieldErrors({});
+    }
+
     isSubmittingRef.current = true;
     setIsSubmitting(true);
 
@@ -132,12 +159,36 @@ export function AuthenticationForm({
     }
   };
 
+  const fieldErrorMessages = Object.values(fieldErrors);
+
   return (
     <form
       onSubmit={handleSubmit}
       className="space-y-4"
       aria-label={mode === "login" ? "ログイン" : "アカウント作成"}
+      noValidate
     >
+      {mode === "signup" && fieldErrorMessages.length > 0 && (
+        <div
+          id={errorSummaryId}
+          ref={errorSummaryRef}
+          tabIndex={-1}
+          role="alert"
+          className="alert alert-error alert-soft text-base-content! text-base"
+        >
+          <div>
+            <p className="font-semibold"><RubyText>入力内容を確認してください。</RubyText></p>
+            <ul className="list-disc pl-5">
+              {fieldErrorMessages.map((message) => (
+                <li key={message}>
+                  <RubyText>{message}</RubyText>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
       {mode === "signup" && (
         <>
           <div>
@@ -151,16 +202,23 @@ export function AuthenticationForm({
               id={passkeyNameId}
               type="text"
               value={passkeyName}
-              onChange={(event) => setPasskeyName(event.target.value)}
+              onChange={(event) => updatePasskeyName(event.target.value)}
               className="input w-full"
               placeholder="パスキー名を入力してください"
               maxLength={50}
               autoComplete="off"
               required
               disabled={isSubmitting}
-              aria-describedby={attemptError ? errorId : undefined}
-              onInvalid={handleInvalid}
+              aria-invalid={fieldErrors.passkeyName ? "true" : undefined}
+              aria-describedby={
+                fieldErrors.passkeyName ? passkeyNameErrorId : undefined
+              }
             />
+            {fieldErrors.passkeyName && (
+              <p id={passkeyNameErrorId} className="mt-1 text-base font-medium">
+                <RubyText>{fieldErrors.passkeyName}</RubyText>
+              </p>
+            )}
           </div>
 
           <fieldset className="space-y-3">
@@ -176,11 +234,11 @@ export function AuthenticationForm({
                 type="checkbox"
                 className="checkbox checkbox-primary mt-1"
                 checked={termsAccepted}
-                onChange={(event) => setTermsAccepted(event.target.checked)}
+                onChange={(event) => updateTermsAccepted(event.target.checked)}
                 required
                 disabled={isSubmitting}
-                aria-describedby={attemptError ? errorId : undefined}
-                onInvalid={handleInvalid}
+                aria-invalid={fieldErrors.terms ? "true" : undefined}
+                aria-describedby={fieldErrors.terms ? termsErrorId : undefined}
               />
               <span className="text-base">
                 <RubyText><a
@@ -194,6 +252,11 @@ export function AuthenticationForm({
                 に同意します
               </RubyText></span>
             </label>
+            {fieldErrors.terms && (
+              <p id={termsErrorId} className="text-base font-medium">
+                <RubyText>{fieldErrors.terms}</RubyText>
+              </p>
+            )}
             <label
               htmlFor={privacyId}
               className="flex items-start gap-3 cursor-pointer"
@@ -203,11 +266,11 @@ export function AuthenticationForm({
                 type="checkbox"
                 className="checkbox checkbox-primary mt-1"
                 checked={privacyAccepted}
-                onChange={(event) => setPrivacyAccepted(event.target.checked)}
+                onChange={(event) => updatePrivacyAccepted(event.target.checked)}
                 required
                 disabled={isSubmitting}
-                aria-describedby={attemptError ? errorId : undefined}
-                onInvalid={handleInvalid}
+                aria-invalid={fieldErrors.privacy ? "true" : undefined}
+                aria-describedby={fieldErrors.privacy ? privacyErrorId : undefined}
               />
               <span className="text-base">
                 <RubyText><a
@@ -221,6 +284,11 @@ export function AuthenticationForm({
                 に同意します
               </RubyText></span>
             </label>
+            {fieldErrors.privacy && (
+              <p id={privacyErrorId} className="text-base font-medium">
+                <RubyText>{fieldErrors.privacy}</RubyText>
+              </p>
+            )}
           </fieldset>
         </>
       )}

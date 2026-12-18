@@ -136,6 +136,7 @@ npm run test:watch
 - `npm run build`
 - Jest（unitと本番サーバー）
 - スキップリンクのブラウザ検証
+- アクセシビリティ監査（Lighthouseと実ブラウザのaxe）
 
 ## ライセンス
 

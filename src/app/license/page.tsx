@@ -1,6 +1,11 @@
+import type { Metadata } from "next";
 import { getLicensePagePayload } from "@/lib/license/licensePayload";
 import PageHeader from "@/components/layouts/PageHeader";
 import RubyText from "@/lib/ruby/RubyText";
+
+export const metadata: Metadata = {
+  title: "ライセンス - 風ぐるま",
+};
 
 export default async function LicensePage() {
   const payload = await getLicensePagePayload();

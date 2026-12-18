@@ -195,27 +195,72 @@ describe("AuthenticationForm public boundary", () => {
     await waitFor(() => expect(submitButton).not.toBeDisabled());
   });
 
-  it.each([
-    ["name", "パスキー名を入力してください。"],
-    ["terms", "利用規約への同意が必要です。"],
-    ["privacy", "プライバシーポリシーへの同意が必要です。"],
-  ] as const)(
-    "reports the field-specific Japanese validation error for an empty signup %s",
-    async (control, expectedMessage) => {
-      renderForm("signup");
+  it("shows every signup validation error at once and focuses the summary", async () => {
+    renderForm("signup");
 
-      const invalidControl =
-        control === "name"
-          ? screen.getByRole("textbox", { name: "パスキー名" })
-          : control === "terms"
-            ? screen.getByRole("checkbox", { name: /利用規約/ })
-            : screen.getByRole("checkbox", { name: /プライバシー/ });
-      fireEvent.invalid(invalidControl);
+    fireEvent.submit(screen.getByRole("form"));
 
-      const alert = await screen.findByRole("alert");
-      expect(baseText(alert)).toContain(expectedMessage);
-    },
-  );
+    const alert = await screen.findByRole("alert");
+    expect(baseText(alert)).toContain("パスキー名を入力してください。");
+    expect(baseText(alert)).toContain("利用規約への同意が必要です。");
+    expect(baseText(alert)).toContain("プライバシーポリシーへの同意が必要です。");
+    expect(alert).toHaveFocus();
+    expect(alert).toHaveAttribute("tabindex", "-1");
+
+    const nameInput = screen.getByRole("textbox", { name: "パスキー名" });
+    const terms = screen.getByRole("checkbox", { name: /利用規約/ });
+    const privacy = screen.getByRole("checkbox", { name: /プライバシー/ });
+
+    for (const field of [nameInput, terms, privacy]) {
+      expect(field).toHaveAttribute("aria-invalid", "true");
+      const describedBy = field.getAttribute("aria-describedby");
+      expect(describedBy).toBeTruthy();
+      expect(baseText(document.getElementById(describedBy ?? ""))).not.toBe("");
+    }
+    expect(baseText(document.getElementById(nameInput.getAttribute("aria-describedby") ?? ""))).toContain("パスキー名");
+    expect(baseText(document.getElementById(terms.getAttribute("aria-describedby") ?? ""))).toContain("利用規約");
+    expect(baseText(document.getElementById(privacy.getAttribute("aria-describedby") ?? ""))).toContain("プライバシー");
+
+    expect(mockAuth.createAccount).not.toHaveBeenCalled();
+  });
+
+  it("clears a fixed field's error and keeps the remaining errors", async () => {
+    renderForm("signup");
+
+    fireEvent.submit(screen.getByRole("form"));
+    await screen.findByRole("alert");
+
+    const terms = screen.getByRole("checkbox", { name: /利用規約/ });
+    fireEvent.click(terms);
+    fireEvent.submit(screen.getByRole("form"));
+
+    await waitFor(() => {
+      const alert = screen.getByRole("alert");
+      expect(baseText(alert)).not.toContain("利用規約への同意が必要です。");
+      expect(baseText(alert)).toContain("パスキー名を入力してください。");
+      expect(baseText(alert)).toContain("プライバシーポリシーへの同意が必要です。");
+    });
+    expect(terms).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("shows only the remaining invalid field when one field is invalid", async () => {
+    renderForm("signup");
+
+    fireEvent.change(screen.getByRole("textbox", { name: "パスキー名" }), {
+      target: { value: "共有端末" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: /利用規約/ }));
+    fireEvent.submit(screen.getByRole("form"));
+
+    const alert = await screen.findByRole("alert");
+    expect(baseText(alert)).toContain("プライバシーポリシーへの同意が必要です。");
+    expect(baseText(alert)).not.toContain("パスキー名を入力してください。");
+    expect(baseText(alert)).not.toContain("利用規約への同意が必要です。");
+    expect(screen.getByRole("textbox", { name: "パスキー名" })).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByRole("checkbox", { name: /利用規約/ })).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByRole("checkbox", { name: /プライバシー/ })).toHaveAttribute("aria-invalid", "true");
+    expect(mockAuth.createAccount).not.toHaveBeenCalled();
+  });
 
   it("reports unsupported passkey availability in Japanese without clearing signup input state", async () => {
     mockAuth.createAccount.mockRejectedValueOnce(new Error("NotSupportedError"));

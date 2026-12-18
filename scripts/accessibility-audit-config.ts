@@ -1,9 +1,17 @@
+export const A11Y_NOT_FOUND_ROUTE = "/__missing__" as const;
+
 export const DEFAULT_A11Y_ROUTES = [
   "/",
   "/beginners-guide",
   "/locations",
   "/license",
   "/login",
+  "/discussions",
+  "/discussions/manage",
+  "/discussions/create",
+  "/signup",
+  "/settings",
+  A11Y_NOT_FOUND_ROUTE,
 ] as const;
 
 export interface AccessibilityAuditPlan {
@@ -11,6 +19,7 @@ export interface AccessibilityAuditPlan {
   outputDirectory: string;
   strict: boolean;
   chromeFlags: string;
+  port: string | null;
 }
 
 export interface LighthouseAuditReport {
@@ -97,15 +106,21 @@ export function buildAccessibilityAuditPlan(
     .filter(Boolean);
   const routes =
     configuredRoutes.length > 0 ? configuredRoutes : DEFAULT_A11Y_ROUTES;
+  // Lighthouse treats a 404 document as a fatal request error. The
+  // interactive audit covers the not-found screen instead.
+  const lighthouseRoutes = routes.filter(
+    (route) => route !== A11Y_NOT_FOUND_ROUTE,
+  );
 
   return {
-    urls: routes.map((route) => resolveAuditUrl(baseUrl, route)),
+    urls: lighthouseRoutes.map((route) => resolveAuditUrl(baseUrl, route)),
     outputDirectory:
       environment.LIGHTHOUSE_OUTPUT_DIR || "./artifacts/lighthouse",
     strict: environment.LIGHTHOUSE_ASSERTION_LEVEL === "error",
     chromeFlags:
       environment.LIGHTHOUSE_CHROME_FLAGS ||
       "--headless --disable-dev-shm-usage",
+    port: environment.LIGHTHOUSE_PORT || null,
   };
 }
 
@@ -123,8 +138,9 @@ export function buildLighthouseArgs(
   url: string,
   outputBasePath: string,
   chromeFlags: string,
+  port: string | null = null,
 ): string[] {
-  return [
+  const args = [
     url,
     "--only-categories=accessibility",
     "--output=html",
@@ -132,4 +148,10 @@ export function buildLighthouseArgs(
     `--output-path=${outputBasePath}`,
     `--chrome-flags=${chromeFlags}`,
   ];
+
+  if (port !== null) {
+    args.push(`--port=${port}`);
+  }
+
+  return args;
 }

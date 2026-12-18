@@ -4,7 +4,7 @@ import { get } from "node:http";
 
 const BASE_URL =
   process.env.LOCATION_PAGES_404_BASE_URL ?? "http://127.0.0.1:3100";
-const STANDARD_NOT_FOUND_TEXT = "404: This page could not be found.";
+const NOT_FOUND_TEXT = "ページが見つかりません";
 const KNOWN_CATEGORY_PATH = "/locations/1601";
 
 type HttpResponse = {
@@ -69,14 +69,14 @@ function stripExecutableHtml(body: string): string {
     .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "");
 }
 
-describe("runtime standard 404 boundary for location pages", () => {
+describe("runtime 404 boundary for location pages", () => {
   it.each(unknownLocationPageCases)(
-    "%s returns HTTP 404 with the standard not-found body",
+    "%s returns HTTP 404 with the site not-found body",
     async (_caseName, pathname) => {
       const response = await requestHtml(pathname);
 
       expect(response.statusCode).toBe(404);
-      expect(response.body).toContain(STANDARD_NOT_FOUND_TEXT);
+      expect(response.body).toContain(NOT_FOUND_TEXT);
     },
   );
 });

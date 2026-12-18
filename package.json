@@ -1,6 +1,6 @@
 {
   "name": "kazaguruma-transit",
-  "version": "2.8.1",
+  "version": "2.8.2",
   "author": {
     "name": "Nawashiro"
   },
@@ -38,7 +38,7 @@
     "a11y": "npm run accessibility",
     "accessibility": "tsx scripts/accessibility-audit.ts",
     "accessibility:strict": "tsx scripts/accessibility-audit.ts --strict",
-    "accessibility:ci": "start-server-and-test dev http://127.0.0.1:3000 accessibility:strict",
+    "accessibility:ci": "npm run a11y:ci",
     "check:no-nostr-tools": "node -e \"const p=require('./package.json');const has=(p.dependencies&&p.dependencies['nostr-tools'])||(p.devDependencies&&p.devDependencies['nostr-tools']);if(has){console.error('nostr-tools dependency detected');process.exit(1)}console.log('OK: nostr-tools is not declared in package.json')\"",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
@@ -53,7 +53,9 @@
     "readings:generate": "tsx scripts/generate-ruby-readings.ts",
     "readings:report": "tsx scripts/report-ruby-readings.ts",
     "readings:stops": "tsx scripts/generate-stop-readings.ts",
-    "readings:check": "tsx scripts/check-ruby-coverage.ts"
+    "readings:check": "tsx scripts/check-ruby-coverage.ts",
+    "a11y:interactive": "start-server-and-test \"next start -p 3100\" http://127.0.0.1:3100 \"ACCESSIBILITY_BASE_URL=http://127.0.0.1:3100 tsx scripts/accessibility-interactive-audit.ts\"",
+    "a11y:ci": "start-server-and-test \"next start -p 3100\" http://127.0.0.1:3100 \"LIGHTHOUSE_BASE_URL=http://127.0.0.1:3100 npm run accessibility:strict && ACCESSIBILITY_BASE_URL=http://127.0.0.1:3100 tsx scripts/accessibility-interactive-audit.ts\""
   },
   "dependencies": {
     "@nostr-dev-kit/ndk": "latest",
@@ -95,6 +97,7 @@
     "@types/pdfkit": "^0.17.7",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "axe-core": "^4.13.0",
     "esbuild": "^0.25.8",
     "eslint": "^9",
     "eslint-config-next": "15.5.29",

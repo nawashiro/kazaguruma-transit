@@ -56,7 +56,7 @@ export function ApprovalStatusTabs({
         aria-controls={`${idPrefix}-pending-panel`}
         id={`${idPrefix}-pending-tab`}
         aria-label="承認待ちタブを開く"
-        className={`tab text-base min-h-[44px] px-4 ${
+        className={`tab text-base-content text-base min-h-[44px] px-4 ${
           activeTab === "pending" ? "tab-active" : ""
         }`}
         role="tab"
@@ -80,7 +80,7 @@ export function ApprovalStatusTabs({
         aria-controls={`${idPrefix}-approved-panel`}
         id={`${idPrefix}-approved-tab`}
         aria-label="承認済みタブを開く"
-        className={`tab text-base min-h-[44px] px-4 ${
+        className={`tab text-base-content text-base min-h-[44px] px-4 ${
           activeTab === "approved" ? "tab-active" : ""
         }`}
         role="tab"

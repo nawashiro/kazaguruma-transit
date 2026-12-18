@@ -233,7 +233,7 @@ function DiscussionTabLayoutContent({
               ref={(el) => {
                 tabRefs.current[index] = el;
               }}
-              className={`tab font-bold px-4 min-h-[44px] min-w-[44px] shrink-0 whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${tab.isActive ? "tab-active" : ""}`}
+              className={`tab text-base-content font-bold px-4 min-h-[44px] min-w-[44px] shrink-0 whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${tab.isActive ? "tab-active" : ""}`}
               role="tab"
               id={`discussion-content-${index}-tab`}
               aria-controls="discussion-content-panel"

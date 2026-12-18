@@ -9,7 +9,10 @@ import {
   routeToFileSlug,
   shouldFailAccessibilityAudit,
 } from "./accessibility-audit-config";
-import type { LighthouseAuditReport } from "./accessibility-audit-config";
+import type {
+  LighthouseAuditReport,
+  LighthouseAuditNode,
+} from "./accessibility-audit-config";
 
 function runLighthouse(args: string[]): Promise<number> {
   const command = process.platform === "win32" ? "lighthouse.cmd" : "lighthouse";
@@ -24,6 +27,27 @@ function runLighthouse(args: string[]): Promise<number> {
 
 function formatScore(score: number | null | undefined): string {
   return typeof score === "number" ? score.toFixed(2) : "n/a";
+}
+
+function formatNode(node: LighthouseAuditNode | undefined): string {
+  if (node === undefined) return "unknown node";
+  const label = node.selector ?? node.snippet ?? "unknown node";
+  const explanation = node.explanation?.replace(/\s+/g, " ").trim() ?? "";
+  return explanation.length > 0 ? `${label} :: ${explanation}` : label;
+}
+
+function reportFailedAuditNodes(
+  report: LighthouseAuditReport,
+  failedAudits: readonly string[],
+): void {
+  for (const auditId of failedAudits) {
+    if (auditId === "accessibility") continue;
+
+    const items = report.audits?.[auditId]?.details?.items ?? [];
+    for (const item of items.slice(0, 5)) {
+      console.warn(`  ${auditId}: ${formatNode(item.node)}`);
+    }
+  }
 }
 
 async function loadReport(reportPath: string): Promise<LighthouseAuditReport> {
@@ -76,6 +100,7 @@ async function main(): Promise<void> {
       if (failedAudits.length > 0) {
         const marker = plan.strict ? "✗" : "⚠";
         console.warn(`${marker} Failed audits: ${failedAudits.join(", ")}`);
+        reportFailedAuditNodes(report, failedAudits);
         hasFailure ||= shouldFailAccessibilityAudit(report, plan.strict);
       }
     } catch (error) {

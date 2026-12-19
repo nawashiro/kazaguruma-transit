@@ -2,6 +2,7 @@ import React from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import SettingsPage from "../page";
+import { metadata as settingsMetadata } from "../layout";
 
 function baseText(element: Element | null): string {
   if (element === null) return "";
@@ -341,5 +342,11 @@ describe("SettingsPage streaming discussions", () => {
     expect(screen.getByRole("heading", { name: "アカウント情報" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "ログイン" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "アカウント作成" })).toBeInTheDocument();
+  });
+});
+
+describe("設定のmetadata", () => {
+  it("検索結果に出さない", () => {
+    expect(settingsMetadata.robots).toEqual({ index: false });
   });
 });

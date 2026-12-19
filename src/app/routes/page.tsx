@@ -3,9 +3,12 @@ import { redirect } from "next/navigation";
 import PageHeader from "@/components/layouts/PageHeader";
 import RouteSearchResults from "@/components/features/RouteSearchResults";
 import RouteSearchTracker from "@/components/features/RouteSearchTracker";
+import { createNoIndexMetadata } from "@/lib/site/site-metadata";
 import { searchRoutes } from "@/lib/transit/search-routes";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = createNoIndexMetadata("経路検索結果 - 風ぐるま");
 
 interface RoutesPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

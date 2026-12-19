@@ -147,6 +147,10 @@ describe("専用ページの共通 semantic/a11y 契約", () => {
     const locationDetailMetadata = await locationDetailGenerateMetadata({
       params: Promise.resolve({ id: primaryLocation.id }),
     });
+    const locationDetailPath = `/locations/location-detail/${encodeURIComponent(primaryLocation.id)}`;
+
+    expect(locationDetailMetadata.alternates?.canonical).toBe(locationDetailPath);
+    expect(locationDetailMetadata.openGraph?.url).toBe(locationDetailPath);
 
     expect(titleText(loginMetadata)).toMatch(/ログイン/i);
     expect(titleText(signupMetadata)).toMatch(/アカウント|作成|signup/i);
@@ -161,6 +165,11 @@ describe("専用ページの共通 semantic/a11y 契約", () => {
     ].forEach((metadata) => {
       expect(titleText(metadata).trim()).not.toBe("");
     });
+
+    [loginMetadata, signupMetadata, rateLimitMetadata].forEach((metadata) => {
+      expect(metadata.robots).toEqual({ index: false });
+    });
+    expect(locationDetailMetadata.robots).toBeUndefined();
   });
 
   it("renders Login as one host main/h1 with native form, button, and signup link", () => {

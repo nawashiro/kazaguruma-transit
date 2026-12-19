@@ -18,6 +18,12 @@ chmod 600 .env.local transit-config.json
 
 `app-config.json`（本番用）と`app-config.local.json`（開発用）はブラウザへ配信されるため、秘密を書かないでください。本番用はテンプレートの開発用の値を配布先の値へ書き換えます。
 
+`appUrl`は絶対URLで指定し、`localhost`、`127.0.0.1`、`[::1]`以外では`https`にしてください。`http`のままビルドすると設定検証が失敗し、イメージを作れません。単体で検証するときは次を実行します。
+
+```bash
+APP_CONFIG_ENV=production node scripts/ensure-app-config.mjs
+```
+
 `.env.local`、`.env`、`transit-config.json`は秘密を含みます。コミットせず、権限を狭めてください。
 
 `sqlitePath`はコンテナ内の書込可能な場所を指定してください。ホストのDBをイメージへコピーしないよう、`.dockerignore`がSQLiteファイルを除外しています。別の拡張子を使う場合は、その保存先も除外してください。

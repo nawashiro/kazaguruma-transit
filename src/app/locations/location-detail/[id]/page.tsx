@@ -21,6 +21,7 @@ import { LocationImageFigure } from "@/components/features/LocationImageFigure";
 import { LocationAccessSection } from "@/components/features/LocationAccessSection";
 import { loadLocationAccess } from "@/lib/location/location-access";
 import { isAbsoluteHttpUrl } from "@/lib/location/location-image";
+import { createPageMetadata } from "@/lib/site/site-metadata";
 import {
   evaluateOpeningHours,
   type OpeningDay,
@@ -523,15 +524,17 @@ export async function generateMetadata({
   params,
 }: LocationDetailPageProps): Promise<Metadata> {
   const { id: rawId } = await params;
-  const { result } = await loadAndResolveLocation(decodeLocationId(rawId));
+  const locationId = decodeLocationId(rawId);
+  const { result } = await loadAndResolveLocation(locationId);
 
-  return {
+  return createPageMetadata({
+    path: `/locations/location-detail/${encodeURIComponent(locationId)}`,
     title:
       result.status === "success"
         ? `${result.location.name}${LOCATION_DETAIL_TITLE_SUFFIX}`
         : LOCATION_DETAIL_FALLBACK_TITLE,
     description: LOCATION_DETAIL_DESCRIPTION,
-  };
+  });
 }
 
 /** Resolves a location directly from the nested route identifier. */

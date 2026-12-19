@@ -8,8 +8,11 @@ import {
 import { resolveFacilityDestination } from "@/lib/location/destination-facility-resolver";
 import { DESTINATION_FACILITY_ID_PARAM } from "@/lib/location/facility-id";
 import { SITE_DESCRIPTION } from "@/lib/site/site-description";
+import { createHomeMetadata } from "@/lib/site/site-metadata";
 import type { RouteDestinationCategory } from "@/types/route-destinations";
 import RubyText from "@/lib/ruby/RubyText";
+
+export const metadata = createHomeMetadata();
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;

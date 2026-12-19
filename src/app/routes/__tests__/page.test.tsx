@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server.node";
-import RoutesPage from "../page";
+import RoutesPage, { metadata as routesMetadata } from "../page";
 import { searchRoutes } from "@/lib/transit/search-routes";
 import { createRouteResultViewModel } from "@/lib/transit/route-result-model";
 
@@ -202,5 +202,11 @@ describe("RoutesPage server HTML", () => {
   it("制限時はredirectを検索エラーとして捕捉しない", async () => {
     jest.mocked(searchRoutes).mockResolvedValue({ status: "limited" });
     await expect(RoutesPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("redirect:/rate-limit?source=routes");
+  });
+});
+
+describe("経路検索結果のmetadata", () => {
+  it("検索結果に出さない", () => {
+    expect(routesMetadata.robots).toEqual({ index: false });
   });
 });

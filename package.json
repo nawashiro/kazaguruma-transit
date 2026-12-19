@@ -21,7 +21,7 @@
   "scripts": {
     "predev": "node scripts/ensure-app-config.mjs",
     "dev": "prisma generate && npm run import-gtfs && npm run prepare-data && next dev --turbopack",
-    "prebuild": "node scripts/ensure-app-config.mjs && APP_CONFIG_ENV=${APP_CONFIG_ENV:-production} tsx scripts/generate-location-artifact.ts && tsx scripts/generate-ruby-readings.ts && tsx scripts/prepare-print-fonts.ts",
+    "prebuild": "APP_CONFIG_ENV=${APP_CONFIG_ENV:-production} node scripts/ensure-app-config.mjs && APP_CONFIG_ENV=${APP_CONFIG_ENV:-production} tsx scripts/generate-location-artifact.ts && tsx scripts/generate-ruby-readings.ts && tsx scripts/prepare-print-fonts.ts",
     "build": "prisma generate && next build",
     "prestart": "node scripts/ensure-app-config.mjs",
     "start": "prisma generate && npm run import-gtfs && npm run prepare-data && npm run readings:check && next start",

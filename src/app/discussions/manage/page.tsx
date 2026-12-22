@@ -446,7 +446,7 @@ export default function DiscussionManagePage() {
                 ))}
                 {approvedPosts.length > 10 && (
                   <p className="text-base-content text-base">
-                    最新10件を表示中（全{approvedPosts.length}件）
+                    <RubyText>最新10件を表示中（全{approvedPosts.length}件）</RubyText>
                   </p>
                 )}
               </div>

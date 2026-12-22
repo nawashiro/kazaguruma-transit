@@ -393,7 +393,7 @@ function DistanceLocationList({ bands }: { bands: readonly DistanceBand[] }) {
             id={`distance-band-${band.distanceKm}`}
             className="text-xl font-bold"
           >
-            {band.distanceKm}キロ離れています
+            <RubyText>{band.distanceKm}キロ離れています</RubyText>
           </h2>
           <LocationGrid locations={band.locations} />
         </section>

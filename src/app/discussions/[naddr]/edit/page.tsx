@@ -493,7 +493,7 @@ export default function DiscussionEditPage() {
                       autoComplete="off"
                     />
                     <div className="text-base-content mt-1">
-                      {formData.title.length}/100文字
+                      <RubyText>{formData.title.length}/100文字</RubyText>
                     </div>
                   </div>
 

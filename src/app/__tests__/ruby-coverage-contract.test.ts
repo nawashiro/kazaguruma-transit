@@ -4,6 +4,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import type * as TypeScript from "typescript";
 
+import {
+  rubyTargetKanji,
+  uncoveredKanji,
+} from "@/lib/ruby/coverage";
+
 jest.unmock("fs");
 const ts: typeof import("typescript") = jest.requireActual("typescript");
 
@@ -30,13 +35,11 @@ const OPAQUE_ELEMENTS = new Set([
   "code",
   "pre",
 ]);
-const KANJI_RUN = /[\u4e00-\u9fff\u3400-\u4dbf々]{2,}/u;
-const DIGITS = /[0-9０-９]/u;
-
 type Violation = {
   path: string;
   line: number;
   text: string;
+  kind: "bare" | "uncovered";
 };
 
 function listTsxFiles(directory: string): string[] {
@@ -103,14 +106,10 @@ function findViolations(
         attributeValue(node, "aria-hidden") === "true" ||
         /(^|\s)sr-only(\s|$)/u.test(className);
 
-      let childCovered: boolean;
-      if (OPAQUE_ELEMENTS.has(name) || hidden) {
-        childCovered = true;
-      } else if (isCustomComponent(name)) {
-        childCovered = COVERING_COMPONENTS.has(name);
-      } else {
-        childCovered = covered;
-      }
+      if (OPAQUE_ELEMENTS.has(name) || hidden) return;
+      const childCovered = isCustomComponent(name)
+        ? COVERING_COMPONENTS.has(name)
+        : covered;
 
       for (const child of node.children) visit(child, childCovered);
       return;
@@ -123,17 +122,19 @@ function findViolations(
 
     if (ts.isJsxText(node)) {
       const text = node.text.replace(/\s+/gu, " ").trim();
-      if (
-        !covered &&
-        text.length > 0 &&
-        !DIGITS.test(text) &&
-        KANJI_RUN.test(text)
-      ) {
-        const line =
-          sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile))
-            .line + 1;
-        violations.push({ path: filePath, line, text });
-      }
+      if (text.length === 0) return;
+      const bare = !covered && rubyTargetKanji(text).length > 0;
+      const uncovered = covered && uncoveredKanji(text).length > 0;
+      if (!bare && !uncovered) return;
+      const line =
+        sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile))
+          .line + 1;
+      violations.push({
+        path: filePath,
+        line,
+        text,
+        kind: bare ? "bare" : "uncovered",
+      });
       return;
     }
 
@@ -164,11 +165,45 @@ describe("ルビ被覆の契約", () => {
       "export function Fixture() { return <p>神保町</p>; }",
     );
     expect(bare).toHaveLength(1);
+    expect(bare[0].kind).toBe("bare");
 
     const wrapped = findViolations(
       "fixture.tsx",
       "export function Fixture() { return <RubyText><p>神保町</p></RubyText>; }",
     );
     expect(wrapped).toEqual([]);
+  });
+
+  it("1文字の裸の漢字も検出する", () => {
+    const bare = findViolations(
+      "fixture.tsx",
+      "export function Fixture() { return <p>駅</p>; }",
+    );
+    expect(bare).toHaveLength(1);
+    expect(bare[0].kind).toBe("bare");
+  });
+
+  it("ルビの対象になった文字の読みの抜けを検出する", () => {
+    const uncovered = findViolations(
+      "fixture.tsx",
+      "export function Fixture() { return <RubyText><p>蜃</p></RubyText>; }",
+    );
+    expect(uncovered).toHaveLength(1);
+    expect(uncovered[0].kind).toBe("uncovered");
+  });
+
+  it("辞書に読みがある文字と数字は許す", () => {
+    expect(
+      findViolations(
+        "fixture.tsx",
+        "export function Fixture() { return <RubyText><p>神保町</p></RubyText>; }",
+      ),
+    ).toEqual([]);
+    expect(
+      findViolations(
+        "fixture.tsx",
+        "export function Fixture() { return <RubyText><p>10月25日</p></RubyText>; }",
+      ),
+    ).toEqual([]);
   });
 });

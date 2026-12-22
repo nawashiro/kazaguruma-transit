@@ -29,7 +29,7 @@ function ToiletRow({ toilet }: { toilet: NearbyToilet }) {
             className={`badge badge-lg whitespace-nowrap text-base font-bold ${badgeClass}`}
           >
             <Accessibility aria-hidden="true" className="size-5" />
-            <span>{status.state}</span>
+            <span><RubyText>{status.state}</RubyText></span>
           </span>
           {toilet.accessCustomers && (
             <span className="badge badge-lg whitespace-nowrap text-base badge-warning">

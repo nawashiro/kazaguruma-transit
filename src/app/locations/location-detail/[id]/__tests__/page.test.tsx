@@ -1546,7 +1546,10 @@ describe("/locations/location-detail/[id] の近くのトイレ", () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(screen.getByText("120m")).toBeInTheDocument();
-    expect(screen.getByText("車いす対応").closest(".badge")).toHaveClass("badge-success");
+    const toiletList = screen.getByRole("list", { name: "近くのトイレ" });
+    const statusBadge = toiletList.querySelector(".badge");
+    expect(baseText(statusBadge)).toBe("車いす対応");
+    expect(statusBadge).toHaveClass("badge-success");
     expect(mockResolveNearbyToilets).toHaveBeenCalledWith({
       lat: completeLocation.lat,
       lng: completeLocation.lng,

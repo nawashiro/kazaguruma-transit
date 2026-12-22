@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 
+import { isWheelchairAccessibleToilet } from "./toilet-accessibility";
 import {
   parseToiletArtifact,
   resolveToiletArtifactPath,
@@ -63,7 +64,7 @@ interface ToiletCandidate {
 }
 
 function isAccessible(toilet: ToiletEntry): boolean {
-  return toilet.wheelchair === "yes" || toilet.wheelchair === "limited";
+  return isWheelchairAccessibleToilet(toilet.wheelchair);
 }
 
 function snapToilet(

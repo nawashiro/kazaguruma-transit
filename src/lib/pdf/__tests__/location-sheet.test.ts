@@ -13,6 +13,7 @@ import {
   renderLocationAccessSheet,
 } from "../location-sheet";
 import {
+  altTexts,
   colourSpaces,
   imagePlacements,
   imageSizes,
@@ -22,6 +23,26 @@ import {
   textBottomPt,
   textTopPt,
 } from "../test-support/pdf-inspect";
+import {
+  buildToiletIndex,
+  findNearbyToilets,
+} from "@/lib/location/nearby-toilets";
+import type {
+  ToiletArtifact,
+  ToiletEntry,
+  ToiletWheelchair,
+} from "@/lib/location/toilet-artifact";
+import {
+  buildWalkGraph,
+  type WalkNetworkArtifact,
+} from "@/lib/transit/walk-network";
+import { testWalkEnvelope } from "@/lib/transit/test-support/walk-network-envelope";
+import type { TileSource } from "../map-image";
+import {
+  TOILET_LEGEND_TEXT,
+  type PrintedToiletCandidate,
+  type PrintedToiletResolver,
+} from "../printed-toilets";
 import { LOCATION_SHEET_BODY_SIZE } from "../location-sheet";
 import {
   printFontsAvailable,
@@ -96,11 +117,106 @@ function lineTopOf(pdf: Buffer, needle: string): number {
   throw new Error(`紙面に「${needle}」の行がありません`);
 }
 
-function render(request: Partial<LocationAccessSheetRequest> = {}) {
+function render(
+  request: Partial<LocationAccessSheetRequest> = {},
+  options: { resolveToilets?: PrintedToiletResolver; tiles?: TileSource } = {},
+) {
   return renderLocationAccessSheet(
     { ...base, ...request },
-    { fontDirectory: directory, tiles: tileFetcher() },
+    {
+      fontDirectory: directory,
+      tiles: options.tiles ?? tileFetcher(),
+      resolveToilets: options.resolveToilets ?? (async () => []),
+    },
   );
+}
+
+function toiletCandidate(
+  id: number,
+  lat: number,
+  lng: number,
+  wheelchair: ToiletWheelchair = "yes",
+): PrintedToiletCandidate {
+  return {
+    element: { type: "node", id },
+    lat,
+    lng,
+    wheelchair,
+  };
+}
+
+function zoomRecorder(): { zooms: number[]; tiles: TileSource } {
+  const zooms: number[] = [];
+  return {
+    zooms,
+    tiles: {
+      tile: async (zoom: number) => {
+        zooms.push(zoom);
+        return sharp({
+          create: {
+            width: 256,
+            height: 256,
+            channels: 3,
+            background: "#dddddd",
+          },
+        })
+          .png()
+          .toBuffer();
+      },
+    },
+  };
+}
+
+const KM_PER_LAT_DEGREE = 111.195;
+const KM_PER_LNG_DEGREE =
+  111.195 * Math.cos((base.stop.lat * Math.PI) / 180);
+
+function point(northKm: number, eastKm = 0): { lat: number; lng: number } {
+  return {
+    lat: Math.round((base.stop.lat + northKm / KM_PER_LAT_DEGREE) * 1e6) / 1e6,
+    lng: Math.round((base.stop.lon + eastKm / KM_PER_LNG_DEGREE) * 1e6) / 1e6,
+  };
+}
+
+function toMicro(lat: number, lng: number): [number, number] {
+  return [Math.round(lat * 1e6), Math.round(lng * 1e6)];
+}
+
+function toiletGraphWithFarToilet() {
+  const stop = point(0);
+  const facility = { lat: base.facility.lat, lng: base.facility.lng };
+  const far = point(0.301);
+  const artifact: WalkNetworkArtifact = {
+    ...testWalkEnvelope(),
+    nodes: [
+      [1, ...toMicro(stop.lat, stop.lng)],
+      [2, ...toMicro(facility.lat, facility.lng)],
+      [3, ...toMicro(far.lat, far.lng)],
+    ],
+    edges: [
+      [1, 2],
+      [1, 3],
+    ],
+    steps: [],
+    steep: [],
+  };
+  const graph = buildWalkGraph(artifact);
+  const toilet: ToiletEntry = {
+    element: { type: "node", id: 100 },
+    lat: far.lat,
+    lng: far.lng,
+    wheelchair: "yes",
+    accessCustomers: false,
+    fee: false,
+  };
+  const toilets: ToiletArtifact = {
+    version: 1,
+    generatedAt: "2026-12-01T00:00:00.000Z",
+    osmExtractAt: "2026-11-30T00:00:00.000Z",
+    inputsDigest: "abc",
+    toilets: [toilet],
+  };
+  return buildToiletIndex(graph, toilets);
 }
 
 describeIfFonts("場所のアクセス紙面", () => {
@@ -299,5 +415,148 @@ describe("地図へ渡す値", () => {
     const withoutPath = { ...base, path: undefined };
 
     expect(locationSheetMapInput(withoutPath).path).toEqual([]);
+  });
+});
+
+describeIfFonts("紙面の地図のトイレ", () => {
+  const stopPoint = { lat: base.stop.lat, lng: base.stop.lon };
+  const facilityPoint = { lat: base.facility.lat, lng: base.facility.lng };
+
+  it("停留所と施設のそれぞれで選ばれたトイレを描く", async () => {
+    const calls: string[] = [];
+    const pdf = await render(
+      {},
+      {
+        resolveToilets: async (position) => {
+          calls.push(`${position.lat},${position.lng}`);
+          if (position.lat === stopPoint.lat) {
+            return [toiletCandidate(1, stopPoint.lat, stopPoint.lng, "yes")];
+          }
+          if (position.lat === facilityPoint.lat) {
+            return [
+              toiletCandidate(2, facilityPoint.lat, facilityPoint.lng, "no"),
+            ];
+          }
+          return [];
+        },
+      },
+    );
+    const alt = altTexts(pdf)[0] ?? "";
+
+    expect(calls).toHaveLength(2);
+    expect(new Set(calls)).toEqual(
+      new Set([
+        `${stopPoint.lat},${stopPoint.lng}`,
+        `${facilityPoint.lat},${facilityPoint.lng}`,
+      ]),
+    );
+    expect(alt).toContain("トイレが2件");
+    expect(alt).toContain("車いすで利用できるトイレが1件");
+  });
+
+  it("同じトイレを1件だけ描く", async () => {
+    const same = toiletCandidate(1, stopPoint.lat, stopPoint.lng, "yes");
+    const pdf = await render(
+      {},
+      { resolveToilets: async () => [same] },
+    );
+
+    expect(altTexts(pdf)[0]).toContain("トイレが1件");
+  });
+
+  it("徒歩300メートルを超えるトイレを描かない", async () => {
+    const index = toiletGraphWithFarToilet();
+    const pdf = await render(
+      {},
+      {
+        resolveToilets: async (position) =>
+          findNearbyToilets(index, position),
+      },
+    );
+
+    expect(altTexts(pdf)[0] ?? "").not.toContain("トイレ");
+    expect(bodyText(pdf)).not.toContain(TOILET_LEGEND_TEXT);
+  });
+
+  it("トイレの位置を表示範囲に含め、施設が近くてもトイレを落とさない", async () => {
+    const without = zoomRecorder();
+    await render({}, { tiles: without.tiles });
+    const withToilet = zoomRecorder();
+    const far = toiletCandidate(1, 35.696806, 139.7532, "yes");
+    const pdf = await render(
+      {},
+      {
+        tiles: withToilet.tiles,
+        resolveToilets: async (position) =>
+          position.lat === stopPoint.lat ? [far] : [],
+      },
+    );
+
+    expect(withToilet.zooms.length).toBeGreaterThan(without.zooms.length);
+    expect(altTexts(pdf)[0]).toContain("トイレが1件");
+  });
+
+  it("トイレの記号を描くときだけ凡例を地図と帰属の間に置く", async () => {
+    const accessible = await render(
+      {},
+      {
+        resolveToilets: async () => [
+          toiletCandidate(1, stopPoint.lat, stopPoint.lng, "yes"),
+        ],
+      },
+    );
+    const plain = await render(
+      {},
+      {
+        resolveToilets: async () => [
+          toiletCandidate(1, stopPoint.lat, stopPoint.lng, "no"),
+        ],
+      },
+    );
+
+    const none = await render();
+
+    expect(pageCount(accessible)).toBe(1);
+    expect(bodyText(accessible).split(TOILET_LEGEND_TEXT).length - 1).toBe(1);
+    const legendTop = lineTopOf(accessible, TOILET_LEGEND_TEXT);
+    const attributionTop = lineTopOf(accessible, "© OpenStreetMap contributors");
+    const [placement] = imagePlacements(accessible);
+    expect(placement).toBeDefined();
+    expect(legendTop).toBeGreaterThan(placement.y);
+    expect(legendTop).toBeLessThan(attributionTop);
+    const attributionItems = extractText(accessible).filter(
+      (item) =>
+        item.page === 1 &&
+        item.fontSize >= LOCATION_SHEET_BODY_SIZE &&
+        "© OpenStreetMap contributors · ODbL-1.0".includes(item.text),
+    );
+    expect(attributionItems.length).toBeGreaterThan(0);
+    for (const item of attributionItems) {
+      expect(textBottomPt(item, LOCATION_SHEET_HEIGHT)).toBeLessThanOrEqual(
+        LOCATION_SHEET_HEIGHT - LOCATION_SHEET_MARGIN + 0.5,
+      );
+    }
+    expect(altTexts(accessible)[0]).toContain("トイレが1件");
+    expect(altTexts(accessible)[0]).toContain("車いすで利用できるトイレが1件");
+
+    expect(bodyText(plain).split(TOILET_LEGEND_TEXT).length - 1).toBe(1);
+    expect(bodyText(none)).not.toContain(TOILET_LEGEND_TEXT);
+  });
+
+  it("トイレの解決が例外になっても紙面を返し、トイレと凡例を描かない", async () => {
+    const baseline = await render();
+    const pdf = await render(
+      {},
+      {
+        resolveToilets: async () => {
+          throw new Error("徒歩ネットワークなし");
+        },
+      },
+    );
+
+    expect(pageCount(pdf)).toBe(1);
+    expect(bodyText(pdf)).not.toContain(TOILET_LEGEND_TEXT);
+    expect(altTexts(pdf).join("")).not.toContain("トイレ");
+    expect(bodyText(pdf)).toBe(bodyText(baseline));
   });
 });

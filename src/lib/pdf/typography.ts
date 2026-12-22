@@ -14,6 +14,7 @@ import {
   HEADING_MARKER_SIZE,
   drawMarkerGlyph,
   drawStepMark,
+  drawToiletGlyph,
   type MapEndpointKind,
 } from "./icons";
 import { stepMarkPath } from "./step-marks";
@@ -85,6 +86,7 @@ function needsHeadroom(
  */
 export type InlineGlyph =
   | { readonly kind: MapEndpointKind }
+  | { readonly toilet: "plain" | "accessible" }
   | { readonly step: number };
 
 /** 読みの文字の大きさ。本文の大きさから決める。 */
@@ -263,6 +265,8 @@ function drawUnits(
       };
       if ("kind" in unit.glyph) {
         drawMarkerGlyph(doc, unit.glyph.kind, center);
+      } else if ("toilet" in unit.glyph) {
+        drawToiletGlyph(doc, unit.glyph.toilet === "accessible", center);
       } else {
         drawStepMark(doc, stepMarkPath(font, unit.glyph.step), center);
       }

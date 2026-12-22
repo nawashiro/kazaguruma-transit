@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 import type { NextRequest } from "next/server";
+import { resolveNearbyToilets } from "@/lib/location/nearby-toilets";
 
 jest.mock("server-only", () => ({}), { virtual: true });
 
@@ -131,8 +132,12 @@ describe("PDF生成APIの地図の失敗", () => {
     expect(response.headers.get("content-disposition")).toContain(
       encodeURIComponent("出発"),
     );
-    const options = renderRouteSheet.mock.calls[0][1] as { withMap: boolean };
+    const options = renderRouteSheet.mock.calls[0][1] as {
+      withMap: boolean;
+      resolveToilets?: unknown;
+    };
     expect(options.withMap).toBe(true);
+    expect(options.resolveToilets).toBe(resolveNearbyToilets);
   });
 
   it("経路がないときは地図を作らずに1ページのPDFを返す", async () => {

@@ -3,6 +3,7 @@
 import zlib from "node:zlib";
 
 import PDFDocument from "pdfkit";
+import { Accessibility, Toilet } from "lucide";
 
 import {
   GLYPH_PLACEHOLDER,
@@ -12,10 +13,13 @@ import {
   drawIcon,
   drawMarkerGlyph,
   drawStepMark,
+  drawToiletGlyph,
   iconFor,
   iconSvg,
   markerGlyphSvg,
   stepMarkerSvg,
+  toiletIconFor,
+  toiletMarkerSvg,
 } from "../icons";
 
 describe("iconSvg", () => {
@@ -208,5 +212,71 @@ describe("GLYPH_PLACEHOLDER", () => {
   it("書体に無い文字を使う。本文の字と取り違えない", () => {
     expect(GLYPH_PLACEHOLDER).toBe("\uFFFC");
     expect(GLYPH_PLACEHOLDER.length).toBe(1);
+  });
+});
+
+describe("toiletMarkerSvg", () => {
+  it("便器と車いすの絵を使い分ける", () => {
+    expect(toiletIconFor(false)).toBe(Toilet);
+    expect(toiletIconFor(true)).toBe(Accessibility);
+  });
+
+  it("白地に黒の縁の角丸四角に絵を置く", () => {
+    const svg = toiletMarkerSvg(
+      [100, 200],
+      true,
+      MARKER_DIAMETER,
+      MARKER_ICON_SIZE,
+    );
+
+    expect(svg).toContain('transform="translate(100.00 200.00)"');
+    const rect = /<rect [^>]*\/>/.exec(svg)?.[0] ?? "";
+    expect(rect).toContain('fill="#ffffff"');
+    expect(rect).toContain('stroke="#111111"');
+    expect(rect).toContain(`width="${MARKER_DIAMETER}"`);
+    expect(rect).toContain(`height="${MARKER_DIAMETER}"`);
+    expect(rect).toMatch(/rx="[1-9][0-9.]*"/);
+    expect(svg).toContain('fill="none"');
+    expect(svg).not.toContain('fill="#111111"');
+  });
+
+  it("絵を四角の内側に収める", () => {
+    const svg = toiletMarkerSvg(
+      [0, 0],
+      false,
+      MARKER_DIAMETER,
+      MARKER_ICON_SIZE,
+    );
+
+    expect(svg).toContain(
+      `translate(${-MARKER_ICON_SIZE / 2} ${-MARKER_ICON_SIZE / 2})`,
+    );
+    expect(svg).not.toContain("viewBox");
+  });
+});
+
+describe("drawToiletGlyph", () => {
+  it("白地に黒の縁の角丸四角と黒い絵を置く", async () => {
+    const content = await drawOnDocument((doc) => {
+      drawToiletGlyph(doc, true, { x: 30, y: 30, size: HEADING_MARKER_SIZE });
+    });
+
+    expect(content).toContain("1 1 1 scn");
+    expect(content).toContain(
+      "0.06666666666666667 0.06666666666666667 0.06666666666666667 SCN",
+    );
+    expect(content).toContain("B");
+    expect(content).toContain(" c");
+  });
+
+  it("車いすと便器の絵を描き分ける", async () => {
+    const accessible = await drawOnDocument((doc) => {
+      drawToiletGlyph(doc, true, { x: 30, y: 30, size: HEADING_MARKER_SIZE });
+    });
+    const plain = await drawOnDocument((doc) => {
+      drawToiletGlyph(doc, false, { x: 30, y: 30, size: HEADING_MARKER_SIZE });
+    });
+
+    expect(accessible).not.toBe(plain);
   });
 });

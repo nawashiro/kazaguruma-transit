@@ -8,6 +8,7 @@ import {
   TILE_MAX_ZOOM,
   mapPixelSize,
   mapViewport,
+  projectToViewport,
 } from "../map-projection";
 
 const START: [number, number] = [139.7499, 35.6901];
@@ -390,5 +391,129 @@ describe("renderPrintMap", () => {
     expect(metadata.width).toBe(fractional.width);
     expect(metadata.height).toBe(fractional.height);
     expect(requested.length).toBeGreaterThan(0);
+  });
+});
+
+
+async function grayPixels(
+  png: Buffer,
+): Promise<{ data: Buffer; width: number }> {
+  const { data, info } = await sharp(png)
+    .greyscale()
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return { data, width: info.width };
+}
+
+/** 中心から半径内の画素の並び。 */
+async function pixelsInCircle(
+  png: Buffer,
+  center: readonly [number, number],
+  radius: number,
+): Promise<number[]> {
+  const { data, width } = await grayPixels(png);
+  const values: number[] = [];
+  const height = data.length / width;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const dx = x + 0.5 - center[0];
+      const dy = y + 0.5 - center[1];
+      if (dx * dx + dy * dy <= radius * radius) {
+        values.push(data[y * width + x]);
+      }
+    }
+  }
+  return values;
+}
+
+describe("renderPrintMapのトイレ", () => {
+  const toiletPosition: [number, number] = [139.7515, 35.6921];
+
+  it("トイレの記号を置く", async () => {
+    const without = await renderPrintMap({
+      viewport,
+      path: [],
+      start: START,
+      end: END,
+      tiles: tileFetcher(),
+    });
+    const withToilet = await renderPrintMap({
+      viewport,
+      path: [],
+      start: START,
+      end: END,
+      tiles: tileFetcher(),
+      toilets: [{ position: toiletPosition, accessible: false }],
+    });
+
+    expect(withToilet.equals(without)).toBe(false);
+  });
+
+  it("車いすの可否でトイレの絵を描き分ける", async () => {
+    const accessible = await renderPrintMap({
+      viewport,
+      path: [],
+      start: START,
+      end: END,
+      tiles: tileFetcher(),
+      toilets: [{ position: toiletPosition, accessible: true }],
+    });
+    const plain = await renderPrintMap({
+      viewport,
+      path: [],
+      start: START,
+      end: END,
+      tiles: tileFetcher(),
+      toilets: [{ position: toiletPosition, accessible: false }],
+    });
+
+    expect(accessible.equals(plain)).toBe(false);
+  });
+
+  it("トイレを渡さない画像は変わらない", async () => {
+    const omitted = await renderPrintMap({
+      viewport,
+      path: [],
+      start: START,
+      end: END,
+      tiles: tileFetcher(),
+    });
+    const empty = await renderPrintMap({
+      viewport,
+      path: [],
+      start: START,
+      end: END,
+      tiles: tileFetcher(),
+      toilets: [],
+    });
+
+    expect(empty.equals(omitted)).toBe(true);
+  });
+
+  it("トイレの記号を経路の地点のマーカーより下に描く", async () => {
+    const onlyPlace = await renderPrintMap({
+      viewport,
+      path: [],
+      start: START,
+      end: END,
+      tiles: tileFetcher(),
+      startMark: { kind: "place" },
+    });
+    const layered = await renderPrintMap({
+      viewport,
+      path: [],
+      start: START,
+      end: END,
+      tiles: tileFetcher(),
+      startMark: { kind: "place" },
+      toilets: [{ position: START, accessible: true }],
+    });
+    const center = projectToViewport(viewport, START);
+
+    expect(layered.equals(onlyPlace)).toBe(false);
+    expect(await pixelsInCircle(layered, center, 20)).toEqual(
+      await pixelsInCircle(onlyPlace, center, 20),
+    );
   });
 });

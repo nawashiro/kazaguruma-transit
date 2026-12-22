@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 import type { NextRequest } from "next/server";
+import { resolveNearbyToilets } from "@/lib/location/nearby-toilets";
 
 jest.mock("server-only", () => ({}), { virtual: true });
 
@@ -102,6 +103,21 @@ describe("場所のアクセス紙面のAPI", () => {
         tiles: expect.anything(),
       }),
     );
+  });
+
+  it("トイレの選択に既存の近隣トイレの処理を使い、外部へ要求しない", async () => {
+    renderLocationAccessSheet.mockResolvedValue(Buffer.from("%PDF-1.7 test"));
+    const fetchSpy = jest.spyOn(globalThis, "fetch");
+
+    const response = await post(request(sheetRequest));
+
+    expect(response.status).toBe(200);
+    const options = renderLocationAccessSheet.mock.calls[0][1] as {
+      resolveToilets?: unknown;
+    };
+    expect(options.resolveToilets).toBe(resolveNearbyToilets);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
   });
 
   it("必要な値が欠ける要求を400で拒否する", async () => {

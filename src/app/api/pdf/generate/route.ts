@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { appRouterRateLimitMiddleware } from "../../../../lib/api/rate-limit-middleware";
 import { logger } from "../../../../utils/logger";
 import { renderRouteSheet } from "../../../../lib/pdf/route-sheet";
+import { resolveNearbyToilets } from "../../../../lib/location/nearby-toilets";
 import { createTileFetcher } from "../../../../lib/pdf/map-tiles";
 import {
   PRINT_MAP_TIMEOUT_MS,
@@ -87,6 +88,7 @@ export async function POST(req: NextRequest) {
           fontDirectory: resolvePrintFontDirectory(),
           tiles,
           withMap: requestData.type !== "none",
+          resolveToilets: resolveNearbyToilets,
         }),
         PRINT_MAP_TIMEOUT_MS,
       );

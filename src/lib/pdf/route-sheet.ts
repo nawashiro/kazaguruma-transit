@@ -6,8 +6,8 @@
  * 行の上端に固定するので、本文が折り返しても時刻の横位置は動かない。
  *
  * 2ページ目は上半分が出発地から乗車停留所まで、下半分が降車停留所から
- * 目的地までの地図。地図の高さは見出しと帰属の実高を引いた残りから決め、
- * 帰属が版面の外へ出ないようにする。
+ * 目的地までの地図。地図の高さは見出し、凡例、帰属の実高を引いた残りから
+ * 決め、帰属が版面の外へ出ないようにする。
  */
 
 import PDFDocument from "pdfkit";
@@ -34,6 +34,14 @@ import {
 } from "./request";
 import { stripRuby, withoutRuby } from "./ruby";
 import { GLYPH_PLACEHOLDER } from "./icons";
+import {
+  TOILET_LEGEND,
+  TOILET_LEGEND_GLYPHS,
+  describePrintedToilets,
+  resolvePrintedToilets,
+  type PrintedMapToilet,
+  type PrintedToiletResolver,
+} from "./printed-toilets";
 import { stepMarkPath } from "./step-marks";
 import { structureApi } from "./structure";
 import {
@@ -89,6 +97,7 @@ const GAP_BETWEEN_FIGURES = 12;
 const GAP_AFTER_SUMMARY = 4;
 const GAP_AFTER_RULE = 6;
 const GAP_BEFORE_ATTRIBUTION = 2;
+const GAP_BEFORE_LEGEND = 2;
 
 /** 行程の下に置くメモの欄。見出しと最初のメモの間に空ける行間（pt）。 */
 const GAP_BEFORE_MEMO_SECTION = 6;
@@ -100,6 +109,7 @@ export interface RouteSheetOptions {
   readonly fontDirectory: string;
   readonly tiles: TileSource;
   readonly withMap: boolean;
+  readonly resolveToilets?: PrintedToiletResolver;
 }
 
 /** 地名を得られないときに置く表記。結果ページの地点行と同じ関数で組み立てる。 */
@@ -821,6 +831,7 @@ interface MapSection {
   readonly startStep: number;
   readonly endStep: number;
   readonly headingHeight: number;
+  readonly toilets: readonly PrintedMapToilet[];
 }
 
 /** 2ページ目に描く徒歩の区間1つ分。番号はこの並びの順に振る。 */
@@ -839,13 +850,15 @@ interface MapPlan {
   readonly mapWidth: number;
   readonly mapHeight: number;
   readonly attributionHeight: number;
+  readonly showLegend: boolean;
 }
 
-/** 2ページ目の配置を決める。地図の高さは見出しと帰属の実高から引く。 */
-function planMapPage(
+/** 2ページ目の配置を決める。地図の高さは見出し、凡例、帰属の実高から引く。 */
+async function planMapPage(
   fonts: Fonts,
   request: GeneratePdfRequest,
-): MapPlan {
+  resolveToilets: PrintedToiletResolver,
+): Promise<MapPlan> {
   const mapWidth = BODY_WIDTH + TIME_COLUMN_WIDTH + LINE_COLUMN_WIDTH;
   const originName =
     placeNameOrCoordinates(
@@ -904,20 +917,39 @@ function planMapPage(
     });
   }
 
+  const legToilets = await Promise.all(
+    legs.map((leg) =>
+      resolvePrintedToilets(
+        [
+          { lat: leg.start[1], lng: leg.start[0] },
+          { lat: leg.end[1], lng: leg.end[0] },
+        ],
+        resolveToilets,
+      ),
+    ),
+  );
   const sections: MapSection[] = legs.map((leg, index) => {
     const startStep = index * 2 + 1;
     const endStep = startStep + 1;
+    const toilets = legToilets[index] ?? [];
+    const toiletText = describePrintedToilets(toilets);
     return {
       heading: `${GLYPH_PLACEHOLDER}${leg.startName} から ${GLYPH_PLACEHOLDER}${leg.endName}`,
       glyphs: [{ step: startStep }, { step: endStep }],
-      alt: `${leg.startRole} ${leg.startName} の番号${startStep}から、${leg.endRole} ${leg.endName} の番号${endStep}までの徒歩経路の地図。`,
-      points: [leg.start, leg.end, ...leg.path],
+      alt: `${leg.startRole} ${leg.startName} の番号${startStep}から、${leg.endRole} ${leg.endName} の番号${endStep}までの徒歩経路の地図。${toiletText ?? ""}`,
+      points: [
+        leg.start,
+        leg.end,
+        ...leg.path,
+        ...toilets.map((toilet) => toilet.position),
+      ],
       path: leg.path,
       start: leg.start,
       end: leg.end,
       startStep,
       endStep,
       headingHeight: 0,
+      toilets,
     };
   });
 
@@ -934,12 +966,20 @@ function planMapPage(
     width: mapWidth,
     fontSize: SHEET_BODY_SIZE,
   });
+  const legendHeight = paragraphHeight(fonts, TOILET_LEGEND, {
+    width: mapWidth,
+    fontSize: SHEET_BODY_SIZE,
+    glyphs: TOILET_LEGEND_GLYPHS,
+  });
+  const showLegend = measured.some((section) => section.toilets.length > 0);
   const count = Math.max(1, measured.length);
   const available = SHEET_HEIGHT - SHEET_MARGIN * 2;
   const reserved =
     measured.reduce((total, section) => total + section.headingHeight, 0) +
-    count * (attributionHeight + GAP_BEFORE_ATTRIBUTION) +
-    GAP_BETWEEN_FIGURES * Math.max(0, count - 1);
+    GAP_BETWEEN_FIGURES * Math.max(0, count - 1) +
+    (showLegend ? GAP_BEFORE_LEGEND + legendHeight : 0) +
+    GAP_BEFORE_ATTRIBUTION +
+    attributionHeight;
   const mapHeight = Math.max(120, (available - reserved) / count);
 
   return {
@@ -947,6 +987,7 @@ function planMapPage(
     mapWidth,
     mapHeight,
     attributionHeight,
+    showLegend,
   };
 }
 
@@ -987,21 +1028,38 @@ function mapPage(
             width: plan.mapWidth,
             height: plan.mapHeight,
           });
+          state.y += plan.mapHeight;
+          if (index < plan.sections.length - 1) {
+            state.y += GAP_BETWEEN_FIGURES;
+          }
         },
       ),
     );
+  });
+  if (plan.showLegend) {
     children.push(
       structure.struct("P", {}, () => {
-        state.y = paragraph(doc, fonts, PRINT_MAP_ATTRIBUTION, {
+        state.y += GAP_BEFORE_LEGEND;
+        state.y = paragraph(doc, fonts, TOILET_LEGEND, {
           x,
-          y: state.y + plan.mapHeight + GAP_BEFORE_ATTRIBUTION,
+          y: state.y,
           width: plan.mapWidth,
           fontSize: SHEET_BODY_SIZE,
+          glyphs: TOILET_LEGEND_GLYPHS,
         });
-        state.y += GAP_BETWEEN_FIGURES;
       }),
     );
-  });
+  }
+  children.push(
+    structure.struct("P", {}, () => {
+      state.y = paragraph(doc, fonts, PRINT_MAP_ATTRIBUTION, {
+        x,
+        y: state.y + GAP_BEFORE_ATTRIBUTION,
+        width: plan.mapWidth,
+        fontSize: SHEET_BODY_SIZE,
+      });
+    }),
+  );
 
   doc.addPage();
   structure.addStructure(structure.struct("Sect", {}, children));
@@ -1031,7 +1089,11 @@ export async function renderRouteSheet(
     ) ?? request.destinationStop.stopName;
 
   const withMap = options.withMap && request.type !== "none";
-  const plan = withMap ? planMapPage(fonts, request) : undefined;
+  const resolveToilets: PrintedToiletResolver =
+    options.resolveToilets ?? (async () => []);
+  const plan = withMap
+    ? await planMapPage(fonts, request, resolveToilets)
+    : undefined;
   const images: Buffer[] = [];
   if (plan !== undefined) {
     const pixels = mapPixelSize({
@@ -1055,6 +1117,7 @@ export async function renderRouteSheet(
             step: section.endStep,
             path: stepMarkPath(fonts.bold, section.endStep),
           },
+          toilets: section.toilets,
         }),
       );
     }

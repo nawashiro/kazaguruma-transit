@@ -6,6 +6,7 @@ import {
   MARKER_ICON_SIZE,
   markerGlyphSvg,
   stepMarkerSvg,
+  toiletMarkerSvg,
   type MapEndpointKind,
 } from "./icons";
 
@@ -44,6 +45,12 @@ export type MapMark =
   | { readonly kind: MapEndpointKind }
   | { readonly step: number; readonly path: string };
 
+/** トイレの記号。経路の地点ではないため、番号を持たない。 */
+export interface MapToiletMark {
+  readonly position: LngLat;
+  readonly accessible: boolean;
+}
+
 export interface TileSource {
   tile(zoom: number, x: number, y: number): Promise<Buffer>;
 }
@@ -58,6 +65,8 @@ export interface RenderPrintMapOptions {
   /** 始点と終点の印。省略時は両端を地点として描く。 */
   readonly startMark?: MapMark;
   readonly endMark?: MapMark;
+  /** 徒歩圏内のトイレ。経路の地点のマーカーより下に描く。 */
+  readonly toilets?: readonly MapToiletMark[];
 }
 
 function markSvg(center: readonly [number, number], mark: MapMark): string {
@@ -172,6 +181,15 @@ export async function renderPrintMap(
       ? options.path.map((point) => projectToViewport(options.viewport, point))
       : [];
 
+  const toiletMarks = (options.toilets ?? []).map((toilet) => {
+    const point = projectToViewport(options.viewport, toilet.position);
+    return toiletMarkerSvg(
+      point,
+      toilet.accessible,
+      MARKER_DIAMETER,
+      MARKER_ICON_SIZE,
+    );
+  });
   const overlay = `<svg xmlns="http://www.w3.org/2000/svg" width="${options.viewport.width}" height="${options.viewport.height}">
     ${
       pathPoints.length === 0
@@ -179,6 +197,7 @@ export async function renderPrintMap(
         : polylineSvg(pathPoints, { color: "#ffffff", width: LINE_HALO_WIDTH }) +
           polylineSvg(pathPoints, { color: "#111111", width: LINE_WIDTH })
     }
+    ${toiletMarks.join("")}
     ${markSvg(endPoint, options.endMark ?? { kind: "place" })}
     ${markSvg(startPoint, options.startMark ?? { kind: "place" })}
   </svg>`;

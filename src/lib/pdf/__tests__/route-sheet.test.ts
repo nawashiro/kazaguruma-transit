@@ -28,6 +28,12 @@ import {
   SHEET_WIDTH,
 } from "../route-sheet";
 import type { GeneratePdfRequest } from "../request";
+import type { TileSource } from "../map-image";
+import {
+  TOILET_LEGEND_TEXT,
+  type PrintedToiletCandidate,
+  type PrintedToiletResolver,
+} from "../printed-toilets";
 import {
   printFontsAvailable,
   printFontsDirectory,
@@ -128,13 +134,82 @@ function bodyLines(pdf: Buffer, page = 1): Array<{ y: number; x: number; text: s
 
 function render(
   request: GeneratePdfRequest,
-  options: { withMap?: boolean } = {},
+  options: {
+    withMap?: boolean;
+    resolveToilets?: PrintedToiletResolver;
+    tiles?: TileSource;
+  } = {},
 ) {
   return renderRouteSheet(request, {
     fontDirectory: directory,
-    tiles: tileFetcher(),
+    tiles: options.tiles ?? tileFetcher(),
     withMap: options.withMap ?? true,
+    resolveToilets: options.resolveToilets ?? (async () => []),
   });
+}
+
+function toiletCandidate(
+  id: number,
+  lat: number,
+  lng: number,
+  wheelchair: ToiletWheelchair = "yes",
+): PrintedToiletCandidate {
+  return {
+    element: { type: "node", id },
+    lat,
+    lng,
+    wheelchair,
+  };
+}
+
+type ToiletWheelchair = "yes" | "limited" | "no" | null;
+
+function textRows(pdf: Buffer, page: number) {
+  const items = extractText(pdf).filter(
+    (item) =>
+      item.page === page && !isRuby(item) && item.text.trim().length > 0,
+  );
+  const rows = new Map<number, typeof items>();
+  for (const item of items) {
+    const key = Math.round(item.y * 10) / 10;
+    rows.set(key, [...(rows.get(key) ?? []), item]);
+  }
+  return [...rows.values()]
+    .map((row) => {
+      const sorted = [...row].sort((left, right) => left.x - right.x);
+      return {
+        text: sorted.map((item) => item.text).join(""),
+        top: Math.min(
+          ...sorted.map((item) => textTopPt(item, SHEET_HEIGHT)),
+        ),
+        bottom: Math.max(
+          ...sorted.map((item) => textBottomPt(item, SHEET_HEIGHT)),
+        ),
+      };
+    })
+    .sort((left, right) => left.top - right.top);
+}
+
+function zoomRecorder(): { zooms: number[]; tiles: TileSource } {
+  const zooms: number[] = [];
+  return {
+    zooms,
+    tiles: {
+      tile: async (zoom: number) => {
+        zooms.push(zoom);
+        return sharp({
+          create: {
+            width: 256,
+            height: 256,
+            channels: 3,
+            background: "#dddddd",
+          },
+        })
+          .png()
+          .toBuffer();
+      },
+    },
+  };
 }
 
 /** 乗換1回の経路。乗換の停留所は`一番町交差点`、待ちは15分。 */
@@ -1181,12 +1256,15 @@ describeIfFonts("2ページ目の地図", () => {
     expect(imageSizes(pdf)).toHaveLength(2);
   });
 
-  it("地図の下にOpenStreetMapとODbL-1.0の出典を組む", async () => {
+  it("2枚の地図があってもOpenStreetMapとODbL-1.0の出典を1回だけ組む", async () => {
     const pdf = await render(base);
     const text = sheetText(pdf);
 
     expect(text).toContain("© OpenStreetMap contributors");
     expect(text).toContain("ODbL-1.0");
+    expect(
+      text.split("© OpenStreetMap contributors · ODbL-1.0").length - 1,
+    ).toBe(1);
   });
 
   it("片方の徒歩区間だけ座標があるときは、その区間の地図だけを置く", async () => {
@@ -1270,7 +1348,12 @@ describeIfFonts("読み上げの構造", () => {
   });
 
   it("段落のすべてを見出しとして扱わない", async () => {
-    const pdf = await render(base);
+    const pdf = await render(base, {
+      resolveToilets: async (point) =>
+        point.lat === base.originLat
+          ? [toiletCandidate(1, point.lat, point.lng, "yes")]
+          : [],
+    });
 
     expect(structureCount(pdf, "P")).toBeGreaterThan(structureCount(pdf, "H2"));
   });
@@ -1296,5 +1379,183 @@ describeIfFonts("本文の文字の大きさ", () => {
     );
 
     expect(title?.fontSize).toBeGreaterThan(14);
+  });
+});
+
+describeIfFonts("印刷地図のトイレ", () => {
+  const origin = { lat: 35.6901, lng: 139.7499 };
+  const originStop = { lat: 35.6941, lng: 139.7532 };
+  const destinationStop = { lat: 35.6925, lng: 139.7559 };
+  const destination = { lat: 35.6999, lng: 139.7601 };
+
+  it("上の地図は出発地と乗車停留所、下の地図は降車停留所と目的地のトイレを選ぶ", async () => {
+    const calls: string[] = [];
+    const pdf = await render(base, {
+      resolveToilets: async (point) => {
+        calls.push(`${point.lat},${point.lng}`);
+        if (point.lat === origin.lat) {
+          return [toiletCandidate(1, origin.lat, origin.lng, "yes")];
+        }
+        if (point.lat === originStop.lat) {
+          return [toiletCandidate(2, originStop.lat, originStop.lng, "no")];
+        }
+        if (point.lat === destinationStop.lat) {
+          return [
+            toiletCandidate(3, destinationStop.lat, destinationStop.lng, "limited"),
+          ];
+        }
+        if (point.lat === destination.lat) {
+          return [toiletCandidate(4, destination.lat, destination.lng, null)];
+        }
+        return [];
+      },
+    });
+    const alts = altTexts(pdf);
+
+    expect(calls).toHaveLength(4);
+    expect(new Set(calls)).toEqual(
+      new Set([
+        `${origin.lat},${origin.lng}`,
+        `${originStop.lat},${originStop.lng}`,
+        `${destinationStop.lat},${destinationStop.lng}`,
+        `${destination.lat},${destination.lng}`,
+      ]),
+    );
+    expect(alts[0]).toContain("トイレが2件");
+    expect(alts[0]).toContain("車いすで利用できるトイレが1件");
+    expect(alts[1]).toContain("トイレが2件");
+    expect(alts[1]).toContain("車いすで利用できるトイレが1件");
+  });
+
+  it("乗換の停留所でしか選ばれないトイレを描かない", async () => {
+    const calls: string[] = [];
+    const pdf = await render(transferRequest(), {
+      resolveToilets: async (point) => {
+        calls.push(`${point.lat},${point.lng}`);
+        return point.lat === 35.692 && point.lng === 139.754
+          ? [toiletCandidate(9, 35.692, 139.754, "yes")]
+          : [];
+      },
+    });
+
+    expect(calls).not.toContain("35.692,139.754");
+    expect(sheetText(pdf)).not.toContain("トイレが");
+    expect(altTexts(pdf).join("")).not.toContain("トイレ");
+  });
+
+  it("同じトイレを1件だけ描く", async () => {
+    const same = toiletCandidate(1, 35.692, 139.751, "yes");
+    const pdf = await render(base, {
+      resolveToilets: async (point) =>
+        point.lat === origin.lat || point.lat === originStop.lat ? [same] : [],
+    });
+
+    expect(altTexts(pdf)[0]).toContain("トイレが1件");
+  });
+
+  it("トイレの位置を表示範囲に含め、拡大率を下げる", async () => {
+    const shortRoute: GeneratePdfRequest = {
+      ...base,
+      originLat: 35.69408,
+      originLng: 139.75318,
+      destLat: undefined,
+      destLng: undefined,
+    };
+    const without = zoomRecorder();
+    await render(shortRoute, { tiles: without.tiles });
+    const withToilet = zoomRecorder();
+    const farLat = originStop.lat + 0.0027;
+    await render(shortRoute, {
+      tiles: withToilet.tiles,
+      resolveToilets: async (point) =>
+        point.lat === originStop.lat || point.lat === 35.69408
+          ? [toiletCandidate(1, farLat, originStop.lng, "yes")]
+          : [],
+    });
+
+    expect(withToilet.zooms.length).toBeGreaterThan(without.zooms.length);
+  });
+
+  it("トイレの記号を描く紙面にだけ凡例を1回置く", async () => {
+    const accessible = await render(base, {
+      resolveToilets: async (point) =>
+        point.lat === origin.lat
+          ? [toiletCandidate(1, origin.lat, origin.lng, "yes")]
+          : [],
+    });
+    const both = await render(base, {
+      resolveToilets: async (point) => [
+        toiletCandidate(1, point.lat, point.lng, "yes"),
+      ],
+    });
+    const plain = await render(base, {
+      resolveToilets: async (point) =>
+        point.lat === origin.lat
+          ? [toiletCandidate(1, origin.lat, origin.lng, "no")]
+          : [],
+    });
+    const none = await render(base);
+
+    expect(sheetText(accessible).split(TOILET_LEGEND_TEXT).length - 1).toBe(1);
+    expect(sheetText(both).split(TOILET_LEGEND_TEXT).length - 1).toBe(1);
+    expect(sheetText(plain).split(TOILET_LEGEND_TEXT).length - 1).toBe(1);
+    expect(sheetText(none)).not.toContain(TOILET_LEGEND_TEXT);
+  });
+
+  it("2枚の地図の下に凡例と帰属を1回ずつ置き、地図の高さを揃える", async () => {
+    const pdf = await render(base, {
+      resolveToilets: async (point) =>
+        point.lat === origin.lat
+          ? [toiletCandidate(1, origin.lat, origin.lng, "yes")]
+          : [],
+    });
+    const rows = textRows(pdf, 2);
+    const headings = rows.filter((row) => row.text.includes("から"));
+    const legends = rows.filter((row) => row.text.includes(TOILET_LEGEND_TEXT));
+    const attributions = rows.filter((row) =>
+      row.text.includes("OpenStreetMap"),
+    );
+    const placements = imagePlacements(pdf);
+
+    expect(headings).toHaveLength(2);
+    expect(legends).toHaveLength(1);
+    expect(attributions).toHaveLength(1);
+    expect(placements).toHaveLength(2);
+    expect(placements[0].height).toBeCloseTo(placements[1].height, 6);
+    const mapBottom = Math.max(...placements.map((placement) => placement.y));
+    expect(legends[0].top).toBeGreaterThan(mapBottom);
+    expect(attributions[0].top).toBeGreaterThan(legends[0].top);
+    expect(attributions[0].bottom).toBeLessThanOrEqual(
+      SHEET_HEIGHT - SHEET_MARGIN + 0.5,
+    );
+  });
+
+  it("地図の読み上げ名に、描いたトイレと車いすで利用できるトイレの件数を入れる", async () => {
+    const pdf = await render(base, {
+      resolveToilets: async (point) =>
+        point.lat === origin.lat
+          ? [
+              toiletCandidate(1, origin.lat, origin.lng, "limited"),
+              toiletCandidate(2, 35.6902, 139.7500, "no"),
+            ]
+          : [],
+    });
+
+    expect(altTexts(pdf)[0]).toContain("トイレが2件");
+    expect(altTexts(pdf)[0]).toContain("車いすで利用できるトイレが1件");
+  });
+
+  it("トイレの解決が例外になってもPDFを返し、トイレと凡例を描かない", async () => {
+    const plain = await render(base);
+    const pdf = await render(base, {
+      resolveToilets: async () => {
+        throw new Error("徒歩ネットワークなし");
+      },
+    });
+
+    expect(pageCount(pdf)).toBe(2);
+    expect(sheetText(pdf)).not.toContain(TOILET_LEGEND_TEXT);
+    expect(altTexts(pdf).join("")).not.toContain("トイレ");
+    expect(sheetText(pdf)).toBe(sheetText(plain));
   });
 });

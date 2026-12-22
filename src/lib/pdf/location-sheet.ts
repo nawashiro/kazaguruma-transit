@@ -1,8 +1,8 @@
 /**
  * 場所のアクセス紙面。A4縦1ページに、施設名、最寄りのバス停、徒歩距離、
  * 階段か坂の警告を検出したときだけ道のりの障害、停留所から施設までの徒歩経路の
- * 地図、地図の帰属を組む。バスを降りたあとに手元で読むための1枚で、
- * 乗車の行程は置かない。
+ * 地図、車いすの絵のトイレを描くときだけ凡例、地図の帰属を組む。バスを降りた
+ * あとに手元で読むための1枚で、乗車の行程は置かない。
  */
 
 import PDFDocument from "pdfkit";
@@ -12,6 +12,14 @@ import { GLYPH_PLACEHOLDER, type MapEndpointKind } from "./icons";
 import { PRINT_MAP_ATTRIBUTION, renderPrintMap } from "./map-image";
 import { mapPixelSize, mapViewport, type LngLat } from "./map-projection";
 import type { TileSource } from "./map-image";
+import {
+  TOILET_LEGEND,
+  TOILET_LEGEND_GLYPHS,
+  describePrintedToilets,
+  resolvePrintedToilets,
+  type PrintedMapToilet,
+  type PrintedToiletResolver,
+} from "./printed-toilets";
 import {
   SLOPE_WARNING,
   STEPS_WARNING,
@@ -58,6 +66,7 @@ const MAP_HEADING_GLYPHS: InlineGlyph[] = [
 export interface LocationSheetOptions {
   readonly fontDirectory: string;
   readonly tiles: TileSource;
+  readonly resolveToilets?: PrintedToiletResolver;
 }
 
 interface Warning {
@@ -135,11 +144,15 @@ function mapHeading(request: LocationAccessSheetRequest): string {
   return `${GLYPH_PLACEHOLDER}${request.stopName} から ${GLYPH_PLACEHOLDER}${request.facilityName}`;
 }
 
-function mapAltText(request: LocationAccessSheetRequest): string {
-  return `バス停 ${request.stopName} から ${request.facilityName} までの徒歩経路の地図。始点は停留所の印、終点は地点の印で示す。`;
+function mapAltText(
+  request: LocationAccessSheetRequest,
+  toilets: readonly PrintedMapToilet[] = [],
+): string {
+  const toiletText = describePrintedToilets(toilets);
+  return `バス停 ${request.stopName} から ${request.facilityName} までの徒歩経路の地図。始点は停留所の印、終点は地点の印で示す。${toiletText ?? ""}`;
 }
 
-/** 内容の高さを測る。地図の高さは、余白からこの高さと帰属を引いた残りにする。 */
+/** 内容の高さを測る。地図の高さは、余白からこの高さと凡例と帰属を引いた残りにする。 */
 function measureBlocks(fonts: Fonts, request: LocationAccessSheetRequest) {
   const frame = warningFrame();
   let height = 0;
@@ -195,6 +208,23 @@ export async function renderLocationAccessSheet(
     fontSize: HEADING_SIZE,
     bold: true,
   });
+  const resolveToilets: PrintedToiletResolver =
+    options.resolveToilets ?? (async () => []);
+  const toilets = await resolvePrintedToilets(
+    [
+      { lat: request.stop.lat, lng: request.stop.lon },
+      { lat: request.facility.lat, lng: request.facility.lng },
+    ],
+    resolveToilets,
+  );
+  const showLegend = toilets.length > 0;
+  const legendHeight = showLegend
+    ? paragraphHeight(fonts, TOILET_LEGEND, {
+        width: CONTENT_WIDTH,
+        fontSize: LOCATION_SHEET_BODY_SIZE,
+        glyphs: TOILET_LEGEND_GLYPHS,
+      })
+    : 0;
   const reserved =
     titleHeight +
     GAP_AFTER_HEADING +
@@ -202,6 +232,7 @@ export async function renderLocationAccessSheet(
     measured.height +
     GAP_BEFORE_MAP +
     measured.mapHeadingHeight +
+    (showLegend ? legendHeight + GAP_BEFORE_ATTRIBUTION : 0) +
     GAP_BEFORE_ATTRIBUTION +
     measured.attribution +
     GAP_AFTER_BLOCK;
@@ -210,13 +241,18 @@ export async function renderLocationAccessSheet(
     LOCATION_SHEET_HEIGHT - LOCATION_SHEET_MARGIN * 2 - reserved,
   );
 
-  const mapInput = locationSheetMapInput(request);
+  const mapInput = locationSheetMapInput(request, toilets);
   const pixels = mapPixelSize({
     width: CONTENT_WIDTH,
     height: mapHeight,
   });
   const viewport = mapViewport(
-    [mapInput.start, mapInput.end, ...mapInput.path],
+    [
+      mapInput.start,
+      mapInput.end,
+      ...mapInput.path,
+      ...toilets.map((toilet) => toilet.position),
+    ],
     pixels,
   );
   const image = await renderPrintMap({
@@ -227,6 +263,7 @@ export async function renderLocationAccessSheet(
     tiles: options.tiles,
     startMark: mapInput.startMark,
     endMark: mapInput.endMark,
+    toilets,
   });
 
   const doc = new PDFDocument({
@@ -322,7 +359,7 @@ export async function renderLocationAccessSheet(
     structure.struct(
       "Figure",
       {
-        alt: mapAltText(request),
+        alt: mapAltText(request, toilets),
         bbox: [x, state.y, x + CONTENT_WIDTH, state.y + mapHeight],
       },
       () => {
@@ -334,6 +371,20 @@ export async function renderLocationAccessSheet(
       },
     ),
   );
+  if (showLegend) {
+    children.push(
+      structure.struct("P", {}, () => {
+        state.y = paragraph(doc, fonts, TOILET_LEGEND, {
+          x,
+          y: state.y,
+          width: CONTENT_WIDTH,
+          fontSize: LOCATION_SHEET_BODY_SIZE,
+          glyphs: TOILET_LEGEND_GLYPHS,
+        });
+        state.y += GAP_BEFORE_ATTRIBUTION;
+      }),
+    );
+  }
   children.push(
     structure.struct("P", {}, () => {
       paragraph(doc, fonts, PRINT_MAP_ATTRIBUTION, {
@@ -366,11 +417,13 @@ export interface LocationSheetMapInput {
   readonly path: LngLat[];
   readonly startMark: { readonly kind: "stop" };
   readonly endMark: { readonly kind: "place" };
+  readonly toilets: readonly PrintedMapToilet[];
 }
 
 /** 要求から、地図に渡す両端の地点と折れ線を組み立てる。 */
 export function locationSheetMapInput(
   request: LocationAccessSheetRequest,
+  toilets: readonly PrintedMapToilet[] = [],
 ): LocationSheetMapInput {
   return {
     start: [request.stop.lon, request.stop.lat],
@@ -378,5 +431,6 @@ export function locationSheetMapInput(
     path: request.path ?? [],
     startMark: { kind: "stop" },
     endMark: { kind: "place" },
+    toilets,
   };
 }

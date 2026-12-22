@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { appRouterRateLimitMiddleware } from "../../../../lib/api/rate-limit-middleware";
 import { logger } from "../../../../utils/logger";
 import { renderLocationAccessSheet } from "../../../../lib/pdf/location-sheet";
+import { resolveNearbyToilets } from "../../../../lib/location/nearby-toilets";
 import { parseLocationAccessSheetRequest } from "../../../../lib/pdf/location-access-request";
 import { createTileFetcher } from "../../../../lib/pdf/map-tiles";
 import {
@@ -78,6 +79,7 @@ export async function POST(req: NextRequest) {
         renderLocationAccessSheet(parsed.request, {
           fontDirectory: resolvePrintFontDirectory(),
           tiles,
+          resolveToilets: resolveNearbyToilets,
         }),
         PRINT_MAP_TIMEOUT_MS,
       );

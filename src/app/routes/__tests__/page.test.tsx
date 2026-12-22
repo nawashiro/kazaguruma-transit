@@ -1,9 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server.node";
-import RoutesPage from "../page";
+import RoutesPage, { metadata as routesMetadata } from "../page";
 import { searchRoutes } from "@/lib/transit/search-routes";
 import { createRouteResultViewModel } from "@/lib/transit/route-result-model";
+import { resolveRouteNearbyToilets } from "@/lib/location/nearby-toilets";
 
+jest.mock("server-only", () => ({}), { virtual: true });
+jest.mock("@/lib/location/nearby-toilets", () => ({ resolveRouteNearbyToilets: jest.fn() }));
 jest.mock("@/lib/transit/search-routes", () => ({ searchRoutes: jest.fn() }));
 jest.mock("next/headers", () => ({ headers: async () => new Headers({ "x-forwarded-for": "192.0.2.1" }) }));
 jest.mock("next/navigation", () => ({ redirect: jest.fn((href: string) => { throw new Error(`redirect:${href}`); }) }));
@@ -54,7 +57,12 @@ function successWithPlaces() {
 }
 
 describe("RoutesPage server HTML", () => {
-  beforeEach(() => { jest.clearAllMocks(); jest.mocked(searchRoutes).mockResolvedValue(success()); global.fetch = jest.fn(); });
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mocked(searchRoutes).mockResolvedValue(success());
+    jest.mocked(resolveRouteNearbyToilets).mockResolvedValue({ origin: [], byStopId: {}, destination: [] });
+    global.fetch = jest.fn();
+  });
   it("URLの重複値を保ってサーバー検索しHTMLに本文を含める", async () => {
     const element = await RoutesPage({ searchParams: Promise.resolve({ origin: ["invalid", "35,139"], time: query.time }) });
     const html = renderToStaticMarkup(element);
@@ -202,5 +210,171 @@ describe("RoutesPage server HTML", () => {
   it("制限時はredirectを検索エラーとして捕捉しない", async () => {
     jest.mocked(searchRoutes).mockResolvedValue({ status: "limited" });
     await expect(RoutesPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("redirect:/rate-limit?source=routes");
+  });
+});
+
+describe("経路検索結果のmetadata", () => {
+  it("検索結果に出さない", () => {
+    expect(routesMetadata.robots).toEqual({ index: false });
+  });
+});
+
+describe("RoutesPageの近隣トイレ", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    global.fetch = jest.fn();
+  });
+
+  it("経路結果のバス停と目的地のトイレを解決してページへ渡す", async () => {
+    const initial = success();
+    const base = {
+      ...initial,
+      routeInfo: {
+        ...initial.routeInfo,
+        originStop: {
+          ...initial.routeInfo.originStop,
+          stopId: "origin-stop",
+          stop_lat: 35,
+          stop_lon: 139,
+        },
+        destinationStop: {
+          ...initial.routeInfo.destinationStop,
+          stopId: "destination-stop",
+          stop_lat: 36,
+          stop_lon: 140,
+        },
+      },
+    };
+    jest.mocked(searchRoutes).mockResolvedValue(base);
+    jest.mocked(resolveRouteNearbyToilets).mockResolvedValue({
+      origin: [
+        {
+          element: { type: "node", id: 2 },
+          lat: 35,
+          lng: 139,
+          distanceMeters: 60,
+          wheelchair: "yes",
+          accessCustomers: false,
+          fee: false,
+          hasSteps: false,
+          hasSteepSlope: false,
+        },
+      ],
+      byStopId: {
+        "origin-stop": [
+          {
+            element: { type: "node", id: 1 },
+            lat: 35.69,
+            lng: 139.75,
+            distanceMeters: 120,
+            wheelchair: "yes",
+            accessCustomers: false,
+            fee: false,
+            hasSteps: false,
+            hasSteepSlope: false,
+          },
+        ],
+      },
+      destination: [],
+    });
+
+    const element = await RoutesPage({ searchParams: Promise.resolve({}) });
+    const html = renderToStaticMarkup(element);
+
+    expect(resolveRouteNearbyToilets).toHaveBeenCalledWith(
+      base.routeInfo,
+      base.query.origin,
+      base.query.destination,
+    );
+    expect(plainServerText(html)).toContain("60m");
+    expect(plainServerText(html)).toContain("120m");
+  });
+
+  it("経路がないときはトイレを解決しない", async () => {
+    jest.mocked(searchRoutes).mockResolvedValue({
+      status: "success",
+      query,
+      routeInfo: createRouteResultViewModel(undefined, query.origin, query.destination),
+    });
+
+    await RoutesPage({ searchParams: Promise.resolve({}) });
+
+    expect(resolveRouteNearbyToilets).not.toHaveBeenCalled();
+  });
+
+  it("トイレを解決できない状態でも経路本文を表示する", async () => {
+    const base = success();
+    jest.mocked(searchRoutes).mockResolvedValue(base);
+    jest.mocked(resolveRouteNearbyToilets).mockResolvedValue({
+      origin: [],
+      byStopId: {},
+      destination: [],
+    });
+
+    const element = await RoutesPage({ searchParams: Promise.resolve({}) });
+    const html = renderToStaticMarkup(element);
+
+    expect(plainServerText(html)).toContain("サーバー路線");
+    expect(plainServerText(html)).not.toContain("近くのトイレ");
+  });
+
+  it.each([
+    ["施設", { destinationPlace: { role: "destination" as const, label: "施設へ行く" }, facility: { id: "urn:uuid:00000000-0000-4000-8000-000000000003", name: "施設の目的地", lat: 36, lng: 140, relatedPages: [], osmElement: { type: "node" as const, id: 3 }, wheelchair: "yes" as const } }],
+    ["OSM要素", { destinationPlace: { role: "destination" as const, label: "OSMへ行く" }, osmDestination: { name: "OSMの目的地" }, osmElement: { type: "node" as const, id: 4 } }],
+    ["座標", { destinationPlace: { role: "destination" as const, label: "座標へ行く" } }],
+  ])("目的地が%sでもトイレを表示し、目的地名と時刻を残す", async (_type, extra) => {
+    const initial = success();
+    const base = {
+      ...initial,
+      ...extra,
+      routeInfo: {
+        ...initial.routeInfo,
+        ...(extra.destinationPlace === undefined ? {} : { destinationPlace: extra.destinationPlace }),
+        originStop: {
+          ...initial.routeInfo.originStop,
+          stopId: "origin-stop",
+          stop_lat: 35,
+          stop_lon: 139,
+        },
+        destinationStop: {
+          ...initial.routeInfo.destinationStop,
+          stopId: "destination-stop",
+          stop_lat: 36,
+          stop_lon: 140,
+        },
+      },
+    };
+    jest.mocked(searchRoutes).mockResolvedValue(base);
+    jest.mocked(resolveRouteNearbyToilets).mockResolvedValue({
+      origin: [],
+      byStopId: {},
+      destination: [
+        {
+          element: { type: "node", id: 9 },
+          lat: 36,
+          lng: 140,
+          distanceMeters: 200,
+          wheelchair: "yes",
+          accessCustomers: false,
+          fee: false,
+          hasSteps: false,
+          hasSteepSlope: false,
+        },
+      ],
+    });
+
+    const element = await RoutesPage({ searchParams: Promise.resolve({}) });
+    const text = plainServerText(renderToStaticMarkup(element));
+
+    expect(resolveRouteNearbyToilets).toHaveBeenCalledWith(
+      expect.objectContaining({ destinationStop: expect.objectContaining({ stopId: "destination-stop" }) }),
+      base.query.origin,
+      base.query.destination,
+    );
+    expect(text).toContain("200m");
+    expect(text).toContain("10時0分");
+    expect(text).toContain(
+      _type === "施設" ? "施設へ行く" : _type === "OSM要素" ? "OSMへ行く" : "座標へ行く",
+    );
   });
 });

@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
+import { createNoIndexMetadata } from "@/lib/site/site-metadata";
 
-export const metadata: Metadata = {
-  title: "設定 - 風ぐるま",
-};
+export const metadata = createNoIndexMetadata("設定 - 風ぐるま");
 
 export default function SettingsLayout({
   children,

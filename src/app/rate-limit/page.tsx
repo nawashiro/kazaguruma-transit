@@ -1,16 +1,14 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import PageHeader from "@/components/layouts/PageHeader";
 import { getRateLimitReturnPath } from "@/lib/navigation/rate-limit-source";
+import { createNoIndexMetadata } from "@/lib/site/site-metadata";
 import RubyText from "@/lib/ruby/RubyText";
 
 type RateLimitPageProps = {
   searchParams: Promise<{ source?: string | string[] | undefined }>;
 };
 
-export const metadata: Metadata = {
-  title: "リクエスト制限に達しました",
-};
+export const metadata = createNoIndexMetadata("リクエスト制限に達しました");
 
 export default async function RateLimitPage({
   searchParams,

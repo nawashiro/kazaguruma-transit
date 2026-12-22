@@ -19,8 +19,14 @@ import { OpenStreetMapAttribution } from "@/components/features/OpenStreetMapAtt
 import { buildFacilityDestinationHref } from "@/lib/location/facility-id";
 import { LocationImageFigure } from "@/components/features/LocationImageFigure";
 import { LocationAccessSection } from "@/components/features/LocationAccessSection";
+import { NearbyToiletSection } from "@/components/features/NearbyToiletList";
 import { loadLocationAccess } from "@/lib/location/location-access";
+import {
+  resolveNearbyToilets,
+  type NearbyToilet,
+} from "@/lib/location/nearby-toilets";
 import { isAbsoluteHttpUrl } from "@/lib/location/location-image";
+import { createPageMetadata } from "@/lib/site/site-metadata";
 import {
   evaluateOpeningHours,
   type OpeningDay,
@@ -457,10 +463,12 @@ function LocationDetailContent({
   location,
   areaName,
   access,
+  toilets,
 }: {
   location: LocationWithArea;
   areaName: string | null;
   access: LocationAccess | null;
+  toilets: NearbyToilet[];
 }) {
   const relatedPages = (location.relatedPages ?? []).filter(
     (page) => hasNonEmptyText(page.name) && isAbsoluteHttpUrl(page.url),
@@ -488,6 +496,8 @@ function LocationDetailContent({
       {access !== null && (
         <LocationAccessSection access={access} facilityName={location.name} />
       )}
+
+      <NearbyToiletSection toilets={toilets} />
 
       <div className="mt-4">
         <DestinationLink location={location} />
@@ -523,15 +533,17 @@ export async function generateMetadata({
   params,
 }: LocationDetailPageProps): Promise<Metadata> {
   const { id: rawId } = await params;
-  const { result } = await loadAndResolveLocation(decodeLocationId(rawId));
+  const locationId = decodeLocationId(rawId);
+  const { result } = await loadAndResolveLocation(locationId);
 
-  return {
+  return createPageMetadata({
+    path: `/locations/location-detail/${encodeURIComponent(locationId)}`,
     title:
       result.status === "success"
         ? `${result.location.name}${LOCATION_DETAIL_TITLE_SUFFIX}`
         : LOCATION_DETAIL_FALLBACK_TITLE,
     description: LOCATION_DETAIL_DESCRIPTION,
-  };
+  });
 }
 
 /** Resolves a location directly from the nested route identifier. */
@@ -568,6 +580,13 @@ export default async function LocationDetailPage({
 
   const categories = findLocationCategories(data, result.location);
   const areaName = resolveAreaName(result.location);
+  const [access, toilets] = await Promise.all([
+    loadLocationAccess(result.location),
+    resolveNearbyToilets({
+      lat: result.location.lat,
+      lng: result.location.lng,
+    }),
+  ]);
 
   return (
     <div className="py-8">
@@ -579,7 +598,8 @@ export default async function LocationDetailPage({
       <LocationDetailContent
         location={result.location}
         areaName={areaName}
-        access={await loadLocationAccess(result.location)}
+        access={access}
+        toilets={toilets}
       />
     </div>
   );

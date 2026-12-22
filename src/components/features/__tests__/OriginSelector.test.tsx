@@ -26,7 +26,9 @@ function Selector({ validationError }: { validationError?: string }) {
 }
 
 async function submitAddress() {
-  await userEvent.setup().type(screen.getByRole("textbox", { name: "出発地" }), "神田駅{Enter}");
+  await userEvent
+    .setup()
+    .type(screen.getByRole("textbox", { name: "出発地" }), "神田駅{Enter}");
 }
 
 function candidatesResponse(results: Array<{ name: string; address: string; lat: number; lng: number; kind: string }>) {
@@ -57,7 +59,7 @@ describe("OriginSelector", () => {
   });
 
   it("Enterの検索は候補を一覧にし、選んだ候補だけを確定する", async () => {
-    mockFetch.mockResolvedValueOnce(candidatesResponse(TWO_CANDIDATES));
+    mockFetch.mockResolvedValue(candidatesResponse(TWO_CANDIDATES));
     render(<Selector />);
     await submitAddress();
     const group = screen.getByRole("group", { name: "出発地" });
@@ -80,8 +82,8 @@ describe("OriginSelector", () => {
   });
 
   it.each(["empty", "network", "api"])("%sの失敗は入力を保持しエラーを関連付ける", async kind => {
-    if (kind === "network") mockFetch.mockRejectedValueOnce(new Error("通信に失敗しました"));
-    else mockFetch.mockResolvedValueOnce({ ok: kind === "empty", json: async () => kind === "empty" ? { success: true, results: [] } : { error: "住所検索に失敗しました" } });
+    if (kind === "network") mockFetch.mockRejectedValue(new Error("通信に失敗しました"));
+    else mockFetch.mockResolvedValue({ ok: kind === "empty", json: async () => kind === "empty" ? { success: true, results: [] } : { error: "住所検索に失敗しました" } });
     render(<Selector />);
     await submitAddress();
     await waitFor(() => expect(screen.getByRole("textbox", { name: "出発地" })).toHaveAttribute("aria-invalid", "true"));

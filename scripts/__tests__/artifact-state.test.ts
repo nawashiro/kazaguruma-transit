@@ -25,13 +25,13 @@ function decision(overrides: {
   envelope?: ArtifactEnvelope | null;
   version?: number;
   inputsDigest?: string;
-  now?: Date;
+  osmExtractAt?: string;
 }) {
   return artifactReuseDecision({
     envelope: overrides.envelope === undefined ? ENVELOPE : overrides.envelope,
     version: overrides.version ?? 3,
     inputsDigest: overrides.inputsDigest ?? "abc",
-    now: overrides.now ?? NOW,
+    osmExtractAt: overrides.osmExtractAt ?? "2026-11-20T00:00:00.000Z",
   });
 }
 
@@ -54,18 +54,21 @@ describe("artifactReuseDecision", () => {
     });
   });
 
-  it("生成から30日を超えたときは再利用しない", () => {
-    expect(decision({ now: new Date("2026-12-21T00:00:00Z") })).toEqual({
-      reuse: false,
-      reason: "age",
-    });
+  it("生成から30日を超えても現在の抽出と一致すれば再利用する", () => {
+    expect(
+      decision({
+        envelope: {
+          ...ENVELOPE,
+          generatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      }),
+    ).toEqual({ reuse: true, reason: "fresh" });
   });
 
-  it("30日ちょうどは再利用する", () => {
-    expect(decision({ now: new Date("2026-12-20T00:00:00Z") })).toEqual({
-      reuse: true,
-      reason: "fresh",
-    });
+  it("封筒の抽出取得時刻が現在の抽出と異なるときは再利用しない", () => {
+    expect(
+      decision({ osmExtractAt: "2026-11-21T00:00:00.000Z" }),
+    ).toEqual({ reuse: false, reason: "extract" });
   });
 
   it("入力のダイジェストが違うときは再利用しない", () => {
@@ -224,6 +227,7 @@ describe("resolveStatePaths", () => {
     expect(paths.root).toBe("/work/data/state");
     expect(paths.walkNetwork).toBe("/work/data/state/walk-network.json");
     expect(paths.geocodeIndex).toBe("/work/data/state/geocode-index.json");
+    expect(paths.toilets).toBe("/work/data/state/toilets.json");
     expect(paths.cache).toBe("/work/data/state/cache");
   });
 

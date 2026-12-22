@@ -2,10 +2,8 @@ import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 
-/** 生成物を使い回す上限。OSMの更新を月次で取り込む。 */
+/** OSM抽出などの取得物を再利用する上限。OSMの更新を月次で取り込む。 */
 export const ARTIFACT_MAX_AGE_DAYS = 30;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * 生成物の先頭に置く封筒。生成物の内容そのものではなく、いつ何から作ったかを
@@ -23,7 +21,7 @@ export type ArtifactReuseReason =
   | "missing"
   | "envelope"
   | "version"
-  | "age"
+  | "extract"
   | "inputs";
 
 export interface ArtifactReuseDecision {
@@ -35,7 +33,7 @@ export interface ArtifactReuseInput {
   envelope: ArtifactEnvelope | null;
   version: number;
   inputsDigest: string;
-  now: Date;
+  osmExtractAt: string;
 }
 
 function isNonEmptyString(value: unknown): value is string {
@@ -64,9 +62,8 @@ export function isArtifactEnvelope(value: unknown): value is ArtifactEnvelope {
 }
 
 /**
- * 生成物を使い回すかを決める。条件は4つで、どれか1つでも欠ければ作り直す。
- * 生成日時と入力のダイジェストは片方だけでは足りない。入力が同じでも30日
- * 経てばOSMの更新を取り込み、入力が変われば30日を待たずに作り直す。
+ * 生成物を使い回すかを決める。版・現在の抽出の取得時刻・入力のダイジェストが
+ * すべて一致するときだけ再利用する。生成物の生成時刻は判定に使わない。
  */
 export function artifactReuseDecision(
   input: ArtifactReuseInput,
@@ -81,9 +78,8 @@ export function artifactReuseDecision(
   if (envelope.version !== input.version) {
     return { reuse: false, reason: "version" };
   }
-  const ageMs = input.now.getTime() - Date.parse(envelope.generatedAt);
-  if (ageMs > ARTIFACT_MAX_AGE_DAYS * DAY_MS) {
-    return { reuse: false, reason: "age" };
+  if (envelope.osmExtractAt !== input.osmExtractAt) {
+    return { reuse: false, reason: "extract" };
   }
   if (envelope.inputsDigest !== input.inputsDigest) {
     return { reuse: false, reason: "inputs" };
@@ -229,6 +225,7 @@ export interface StatePaths {
   root: string;
   walkNetwork: string;
   geocodeIndex: string;
+  toilets: string;
   cache: string;
 }
 
@@ -252,6 +249,7 @@ export function resolveStatePaths(options: {
     root,
     walkNetwork: join(root, "walk-network.json"),
     geocodeIndex: join(root, "geocode-index.json"),
+    toilets: join(root, "toilets.json"),
     cache: join(root, "cache"),
   };
 }

@@ -1,11 +1,9 @@
 import { Suspense } from "react";
-import type { Metadata } from "next";
 import AuthRoutePage from "@/components/auth/AuthRoutePage";
+import { createNoIndexMetadata } from "@/lib/site/site-metadata";
 import RubyText from "@/lib/ruby/RubyText";
 
-export const metadata: Metadata = {
-  title: "ログイン | 風ぐるま",
-};
+export const metadata = createNoIndexMetadata("ログイン | 風ぐるま");
 
 export default function LoginPage() {
   return (

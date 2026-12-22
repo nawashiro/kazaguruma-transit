@@ -1,6 +1,11 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isDeepStrictEqual } from "node:util";
+import {
+  createNoIndexMetadata,
+  createPageMetadata,
+} from "@/lib/site/site-metadata";
 import PageHeader from "@/components/layouts/PageHeader";
 import LocationCategoryNavigation from "@/components/features/LocationCategoryNavigation";
 import LocationSortControls from "@/components/features/LocationSortControls";
@@ -418,6 +423,38 @@ function DataProviderCard() {
       </p>
     </RubyText></Card>
   );
+}
+
+export async function generateMetadata({
+  params,
+}: CategoryPageProps): Promise<Metadata> {
+  const { "category-id": encodedCategoryId } = await params;
+  const categoryId = decodeCategoryId(encodedCategoryId);
+  const path = `/locations/${encodeURIComponent(categoryId)}`;
+
+  let data: LocationPageDataResult;
+  try {
+    data = await loadLocationPageData();
+  } catch {
+    return createNoIndexMetadata("場所データを表示できません - 風ぐるま");
+  }
+
+  if (!isSuccessfulLocationData(data)) {
+    return createNoIndexMetadata("場所データを表示できません - 風ぐるま");
+  }
+
+  const category = data.categories.find(
+    (candidate) => candidate.categoryId === categoryId,
+  );
+  if (!category) {
+    return createNoIndexMetadata("場所が見つかりません - 風ぐるま");
+  }
+
+  return createPageMetadata({
+    path,
+    title: `${category.category}の場所（${category.locations.length}件） - 風ぐるま`,
+    description: `千代田区の${category.category}の一覧です。全${category.locations.length}件の場所を風ぐるまで探せます。`,
+  });
 }
 
 export default async function CategoryPage({

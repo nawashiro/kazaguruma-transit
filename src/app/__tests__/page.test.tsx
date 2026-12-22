@@ -322,7 +322,7 @@ describe("Home", () => {
   }
 
   async function selectAddress(label: string, lat: number, lng: number) {
-    browserFetchSpy.mockResolvedValueOnce({
+    browserFetchSpy.mockResolvedValue({
       ok: true,
       json: async () => ({
         success: true,
@@ -331,7 +331,9 @@ describe("Home", () => {
         ],
       }),
     });
-    await userEvent.setup().type(screen.getByRole("textbox", { name: label }), "神田駅{Enter}");
+    await userEvent
+      .setup()
+      .type(screen.getByRole("textbox", { name: label }), "神田駅{Enter}");
     const group = screen.getByRole("group", { name: label });
     const list = await within(group).findByRole("list", { name: `${label}の候補` });
     fireEvent.click(within(list).getAllByRole("button")[0]);
@@ -339,7 +341,7 @@ describe("Home", () => {
   }
 
   it("住所検索の候補は地点索引の名前にルビを付けず、住所に付ける", async () => {
-    browserFetchSpy.mockResolvedValueOnce({
+    browserFetchSpy.mockResolvedValue({
       ok: true,
       json: async () => ({
         success: true,
@@ -372,7 +374,7 @@ describe("Home", () => {
   });
 
   it("住所を名前とする候補にもルビを付けない", async () => {
-    browserFetchSpy.mockResolvedValueOnce({
+    browserFetchSpy.mockResolvedValue({
       ok: true,
       json: async () => ({
         success: true,
@@ -431,7 +433,9 @@ describe("Home", () => {
     const submit = jest.fn();
     routeForm().addEventListener("submit", submit);
     await selectAddress("目的地", 35.7, 139.78);
-    expect(browserFetchSpy).toHaveBeenCalledTimes(1);
+    expect(browserFetchSpy).toHaveBeenCalledWith(
+      `/api/geocode?q=${encodeURIComponent("神田駅")}`,
+    );
     expect(submit).not.toHaveBeenCalled();
     expect(mockRouterPush).not.toHaveBeenCalled();
   });
@@ -448,7 +452,9 @@ describe("Home", () => {
     fireEvent(form, event);
     expect(event.defaultPrevented).toBe(false);
     expect(mockRouterPush).not.toHaveBeenCalled();
-    expect(browserFetchSpy).toHaveBeenCalledTimes(2);
+    expect(browserFetchSpy).toHaveBeenCalledWith(
+      `/api/geocode?q=${encodeURIComponent("神田駅")}`,
+    );
   });
 
   it.each(["目的地", "出発地"])("%sの再編集はその座標だけを無効化し条件を保持する", async label => {

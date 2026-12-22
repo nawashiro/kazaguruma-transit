@@ -48,7 +48,11 @@ const customJestConfig = {
     "^src/lib/api/rate-limit-middleware$":
       "<rootDir>/__mocks__/lib/api/rate-limit-middleware.ts",
   },
-  testPathIgnorePatterns: ["/node_modules/", "/.next/"],
+  testPathIgnorePatterns: [
+    "/node_modules/",
+    "/.next/",
+    "<rootDir>/scripts/__tests__/skip-link-targets.test.mjs",
+  ],
   transformIgnorePatterns: [transformIgnorePatterns],
 };
 

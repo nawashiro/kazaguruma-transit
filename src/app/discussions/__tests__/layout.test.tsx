@@ -4,6 +4,7 @@ import "@testing-library/jest-dom";
 import type { DiscussionManagementModel } from "@/components/discussion/DiscussionManagementProvider";
 import DiscussionsLayout from "../layout";
 import DiscussionsPage from "../page";
+import { metadata as discussionsMetadata } from "../layout";
 
 const mockUseDiscussionManagement = jest.fn<DiscussionManagementModel, []>();
 function mockDiscussionManagementProvider({
@@ -104,5 +105,12 @@ describe("/discussions route composition", () => {
     expect(
       screen.getByRole("link", { name: "新しい会話を作成" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("意見交換のmetadata", () => {
+  it("検索結果に出さない", () => {
+    expect(discussionsMetadata.robots).toEqual({ index: false });
+    expect(discussionsMetadata.alternates).toBeUndefined();
   });
 });

@@ -24,7 +24,7 @@
     "prebuild": "APP_CONFIG_ENV=${APP_CONFIG_ENV:-production} node scripts/ensure-app-config.mjs && APP_CONFIG_ENV=${APP_CONFIG_ENV:-production} tsx scripts/generate-location-artifact.ts && tsx scripts/generate-ruby-readings.ts && tsx scripts/prepare-print-fonts.ts",
     "build": "prisma generate && next build",
     "prestart": "node scripts/ensure-app-config.mjs",
-    "start": "prisma generate && npm run import-gtfs && npm run prepare-data && npm run readings:check && next start",
+    "start": "prisma generate && npm run import-gtfs && npm run readings:check && tsx scripts/start-server.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit --incremental false",
     "pretest": "node scripts/ensure-app-config.mjs && DATA_STATE_DIR=.jest/state npx tsx scripts/prepare-data.ts && DATA_STATE_DIR=.jest/state npx tsx scripts/prepare-print-fonts.ts",

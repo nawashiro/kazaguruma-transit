@@ -33,7 +33,7 @@ import {
   readIsjBlocksFromZip,
   type IsjParseResult,
 } from "./lib/isj-blocks";
-import { extractOsmFeatures, type OSMNamedFeature } from "./lib/osm-extract";
+import { extractOsmFeatures } from "./lib/osm-extract";
 import { readOsmPbf } from "./lib/osm-pbf";
 
 export const ISJ_URI =
@@ -140,7 +140,11 @@ export async function updateGeocodeIndex(
 
   const written = await writeIfChanged(
     index,
-    { version: GEOCODE_INDEX_VERSION, inputsDigest: envelope.inputsDigest, now },
+    {
+      version: GEOCODE_INDEX_VERSION,
+      inputsDigest: envelope.inputsDigest,
+      osmExtractAt: envelope.osmExtractAt,
+    },
     options.readExistingIndex,
     options.writeIndex,
     options.report,
@@ -166,7 +170,7 @@ export async function updateGeocodeIndex(
  */
 export async function writeIfChanged(
   index: GeocodeIndex,
-  reuse: { version: number; inputsDigest: string; now: Date },
+  reuse: { version: number; inputsDigest: string; osmExtractAt: string },
   readExistingIndex: () => Promise<unknown | null>,
   writeIndex: (index: GeocodeIndex) => Promise<void>,
   report: (message: string) => void,
@@ -179,7 +183,7 @@ export async function writeIfChanged(
         envelope: parsed,
         version: reuse.version,
         inputsDigest: reuse.inputsDigest,
-        now: reuse.now,
+        osmExtractAt: reuse.osmExtractAt,
       });
       if (decision.reuse && indexDigest(parsed) === indexDigest(index)) {
         report("索引に変更はありません");
@@ -202,21 +206,23 @@ export interface EnsureOsmPbfResult {
 }
 
 /**
- * 133MBの抽出は毎回取得するには重い。取得物の鮮度だけを理由に生成物を捨てない
- * ため、再利用の期間は生成物と同じ30日にそろえる。
+ * 133MBの抽出は毎回取得するには重い。取得から30日以内なら再利用し、
+ * 生成物を作り直す必要があっても取り直さない。
  */
 export async function ensureOsmPbf(
   targetPath: string,
   options: {
     now: () => Date;
-    fetch: (uri: string) => Promise<Response>;
+    fetch?: (uri: string) => Promise<Response>;
     report: (message: string) => void;
   } = {
     now: () => new Date(),
-    fetch: (uri) => fetch(uri, { headers: { "User-Agent": USER_AGENT } }),
     report: (message) => process.stderr.write(`${message}\n`),
   },
 ): Promise<EnsureOsmPbfResult> {
+  const fetchOsm =
+    options.fetch ??
+    ((uri: string) => fetch(uri, { headers: { "User-Agent": USER_AGENT } }));
   const existing = await stat(targetPath).catch(() => null);
   if (existing !== null) {
     const ageMs = options.now().getTime() - existing.mtimeMs;
@@ -231,7 +237,7 @@ export async function ensureOsmPbf(
   }
 
   options.report(`OSM抽出を取得しています: ${OSM_URI}`);
-  const response = await options.fetch(OSM_URI);
+  const response = await fetchOsm(OSM_URI);
   if (!response.ok || response.body === null) {
     throw new Error(
       `OSM抽出の取得に失敗しました: ${OSM_URI} (${response.status})`,

@@ -16,14 +16,26 @@ async function waitFor(predicate: () => boolean): Promise<void> {
   }
 }
 
-it.each(["dev", "start"])("%s runs GTFS import, data preparation, then the server", async (command) => {
-  expect(scripts[command]).toContain("npm run prepare-data");
-  expect(scripts[command].indexOf("npm run import-gtfs")).toBeLessThan(
-    scripts[command].indexOf("npm run prepare-data"),
+it("dev runs GTFS import, data preparation, then the dev server", () => {
+  expect(scripts.dev).toContain("npm run prepare-data");
+  expect(scripts.dev.indexOf("npm run import-gtfs")).toBeLessThan(
+    scripts.dev.indexOf("npm run prepare-data"),
   );
-  expect(scripts[command].indexOf("npm run prepare-data")).toBeLessThan(
-    scripts[command].indexOf("next "),
+  expect(scripts.dev.indexOf("npm run prepare-data")).toBeLessThan(
+    scripts.dev.indexOf("next "),
   );
+});
+
+it("start runs GTFS import and the readings check, then delegates preparation and serving to the server wrapper", () => {
+  expect(scripts.start).toContain("tsx scripts/start-server.ts");
+  expect(scripts.start.indexOf("npm run import-gtfs")).toBeLessThan(
+    scripts.start.indexOf("npm run readings:check"),
+  );
+  expect(scripts.start.indexOf("npm run readings:check")).toBeLessThan(
+    scripts.start.indexOf("tsx scripts/start-server.ts"),
+  );
+  expect(scripts.start).not.toContain("npm run prepare-data");
+  expect(scripts.start).not.toContain("next start");
 });
 
 it.each(["dev", "start"])("%s waits for rebuild and refuses to serve after failure", async (command) => {
@@ -41,6 +53,7 @@ it.each(["dev", "start"])("%s waits for rebuild and refuses to serve after failu
       const event = ${JSON.stringify(name)} + ':' + args.join(' ');
       fs.appendFileSync(${JSON.stringify(events)}, event + '\\n');
       if (${JSON.stringify(name)} === 'tsx') {
+        if (args[0] === 'scripts/start-server.ts') process.exit(0);
         if (args[0] !== 'scripts/import-gtfs.ts' && args[0] !== 'scripts/prepare-data.ts' && args[0] !== 'scripts/check-ruby-coverage.ts') process.exit(9);
         if (args[0] === 'scripts/prepare-data.ts' || args[0] === 'scripts/check-ruby-coverage.ts') process.exit(0);
         const timer = setInterval(() => {
@@ -72,11 +85,13 @@ it.each(["dev", "start"])("%s waits for rebuild and refuses to serve after failu
         const recorded = readFileSync(events, "utf8");
         if (status === 0) {
           expect({exitStatus, output: output.join("")}).toEqual({exitStatus: 0, output: expect.any(String)});
-          expect(recorded.indexOf("tsx:scripts/prepare-data.ts")).toBeGreaterThan(recorded.indexOf("rebuild:0"));
-          expect(recorded.indexOf("next:")).toBeGreaterThan(recorded.indexOf("tsx:scripts/prepare-data.ts"));
-          if (command === "start") {
-            expect(recorded.indexOf("tsx:scripts/check-ruby-coverage.ts")).toBeGreaterThan(recorded.indexOf("tsx:scripts/prepare-data.ts"));
-            expect(recorded.indexOf("next:")).toBeGreaterThan(recorded.indexOf("tsx:scripts/check-ruby-coverage.ts"));
+          if (command === "dev") {
+            expect(recorded.indexOf("tsx:scripts/prepare-data.ts")).toBeGreaterThan(recorded.indexOf("rebuild:0"));
+            expect(recorded.indexOf("next:")).toBeGreaterThan(recorded.indexOf("tsx:scripts/prepare-data.ts"));
+          } else {
+            expect(recorded.indexOf("tsx:scripts/start-server.ts")).toBeGreaterThan(recorded.indexOf("tsx:scripts/check-ruby-coverage.ts"));
+            expect(recorded).not.toContain("tsx:scripts/prepare-data.ts");
+            expect(recorded).not.toContain("next:");
           }
         } else {
           expect(exitStatus).not.toBe(0);
@@ -119,6 +134,10 @@ it.each(["dev", "start"])(
         const args = process.argv.slice(2);
         fs.appendFileSync(${JSON.stringify(events)}, ${JSON.stringify(name)} + ':' + args.join(' ') + '\\n');
         if (${JSON.stringify(name)} === 'tsx' && args[0] === 'scripts/prepare-data.ts') {
+          process.stderr.write('OSM抽出の取得に失敗しました (503): https://osm.download.movisda.io/admin/JP-13-latest.osm.pbf\\n');
+          process.exit(1);
+        }
+        if (${JSON.stringify(name)} === 'tsx' && args[0] === 'scripts/start-server.ts') {
           process.stderr.write('OSM抽出の取得に失敗しました (503): https://osm.download.movisda.io/admin/JP-13-latest.osm.pbf\\n');
           process.exit(1);
         }

@@ -14,6 +14,7 @@ import {
   type ArtifactEnvelope,
 } from "./lib/artifact-state";
 import {
+  ensureOsmPbf,
   LOCATION_ARTIFACT_PATH,
   runGeocodeIndexUpdate,
   type GeocodeIndexRunResult,
@@ -45,7 +46,7 @@ export interface PrepareDataResult {
 
 export interface PrepareDataOptions {
   projectRoot: string;
-  /** 条件を満たしていても両方を作り直す。 */
+  /** 条件を満たしていてもすべてを作り直す。 */
   force?: boolean;
   now?: () => Date;
   report?: (message: string) => void;
@@ -53,6 +54,8 @@ export interface PrepareDataOptions {
   env?: Record<string, string | undefined>;
   /** 取得物。省略時は`data/state/cache`から取る。 */
   osmPbf?: { path: string; osmExtractAt: Date };
+  /** OSM抽出の取得に使うfetch。省略時は環境のfetchを使う。 */
+  fetch?: (uri: string) => Promise<Response>;
   readIsj?: () => Promise<IsjParseResult>;
   townGeoJson?: () => Promise<unknown>;
   openOsm?: () => Promise<AsyncIterable<unknown[]>>;
@@ -110,9 +113,10 @@ async function readPlaces(
 }
 
 /**
- * 索引と徒歩ネットワークを、再利用の条件に従って順に用意する。索引を先に
- * 作り、徒歩ネットワークが索引の町字ポリゴンを読む順序を守る。停留所と
- * 場所artifactは一度だけ読み、両方のダイジェストに同じ値を使う。
+ * OSM抽出の取得時刻を先に確定し、索引・徒歩ネットワーク・トイレ情報を
+ * 再利用の条件に従って順に用意する。索引を先に作り、徒歩ネットワークが
+ * 索引の町字ポリゴンを読む順序を守る。停留所と場所artifactは一度だけ読み、
+ * 各ダイジェストに同じ値を使う。
  */
 export async function prepareData(
   options: PrepareDataOptions,
@@ -125,6 +129,15 @@ export async function prepareData(
     env: options.env ?? process.env,
   });
   await mkdir(paths.cache, { recursive: true });
+
+  const osm =
+    options.osmPbf ??
+    (await ensureOsmPbf(paths.cache + "/JP-13-latest.osm.pbf", {
+      now,
+      fetch: options.fetch,
+      report,
+    }));
+  const osmExtractAt = osm.osmExtractAt.toISOString();
 
   const stops = await (options.loadStops ?? loadStopsFromDatabase)();
   const digest = inputsDigest({
@@ -145,19 +158,19 @@ export async function prepareData(
     envelope: indexEnvelope,
     version: GEOCODE_INDEX_VERSION,
     inputsDigest: digest,
-    now: now(),
+    osmExtractAt,
   });
   const walkDecision = artifactReuseDecision({
     envelope: walkEnvelope,
     version: WALK_NETWORK_VERSION,
     inputsDigest: digest,
-    now: now(),
+    osmExtractAt,
   });
   const toiletDecision = artifactReuseDecision({
     envelope: toiletEnvelope,
     version: TOILET_ARTIFACT_VERSION,
     inputsDigest: digest,
-    now: now(),
+    osmExtractAt,
   });
 
   let index: GeocodeIndexRunResult | null = null;
@@ -172,7 +185,7 @@ export async function prepareData(
       env: options.env,
       now,
       report,
-      osmPbf: options.osmPbf,
+      osmPbf: osm,
       readIsj: options.readIsj,
       townGeoJson: options.townGeoJson,
       openOsm: options.openOsm,
@@ -203,7 +216,7 @@ export async function prepareData(
       env: options.env,
       now,
       report,
-      osmPbf: options.osmPbf,
+      osmPbf: osm,
       openOsm: options.openOsm,
       readBoundary: options.readBoundary,
       dem: options.dem,
@@ -243,7 +256,7 @@ export async function prepareData(
       env: options.env,
       now,
       report,
-      osmPbf: options.osmPbf,
+      osmPbf: osm,
       openOsm: options.openOsm,
       readBoundary: options.readBoundary,
       loadStops: async () =>

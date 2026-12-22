@@ -2,6 +2,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import { GEOCODE_INDEX_VERSION } from "../src/lib/location/geocode-index";
+import { TOILET_ARTIFACT_VERSION } from "../src/lib/location/toilet-artifact";
 import { WALK_NETWORK_VERSION } from "../src/lib/transit/walk-network";
 import type { TownBoundary } from "./lib/osm-extract";
 import type { IsjParseResult } from "./lib/isj-blocks";
@@ -24,15 +25,21 @@ import {
   type WalkNetworkRunResult,
   type WalkStop,
 } from "./update-walk-network";
+import {
+  runToiletUpdate,
+  type ToiletRunResult,
+} from "./update-toilets";
 
 export type PrepareOutcome = "generated" | "reused";
 
 export interface PrepareDataResult {
   geocodeIndex: PrepareOutcome;
   walkNetwork: PrepareOutcome;
+  toilets: PrepareOutcome;
   written: {
     geocodeIndex: boolean;
     walkNetwork: boolean;
+    toilets: boolean;
   };
 }
 
@@ -129,9 +136,10 @@ export async function prepareData(
     places: await readPlaces(options),
   });
 
-  const [indexEnvelope, walkEnvelope] = await Promise.all([
+  const [indexEnvelope, walkEnvelope, toiletEnvelope] = await Promise.all([
     readEnvelope(paths.geocodeIndex),
     readEnvelope(paths.walkNetwork),
+    readEnvelope(paths.toilets),
   ]);
   const indexDecision = artifactReuseDecision({
     envelope: indexEnvelope,
@@ -142,6 +150,12 @@ export async function prepareData(
   const walkDecision = artifactReuseDecision({
     envelope: walkEnvelope,
     version: WALK_NETWORK_VERSION,
+    inputsDigest: digest,
+    now: now(),
+  });
+  const toiletDecision = artifactReuseDecision({
+    envelope: toiletEnvelope,
+    version: TOILET_ARTIFACT_VERSION,
     inputsDigest: digest,
     now: now(),
   });
@@ -217,12 +231,53 @@ export async function prepareData(
     report(`徒歩ネットワークを使い回します（${walkDecision.reason}）`);
   }
 
+  let toilets: ToiletRunResult | null = null;
+  if (options.force === true || !toiletDecision.reuse) {
+    report(
+      options.force === true
+        ? "トイレ情報を作り直します（--force）"
+        : `トイレ情報を作り直します（${toiletDecision.reason}）`,
+    );
+    toilets = await runToiletUpdate({
+      projectRoot: options.projectRoot,
+      env: options.env,
+      now,
+      report,
+      osmPbf: options.osmPbf,
+      openOsm: options.openOsm,
+      readBoundary: options.readBoundary,
+      loadStops: async () =>
+        stops.map(
+          (stop): WalkStop => ({
+            id: stop.id,
+            name: stop.name,
+            lat: stop.lat,
+            lng: stop.lng,
+          }),
+        ),
+      readLocationArtifact:
+        options.readLocationArtifact ??
+        (async () =>
+          JSON.parse(
+            await readFile(
+              resolve(options.projectRoot, LOCATION_ARTIFACT_PATH),
+              "utf8",
+            ),
+          ) as unknown),
+      readExisting: async () => null,
+    });
+  } else {
+    report(`トイレ情報を使い回します（${toiletDecision.reason}）`);
+  }
+
   return {
     geocodeIndex: index === null ? "reused" : "generated",
     walkNetwork: walk === null ? "reused" : "generated",
+    toilets: toilets === null ? "reused" : "generated",
     written: {
       geocodeIndex: index?.written ?? false,
       walkNetwork: walk?.written ?? false,
+      toilets: toilets?.written ?? false,
     },
   };
 }

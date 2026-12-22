@@ -24,7 +24,7 @@ const DESCRIPTIONS: Record<WheelchairState, string> = {
   情報なし: "追加してください。",
 };
 
-function referenceUrlFor(osmElement: OsmElementRef | undefined): string {
+export function wheelchairReferenceUrl(osmElement: OsmElementRef | undefined): string {
   if (osmElement === undefined) {
     return "https://www.openstreetmap.org/";
   }
@@ -37,7 +37,7 @@ function referenceUrlFor(osmElement: OsmElementRef | undefined): string {
   return `https://www.openstreetmap.org/relation/${osmElement.id}`;
 }
 
-function isWheelMapTarget(osmElement: OsmElementRef | undefined): boolean {
+export function isWheelMapElement(osmElement: OsmElementRef | undefined): boolean {
   return osmElement?.type === "node" || osmElement?.type === "way";
 }
 
@@ -58,9 +58,9 @@ export function getWheelchairStatus(
           : "情報なし";
 
   const isKnown = state !== "情報なし";
-  const useWheelMap = isWheelMapTarget(osmElement);
+  const useWheelMap = isWheelMapElement(osmElement);
 
-  const referenceUrl = referenceUrlFor(osmElement);
+  const referenceUrl = wheelchairReferenceUrl(osmElement);
 
   const linkLabelMain = isKnown ? "編集する" : "追加する";
   const linkLabelSub = useWheelMap

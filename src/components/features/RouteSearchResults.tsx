@@ -3,15 +3,29 @@ import DirectWalkNotice from "./DirectWalkNotice";
 import RouteResultCommunity from "./RouteResultCommunity";
 import DestinationFacilitySection from "./DestinationFacilitySection";
 import OsmDestinationSection from "./OsmDestinationSection";
+import { RouteNearbyToiletSection } from "./RouteNearbyToiletSection";
 import { generateGoogleMapDirectionLink } from "@/utils/maps";
 import type { RouteSearchResult } from "@/lib/transit/search-routes";
 import RubyText from "@/lib/ruby/RubyText";
+import type { RouteNearbyToilets } from "@/lib/location/nearby-toilets";
+import { buildRouteToiletDirectory } from "@/lib/location/route-toilet-groups";
 
 interface RouteSearchResultsProps {
   result: Exclude<RouteSearchResult, { status: "limited" }>;
+  nearbyToilets?: RouteNearbyToilets;
 }
 
-export default function RouteSearchResults({ result }: RouteSearchResultsProps) {
+export default function RouteSearchResults({ result, nearbyToilets }: RouteSearchResultsProps) {
+  const toiletDirectory =
+    result.status === "success"
+      ? buildRouteToiletDirectory(
+          result.routeInfo,
+          result.query.origin,
+          result.query.destination,
+          nearbyToilets,
+        )
+      : undefined;
+
   return (
     <div className="flex min-w-0 flex-col gap-4 text-base break-words">
       {result.status === "error" ? (
@@ -53,7 +67,9 @@ export default function RouteSearchResults({ result }: RouteSearchResultsProps) 
           blockedBy={result.routeInfo.blockedBy}
           originPlace={result.routeInfo.originPlace}
           destinationPlace={result.routeInfo.destinationPlace}
+          toiletDirectory={toiletDirectory}
         />
+        <RouteNearbyToiletSection groups={toiletDirectory?.groups ?? []} />
         <RouteResultCommunity routeInfo={result.routeInfo} query={result.query}>
           {result.facility !== undefined && (
             <DestinationFacilitySection facility={result.facility} />

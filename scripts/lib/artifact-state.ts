@@ -229,6 +229,7 @@ export interface StatePaths {
   root: string;
   walkNetwork: string;
   geocodeIndex: string;
+  toilets: string;
   cache: string;
 }
 
@@ -252,6 +253,7 @@ export function resolveStatePaths(options: {
     root,
     walkNetwork: join(root, "walk-network.json"),
     geocodeIndex: join(root, "geocode-index.json"),
+    toilets: join(root, "toilets.json"),
     cache: join(root, "cache"),
   };
 }

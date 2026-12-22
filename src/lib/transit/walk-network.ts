@@ -494,6 +494,8 @@ export interface WalkSearchOptions {
    * してでも階段を避ける。省略時は同じ長さのタイブレークに必要な最小値。
    */
   stepPenaltyKm?: number;
+  /** 階段のエッジを通らない。階段なしの経路が見つからなければ到達できない。 */
+  avoidSteps?: boolean;
 }
 
 export interface WalkSearchResult {
@@ -567,6 +569,9 @@ function relaxFromSources(
       continue;
     }
     for (let edge = graph.offsets[node]; edge < graph.offsets[node + 1]; edge += 1) {
+      if (options.avoidSteps === true && graph.steps[edge] === 1) {
+        continue;
+      }
       const target = graph.targets[edge];
       const nextDistance = distances[node] + graph.weights[edge];
       const nextCost =

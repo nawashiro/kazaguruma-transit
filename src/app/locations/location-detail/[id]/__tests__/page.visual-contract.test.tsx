@@ -39,6 +39,10 @@ jest.mock("@/lib/location/location-access", () => ({
   loadLocationAccess: jest.fn().mockResolvedValue(null),
 }));
 
+jest.mock("@/lib/location/nearby-toilets", () => ({
+  resolveNearbyToilets: jest.fn().mockResolvedValue([]),
+}));
+
 type LocationDetailPage = (props: {
   params: Promise<{ id: string }>;
 }) => ReactNode | Promise<ReactNode>;
@@ -506,5 +510,44 @@ describe("location detail hours visual contract", () => {
     times.forEach((time) => {
       expect(time).toHaveAttribute("dateTime");
     });
+  });
+});
+
+describe("location detail nearby toilets", () => {
+  it("近くのトイレの見出しと編集リンクを既存の表示契約に揃える", async () => {
+    const { resolveNearbyToilets } = jest.requireMock(
+      "@/lib/location/nearby-toilets",
+    ) as { resolveNearbyToilets: jest.Mock };
+    resolveNearbyToilets.mockResolvedValue([
+      {
+        element: { type: "node", id: 300 },
+        lat: 35.694,
+        lng: 139.768,
+        distanceMeters: 120,
+        wheelchair: "yes",
+        accessCustomers: false,
+        fee: false,
+        hasSteps: false,
+        hasSteepSlope: false,
+      },
+    ]);
+
+    await renderDetailRoute();
+
+    const heading = screen.getByRole("heading", { level: 2, name: "近くのトイレ" });
+    expect(heading).toHaveClass("text-xl");
+    expect(heading).toHaveClass("font-bold");
+    const list = screen.getByRole("list", { name: "近くのトイレ" });
+    expect(list).toHaveClass("text-base");
+    const editLink = within(list).getByRole("link", {
+      name: /車いす情報を編集する（WheelMapを開きます）/,
+    });
+    expect(editLink).toHaveClass("link", "text-base");
+    expect(editLink).not.toHaveClass("btn", "min-h-[44px]");
+    expect(editLink).toHaveAttribute("target", "_blank");
+    expect(
+      within(list).getByRole("link", { name: /Googleマップ/ }),
+    ).toHaveClass("link", "text-base");
+    resolveNearbyToilets.mockResolvedValue([]);
   });
 });

@@ -39,6 +39,10 @@ jest.mock("@/lib/location/location-access", () => ({
   loadLocationAccess: jest.fn(),
 }));
 
+jest.mock("@/lib/location/nearby-toilets", () => ({
+  resolveNearbyToilets: jest.fn(),
+}));
+
 type LoadLocationPageDataMock = jest.Mock<
   Promise<LocationPageDataResult>,
   []
@@ -65,6 +69,9 @@ const locationDetailResolverMock = jest.requireMock(
 const mockLoadLocationAccess = jest.requireMock(
   "@/lib/location/location-access",
 ).loadLocationAccess as jest.Mock;
+const mockResolveNearbyToilets = jest.requireMock(
+  "@/lib/location/nearby-toilets",
+).resolveNearbyToilets as jest.Mock;
 const mockLoadLocationPageData = locationPageDataMock.loadLocationPageData;
 const mockResolveLocationDetail = locationDetailResolverMock.resolveLocationDetail;
 
@@ -512,6 +519,8 @@ beforeEach(() => {
   mockResolveLocationDetail.mockReset();
   mockLoadLocationAccess.mockReset();
   mockLoadLocationAccess.mockResolvedValue(null);
+  mockResolveNearbyToilets.mockReset();
+  mockResolveNearbyToilets.mockResolvedValue([]);
   mockNotFound.mockClear();
   mockRedirect.mockClear();
 });
@@ -1504,3 +1513,66 @@ describe("location opening hours", () => {
   });
 
 
+
+const nearbyToilet = {
+  element: { type: "node" as const, id: 300 },
+  lat: 35.6941,
+  lng: 139.7521,
+  distanceMeters: 120,
+  wheelchair: "yes" as const,
+  accessCustomers: true,
+  fee: true,
+  hasSteps: true,
+  hasSteepSlope: false,
+};
+
+describe("/locations/location-detail/[id] の近くのトイレ", () => {
+  it("最寄りのバス停の後、ここへ行くの前に近くのトイレの節を置く", async () => {
+    mockLoadLocationAccess.mockResolvedValue(accessToStop);
+    mockResolveNearbyToilets.mockResolvedValue([nearbyToilet]);
+
+    await renderLocationDetailPage(completeLocation);
+
+    const stopSection = getSectionByHeading("最寄りのバス停");
+    const toiletSection = getSectionByHeading("近くのトイレ");
+    const destinationLink = screen.getByRole("link", { name: "ここへ行く" });
+
+    expect(
+      stopSection.compareDocumentPosition(toiletSection) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      toiletSection.compareDocumentPosition(destinationLink) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByText("120m")).toBeInTheDocument();
+    expect(screen.getByText("車いす対応").closest(".badge")).toHaveClass("badge-success");
+    expect(mockResolveNearbyToilets).toHaveBeenCalledWith({
+      lat: completeLocation.lat,
+      lng: completeLocation.lng,
+    });
+  });
+
+  it("300m以内にトイレがないときは見出しを含む節を表示しない", async () => {
+    mockLoadLocationAccess.mockResolvedValue(accessToStop);
+    mockResolveNearbyToilets.mockResolvedValue([]);
+
+    await renderLocationDetailPage(completeLocation);
+
+    expect(screen.queryByRole("heading", { name: "近くのトイレ" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "最寄りのバス停" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ここへ行く" })).toBeInTheDocument();
+  });
+
+  it("トイレを解決できない状態でも基本情報と車いす情報と最寄りのバス停を表示する", async () => {
+    mockLoadLocationAccess.mockResolvedValue(accessToStop);
+    mockResolveNearbyToilets.mockResolvedValue([]);
+
+    await renderLocationDetailPage(completeLocation);
+
+    expect(getSectionByHeading("基本情報")).toBeInTheDocument();
+    expect(getSectionByHeading("車いす情報")).toBeInTheDocument();
+    expect(getSectionByHeading("最寄りのバス停")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "近くのトイレ" })).toBeNull();
+  });
+});

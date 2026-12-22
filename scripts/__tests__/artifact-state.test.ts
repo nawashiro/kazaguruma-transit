@@ -224,6 +224,7 @@ describe("resolveStatePaths", () => {
     expect(paths.root).toBe("/work/data/state");
     expect(paths.walkNetwork).toBe("/work/data/state/walk-network.json");
     expect(paths.geocodeIndex).toBe("/work/data/state/geocode-index.json");
+    expect(paths.toilets).toBe("/work/data/state/toilets.json");
     expect(paths.cache).toBe("/work/data/state/cache");
   });
 

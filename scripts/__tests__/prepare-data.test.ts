@@ -1,6 +1,6 @@
 /** @jest-environment node */
 
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -32,6 +32,13 @@ const OSM_ITEMS = [
   { type: "node", id: 1, lat: 35.675, lon: 139.752 },
   { type: "node", id: 2, lat: 35.6752, lon: 139.752 },
   { type: "way", id: 10, refs: [1, 2], tags: { highway: "footway" } },
+  {
+    type: "node",
+    id: 3,
+    lat: 35.6751,
+    lon: 139.7521,
+    tags: { amenity: "toilets", wheelchair: "yes" },
+  },
 ];
 
 const ARTIFACT = {
@@ -98,7 +105,7 @@ function options(root: string, overrides: Record<string, unknown> = {}) {
 }
 
 describe("prepareData", () => {
-  it("生成物が無ければ索引と徒歩ネットワークを作る", async () => {
+  it("生成物が無ければ索引と徒歩ネットワークとトイレ情報を作る", async () => {
     const root = prepareProjectRoot();
     try {
       const { value, events } = options(root);
@@ -107,8 +114,11 @@ describe("prepareData", () => {
 
       expect(result.geocodeIndex).toBe("generated");
       expect(result.walkNetwork).toBe("generated");
+      expect(result.toilets).toBe("generated");
       expect(events.join("\n")).toMatch(/索引/);
       expect(events.join("\n")).toMatch(/徒歩ネットワーク/);
+      expect(events.join("\n")).toMatch(/トイレ/);
+      expect(existsSync(join(root, "data", "state", "toilets.json"))).toBe(true);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -124,6 +134,7 @@ describe("prepareData", () => {
 
       expect(result.geocodeIndex).toBe("reused");
       expect(result.walkNetwork).toBe("reused");
+      expect(result.toilets).toBe("reused");
       expect(second.events.join("\n")).toMatch(/使い回/);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -147,6 +158,7 @@ describe("prepareData", () => {
 
       expect(result.geocodeIndex).toBe("generated");
       expect(result.walkNetwork).toBe("reused");
+      expect(result.toilets).toBe("reused");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -168,6 +180,57 @@ describe("prepareData", () => {
 
       expect(result.geocodeIndex).toBe("generated");
       expect(result.walkNetwork).toBe("generated");
+      expect(result.toilets).toBe("generated");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("トイレ情報だけが古いときはトイレ情報だけを作り直す", async () => {
+    const root = prepareProjectRoot();
+    try {
+      await prepareData(options(root).value);
+      const path = join(root, "data", "state", "toilets.json");
+      const artifact = JSON.parse(readFileSync(path, "utf8")) as { generatedAt: string };
+      artifact.generatedAt = "2026-01-01T00:00:00.000Z";
+      writeFileSync(path, JSON.stringify(artifact));
+
+      const result = await prepareData(options(root).value);
+
+      expect(result.geocodeIndex).toBe("reused");
+      expect(result.walkNetwork).toBe("reused");
+      expect(result.toilets).toBe("generated");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("トイレ情報の版が違うときは作り直す", async () => {
+    const root = prepareProjectRoot();
+    try {
+      await prepareData(options(root).value);
+      const path = join(root, "data", "state", "toilets.json");
+      const artifact = JSON.parse(readFileSync(path, "utf8")) as { version: number };
+      artifact.version += 1;
+      writeFileSync(path, JSON.stringify(artifact));
+
+      const result = await prepareData(options(root).value);
+
+      expect(result.toilets).toBe("generated");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("トイレ情報が壊れているときは作り直す", async () => {
+    const root = prepareProjectRoot();
+    try {
+      await prepareData(options(root).value);
+      writeFileSync(join(root, "data", "state", "toilets.json"), "{");
+
+      const result = await prepareData(options(root).value);
+
+      expect(result.toilets).toBe("generated");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

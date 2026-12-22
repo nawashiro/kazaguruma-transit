@@ -9,6 +9,7 @@ import {
   resolveNearbyToilets,
   type NearbyToilet,
 } from "../nearby-toilets";
+import { isWheelchairAccessibleToilet } from "../toilet-accessibility";
 import type {
   ToiletArtifact,
   ToiletEntry,
@@ -88,6 +89,17 @@ function ids(toilets: NearbyToilet[]): number[] {
 
 beforeEach(() => {
   resetNearbyToiletCache();
+});
+
+describe("トイレの車いす判定", () => {
+  it.each<[ToiletWheelchair, boolean]>([
+    ["yes", true],
+    ["limited", true],
+    ["no", false],
+    [null, false],
+  ])("%sを%sとして扱う", (state, expected) => {
+    expect(isWheelchairAccessibleToilet(state)).toBe(expected);
+  });
 });
 
 describe("徒歩圏内の判定", () => {

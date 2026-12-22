@@ -76,6 +76,18 @@ describe("PDF route input contract", () => {
   });
 });
 
+describe("PDFの要求の形", () => {
+  type HasToiletRequestKey = "toilets" extends keyof GeneratePdfRequest
+    ? true
+    : false;
+
+  it("トイレの情報を要求の項目に足さない", () => {
+    const hasToiletRequestKey: HasToiletRequestKey = false;
+
+    expect(hasToiletRequestKey).toBe(false);
+  });
+});
+
 describe("紙面の表記", () => {
   it("日付を和文で組む", () => {
     expect(formatSheetDate("2026-12-01T08:00")).toBe("2026年12月1日（火）");

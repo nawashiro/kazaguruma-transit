@@ -12,7 +12,7 @@
  * 写し方は共通にする。
  */
 
-import { Bus, MapPin, type IconNode } from "lucide";
+import { Accessibility, Bus, MapPin, Toilet, type IconNode } from "lucide";
 
 export type MapEndpointKind = "stop" | "place";
 
@@ -45,6 +45,35 @@ const MARKER_INK = "#111111";
 
 export function iconFor(kind: MapEndpointKind): IconNode {
   return kind === "stop" ? Bus : MapPin;
+}
+
+export function toiletIconFor(accessible: boolean): IconNode {
+  return accessible ? Accessibility : Toilet;
+}
+
+/**
+ * トイレの記号1つ分のSVG。白地に黒の縁の角丸四角に、便器または車いすの
+ * 絵を置く。経路の地点の丸と形で見分けられるようにする。
+ */
+export function toiletMarkerSvg(
+  center: readonly [number, number],
+  accessible: boolean,
+  size: number,
+  iconSize: number,
+): string {
+  const [x, y] = center;
+  const half = size / 2;
+  const corner = size * 0.18;
+  const strokeWidth = (size * 0.11).toFixed(2);
+  const icon = iconSvg(toiletIconFor(accessible), {
+    size: iconSize,
+    color: MARKER_INK,
+    strokeWidth: 2.4,
+  });
+  return `<g transform="translate(${x.toFixed(2)} ${y.toFixed(2)})">
+    <rect x="${-half}" y="${-half}" width="${size}" height="${size}" rx="${corner.toFixed(2)}" ry="${corner.toFixed(2)}" fill="#ffffff" stroke="${MARKER_INK}" stroke-width="${strokeWidth}"/>
+    ${icon}
+  </g>`;
 }
 
 function escapeAttribute(value: string): string {
@@ -227,6 +256,39 @@ export function drawMarkerGlyph(
     y: options.y,
     size: options.size * 0.62,
     color: isStop ? "#ffffff" : MARKER_INK,
+    strokeWidth: 2.4,
+  });
+}
+
+/**
+ * トイレの記号を紙面の座標に置く。白地に黒の縁の角丸四角に、便器または
+ * 車いすの絵を黒で置く。地図のトイレの記号と同じ形にする。
+ */
+export function drawToiletGlyph(
+  doc: PDFKit.PDFDocument,
+  accessible: boolean,
+  options: { x: number; y: number; size: number },
+): void {
+  const half = options.size / 2;
+  doc.save();
+  doc
+    .roundedRect(
+      options.x - half,
+      options.y - half,
+      options.size,
+      options.size,
+      options.size * 0.18,
+    )
+    .lineWidth(options.size * 0.11)
+    .fillColor("#ffffff")
+    .strokeColor(MARKER_INK)
+    .fillAndStroke();
+  doc.restore();
+  drawIcon(doc, toiletIconFor(accessible), {
+    x: options.x,
+    y: options.y,
+    size: options.size * 0.62,
+    color: MARKER_INK,
     strokeWidth: 2.4,
   });
 }

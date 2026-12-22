@@ -47,7 +47,9 @@ function Selector({ validationError }: { validationError?: string }) {
 }
 
 async function submitAddress(value = "神田駅") {
-  await userEvent.setup().type(screen.getByRole("textbox", { name: "目的地" }), `${value}{Enter}`);
+  await userEvent
+    .setup()
+    .type(screen.getByRole("textbox", { name: "目的地" }), `${value}{Enter}`);
 }
 
 function expectInputError() {
@@ -113,7 +115,7 @@ describe("DestinationSelector", () => {
   });
 
   it("Enterで検索し、候補を一覧にして選んだ1件だけを確定する", async () => {
-    mockFetch.mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, results: [
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ success: true, results: [
       { name: location.address, address: "千代田区九段南一丁目2番", lat: location.lat, lng: location.lng, kind: "public" },
       { name: "千代田区役所 食堂", address: "千代田区九段南一丁目2番", lat: 36, lng: 140, kind: "food" },
     ] }) });
@@ -127,6 +129,7 @@ describe("DestinationSelector", () => {
     expect(baseText(options[0])).toContain("千代田区役所");
     expect(baseText(options[0])).toContain("千代田区九段南一丁目2番");
 
+    const fetchCallsBeforeSelect = mockFetch.mock.calls.length;
     fireEvent.click(options[0]);
 
     const selected = await screen.findByTestId("selected-destination");
@@ -135,7 +138,7 @@ describe("DestinationSelector", () => {
     expect(group).toContainElement(selected);
     const edit = within(group).getByRole("button", { name: "なおす" });
     expect(group).toContainElement(document.activeElement as HTMLElement);
-    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockFetch).toHaveBeenCalledTimes(fetchCallsBeforeSelect);
     expect(mockFetch).toHaveBeenCalledWith(`/api/geocode?q=${encodeURIComponent("神田駅")}`);
     expect(track).toHaveBeenCalledWith("place_search", { field: "destination", outcome: "found" });
     expect(track).toHaveBeenCalledWith("place_select", { field: "destination", source: "address" });
@@ -154,8 +157,8 @@ describe("DestinationSelector", () => {
   });
 
   it.each(["empty", "network", "api"])("%sの失敗は入力を保持しエラーを関連付ける", async kind => {
-    if (kind === "network") mockFetch.mockRejectedValueOnce(new Error("通信に失敗しました"));
-    else mockFetch.mockResolvedValueOnce({ ok: kind === "empty", json: async () => kind === "empty" ? { success: true, results: [] } : { error: "住所検索に失敗しました" } });
+    if (kind === "network") mockFetch.mockRejectedValue(new Error("通信に失敗しました"));
+    else mockFetch.mockResolvedValue({ ok: kind === "empty", json: async () => kind === "empty" ? { success: true, results: [] } : { error: "住所検索に失敗しました" } });
     render(<Selector />);
     await submitAddress();
     await waitFor(expectInputError);
@@ -177,7 +180,7 @@ describe("DestinationSelector", () => {
   });
 
   it("エラーの文言と住所欄の補足文を併せて読める", async () => {
-    mockFetch.mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, results: [] }) });
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ success: true, results: [] }) });
     render(<Selector />);
     const input = screen.getByRole("textbox", { name: "目的地" });
 

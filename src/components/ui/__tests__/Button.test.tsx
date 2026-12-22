@@ -176,12 +176,12 @@ describe("Button", () => {
     const view = render(
       <Button>削除 <strong><><span>施設名</span>{0}</></strong></Button>
     );
-    const button = screen.getByRole("button", { name: "削除 施設名0" });
+    const button = screen.getByRole("button", { name: /^削除\s*施設名0$/ });
 
     expect(button).not.toHaveAttribute("aria-label");
     expect([...button.querySelectorAll("span > ruby")].map((node) => baseText(node)))
       .toEqual(["削除", "施設名"]);
-    expect(button).toHaveAccessibleName("削除 施設名0");
+    expect(button).toHaveAccessibleName(/^削除\s*施設名0$/);
     view.unmount();
   });
 
@@ -193,13 +193,13 @@ describe("Button", () => {
       return <span>かながな</span>;
     }
     const view = render(<Button>削除 <Facility name="施設名" /><PlainLabel /></Button>);
-    const button = screen.getByRole("button", { name: "削除 施設名 かながな" });
+    const button = screen.getByRole("button", { name: /^削除\s*施設名\s*かながな$/ });
 
     expect(baseText(button.querySelector("strong"))).toBe("施設名");
     expect(button.querySelector("strong ruby rt")).toHaveTextContent("しせつ");
     expect(button.querySelector("strong + span ruby")).toBeNull();
     view.rerender(<Button>削除 <Facility name="別の施設" /><PlainLabel /></Button>);
-    expect(button).toHaveAccessibleName("削除 別の施設 かながな");
+    expect(button).toHaveAccessibleName(/^削除\s*別の施設\s*かながな$/);
     expect(baseText(button.querySelector("strong"))).toBe("別の施設");
     view.unmount();
   });

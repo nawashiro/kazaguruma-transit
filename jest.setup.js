@@ -29,20 +29,40 @@ jest.mock("@nostr-dev-kit/ndk", () => {
   };
 });
 
+if (typeof window !== "undefined") {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: jest.fn().mockImplementation((query) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      dispatchEvent: jest.fn(),
+    })),
+  });
+}
+
 // localStorage mock for testing browser storage
 const store = {};
-global.localStorage = {
-  getItem: (key) => (key in store ? store[key] : null),
-  setItem: (key, value) => {
-    store[key] = String(value);
+Object.defineProperty(global, "localStorage", {
+  configurable: true,
+  value: {
+    getItem: (key) => (key in store ? store[key] : null),
+    setItem: (key, value) => {
+      store[key] = String(value);
+    },
+    removeItem: (key) => {
+      delete store[key];
+    },
+    clear: () => {
+      Object.keys(store).forEach((key) => delete store[key]);
+    },
   },
-  removeItem: (key) => {
-    delete store[key];
-  },
-  clear: () => {
-    Object.keys(store).forEach((key) => delete store[key]);
-  },
-};
+});
 
 // TextEncoder/TextDecoder polyfill for crypto libraries
 import { TextEncoder, TextDecoder } from 'util';
@@ -94,17 +114,6 @@ jest.mock("next/server", () => {
     },
   };
 });
-
-// fsモジュールをモック
-jest.mock("fs", () => ({
-  existsSync: jest.fn().mockReturnValue(true),
-  readFileSync: jest.fn().mockReturnValue(
-    JSON.stringify({
-      sqlitePath: ".temp/gtfs/gtfs.db",
-      agencies: [{ agency_key: "test", url: "http://example.com/gtfs.zip" }],
-    })
-  ),
-}));
 
 // loggerの共通モック設定
 jest.mock("@/utils/logger", () => ({

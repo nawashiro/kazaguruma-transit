@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import IntegratedRouteDisplay from "../IntegratedRouteDisplay";
 import { LocationImageFigure } from "../LocationImageFigure";
@@ -628,7 +628,7 @@ describe("IntegratedRouteDisplay", () => {
     );
   });
 
-  it("徒歩リンクと距離の間は余白を空けず、警告の行間は空ける", () => {
+  it("徒歩区間の行と行の間に余白を空ける", () => {
     render(
       <IntegratedRouteDisplay
         originStop={mockOriginStop}
@@ -644,17 +644,12 @@ describe("IntegratedRouteDisplay", () => {
 
     const distanceLine = screen.getByText("537m").closest("p") as HTMLElement;
     const stepsLine = elementWithBaseText(STEPS_DESCRIPTION).closest("p") as HTMLElement;
-    const linkAndDistance = distanceLine.parentElement as HTMLElement;
-    const warningsBlock = linkAndDistance.parentElement as HTMLElement;
+    const block = distanceLine.parentElement as HTMLElement;
 
-    expect(
-      within(linkAndDistance).getByRole("link", { name: /徒歩で移動\(Googleマップ\)/ }),
-    ).toBeInTheDocument();
-    expect(linkAndDistance).toHaveClass("flex-col");
-    expect(linkAndDistance).not.toHaveClass("gap-2");
-    expect(stepsLine.parentElement).toBe(warningsBlock);
+    // リンク、距離の行、階段の行を縦に積み、行の間をgapで空ける。
+    expect(stepsLine.parentElement).toBe(block);
     expect(stepsLine).not.toBe(distanceLine);
-    expect(warningsBlock).toHaveClass("flex-col", "gap-2");
+    expect(block).toHaveClass("flex-col", "gap-2");
   });
 
   it("距離も遠さもない区間では階段の警告だけを1行で出す", () => {

@@ -1,4 +1,4 @@
-import React, { type ReactNode } from "react";
+import React from "react";
 import RubyText from "@/lib/ruby/RubyText";
 
 interface StopTimeDisplayProps {
@@ -13,8 +13,6 @@ interface StopTimeDisplayProps {
   roleLabel?: string;
   /** 主表示をルビ対象にするか。地点索引から得た名前を出す地点行ではfalseにする。 */
   rubyStopName?: boolean;
-  /** 地点名の直後に並べる補足。リンクを含めてもよい。 */
-  trailing?: ReactNode;
 }
 
 const StopTimeDisplay: React.FC<StopTimeDisplayProps> = ({
@@ -25,7 +23,6 @@ const StopTimeDisplay: React.FC<StopTimeDisplayProps> = ({
   address,
   roleLabel,
   rubyStopName = true,
-  trailing,
 }) => {
   const place = (
     <>
@@ -52,7 +49,6 @@ const StopTimeDisplay: React.FC<StopTimeDisplayProps> = ({
         ) : (
           place
         )}
-        {trailing}
       </div>
       <time className="badge badge-md bg-base-200 text-base-content h-auto shrink-0 p-3 text-base" dateTime={dateTime}>{time}</time>
     </div>

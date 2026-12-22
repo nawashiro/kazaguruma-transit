@@ -42,7 +42,7 @@ function ToiletRow({ toilet }: { toilet: NearbyToilet }) {
             </span>
           )}
         </div>
-        <p className="flex flex-wrap items-center gap-x-1 text-base">
+        <p className="flex flex-wrap items-center gap-2 text-base">
           <span className="whitespace-nowrap">
             <RubyText>徒歩</RubyText>
             <WalkDistance walkMeters={toilet.distanceMeters} />

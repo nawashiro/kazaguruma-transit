@@ -56,6 +56,18 @@ export const RUBY_OVERRIDES: RubyReadings = {
   杏雲堂: "きょううんどう",
   錦華公園: "きんかこうえん",
   和泉橋: "いずみばし",
+  於玉湯: [
+    { text: "於", reading: "お" },
+    { text: "玉湯", reading: "たまゆ" },
+  ],
+  遊就館: "ゆうしゅうかん",
+  梅の湯: [
+    { text: "梅", reading: "うめ" },
+    { text: "の" },
+    { text: "湯", reading: "ゆ" },
+  ],
+  出発地点: "しゅっぱつちてん",
+  目的地点: "もくてきちてん",
   低床: "ていしょう",
   町名: "ちょうめい",
   町字: "ちょうじ",
@@ -79,4 +91,182 @@ export const RUBY_OVERRIDES: RubyReadings = {
     { text: "え" },
   ],
   道のり: [{ text: "道", reading: "みち" }, { text: "のり" }],
+  いる点が: [
+    { text: "いる" },
+    { text: "点", reading: "てん" },
+    { text: "が" },
+  ],
+  "件を表示中（全": [
+    { text: "件", reading: "けん" },
+    { text: "を" },
+    { text: "表示中", reading: "ひょうじちゅう" },
+    { text: "（" },
+    { text: "全", reading: "ぜん" },
+  ],
+  "件）": [
+    { text: "件", reading: "けん" },
+    { text: "）" },
+  ],
+  たい旨を: [
+    { text: "たい" },
+    { text: "旨", reading: "むね" },
+    { text: "を" },
+  ],
+  誰でも: "だれでも",
+  誰か: "だれか",
+  は誰: [
+    { text: "は" },
+    { text: "誰", reading: "だれ" },
+  ],
+  "、母が": [
+    { text: "、" },
+    { text: "母", reading: "はは" },
+    { text: "が" },
+  ],
+  別の交通手段: [
+    { text: "別", reading: "べつ" },
+    { text: "の" },
+    { text: "交通手段", reading: "こうつうしゅだん" },
+  ],
+  て区や: [
+    { text: "て" },
+    { text: "区", reading: "く" },
+    { text: "や" },
+  ],
+  "、区の": [
+    { text: "、" },
+    { text: "区", reading: "く" },
+    { text: "の" },
+  ],
+  の道に: [
+    { text: "の" },
+    { text: "道", reading: "みち" },
+    { text: "に" },
+  ],
+  も出ます: [
+    { text: "も" },
+    { text: "出", reading: "で" },
+    { text: "ます" },
+  ],
+  が出ます: [
+    { text: "が" },
+    { text: "出", reading: "で" },
+    { text: "ます" },
+  ],
+  "。月に": [
+    { text: "。" },
+    { text: "月", reading: "つき" },
+    { text: "に" },
+  ],
+  他の: "ほかの",
+  円です: "えんです",
+  の人が: [
+    { text: "の" },
+    { text: "人", reading: "ひと" },
+    { text: "が" },
+  ],
+  の人は: [
+    { text: "の" },
+    { text: "人", reading: "ひと" },
+    { text: "は" },
+  ],
+  方には: "かたには",
+  方は: "かたは",
+  に声を: [
+    { text: "に" },
+    { text: "声", reading: "こえ" },
+    { text: "を" },
+  ],
+  で約: [
+    { text: "で" },
+    { text: "約", reading: "やく" },
+  ],
+  "・約": [
+    { text: "・" },
+    { text: "約", reading: "やく" },
+  ],
+  には段がなく: [
+    { text: "には" },
+    { text: "段", reading: "だん" },
+    { text: "がなく" },
+  ],
+  には段が: [
+    { text: "には" },
+    { text: "段", reading: "だん" },
+    { text: "が" },
+  ],
+  に段がありません: [
+    { text: "に" },
+    { text: "段", reading: "だん" },
+    { text: "がありません" },
+  ],
+  段の段差: [
+    { text: "段", reading: "だん" },
+    { text: "の" },
+    { text: "段差", reading: "だんさ" },
+  ],
+  段から数: [
+    { text: "段", reading: "だん" },
+    { text: "から" },
+    { text: "数", reading: "すう" },
+  ],
+  の外の: [
+    { text: "の" },
+    { text: "外", reading: "そと" },
+    { text: "の" },
+  ],
+  の形が: [
+    { text: "の" },
+    { text: "形", reading: "かたち" },
+    { text: "が" },
+  ],
+  が空です: [
+    { text: "が" },
+    { text: "空", reading: "から" },
+    { text: "です" },
+  ],
+  な値が: [
+    { text: "な" },
+    { text: "値", reading: "あたい" },
+    { text: "が" },
+  ],
+  他の人が: [
+    { text: "他", reading: "ほか" },
+    { text: "の" },
+    { text: "人", reading: "ひと" },
+    { text: "が" },
+  ],
+  件以上: "けんいじょう",
+  九段上: [
+    { text: "九段", reading: "くだん" },
+    { text: "上", reading: "うえ" },
+  ],
+  九段下: [
+    { text: "九段", reading: "くだん" },
+    { text: "下", reading: "した" },
+  ],
+  九段さくら館: [
+    { text: "九段", reading: "くだん" },
+    { text: "さくら" },
+    { text: "館", reading: "かん" },
+  ],
+  神保町交差点北: [
+    { text: "神保町", reading: "じんぼうちょう" },
+    { text: "交差点", reading: "こうさてん" },
+    { text: "北", reading: "きた" },
+  ],
+  ワテラス前: [
+    { text: "ワテラス" },
+    { text: "前", reading: "まえ" },
+  ],
+  神保町交番前: [
+    { text: "神保町", reading: "じんぼうちょう" },
+    { text: "交番", reading: "こうばん" },
+    { text: "前", reading: "まえ" },
+  ],
+  駅行き: [
+    { text: "駅", reading: "えき" },
+    { text: "行", reading: "い" },
+    { text: "き" },
+  ],
 };

@@ -23,6 +23,17 @@ function byBaseText(root: ParentNode, text: string): HTMLElement {
   return match;
 }
 
+function rubyBaseText(root: Element): string {
+  return [...root.querySelectorAll("ruby")]
+    .map((ruby) =>
+      [...ruby.childNodes]
+        .filter((node) => node.nodeType === Node.TEXT_NODE)
+        .map((node) => node.textContent ?? "")
+        .join(""),
+    )
+    .join("");
+}
+
 const TOILETS: NearbyToilet[] = [
   {
     element: { type: "node", id: 1 },
@@ -58,7 +69,9 @@ describe("NearbyToiletList", () => {
 
     const first = within(rows[0]);
     expect(first.getByText("120m")).toBeInTheDocument();
-    expect(first.getByText("車いす対応").closest(".badge")).toHaveClass("badge-success");
+    const firstStatus = rows[0].querySelector(".badge");
+    expect(baseText(firstStatus)).toBe("車いす対応");
+    expect(firstStatus).toHaveClass("badge-success");
     expect(byBaseText(rows[0], "利用条件あり")).toBeInTheDocument();
     expect(byBaseText(rows[0], "有料")).toBeInTheDocument();
     expect(byBaseText(rows[0], "階段")).toBeInTheDocument();
@@ -68,7 +81,9 @@ describe("NearbyToiletList", () => {
 
     const second = within(rows[1]);
     expect(second.getByText("200m")).toBeInTheDocument();
-    expect(second.getByText("情報なし").closest(".badge")).toHaveClass("badge-neutral");
+    const secondStatus = rows[1].querySelector(".badge");
+    expect(baseText(secondStatus)).toBe("情報なし");
+    expect(secondStatus).toHaveClass("badge-neutral");
     expect(second.queryByText((_, element) => baseText(element) === "利用条件あり")).toBeNull();
     expect(second.queryByText((_, element) => baseText(element) === "有料")).toBeNull();
   });
@@ -78,7 +93,7 @@ describe("NearbyToiletList", () => {
 
     const list = screen.getByRole("list", { name: "近くのトイレ" });
     const firstRow = within(list).getAllByRole("listitem")[0];
-    const status = within(firstRow).getByText("車いす対応");
+    const status = byBaseText(firstRow, "車いす対応");
     const distance = within(firstRow).getByText("120m");
     const mapLink = within(firstRow).getByRole("link", { name: /Googleマップ/ });
     const steps = byBaseText(firstRow, "階段");
@@ -147,6 +162,47 @@ describe("NearbyToiletList", () => {
     expect(screen.queryByText(/全面/)).toBeNull();
   });
 
+  it("状態バッジの漢字にルビを付け、基底文字を保つ", () => {
+    render(
+      <NearbyToiletList
+        toilets={[
+          TOILETS[0],
+          {
+            ...TOILETS[0],
+            element: { type: "node", id: 2 },
+            wheelchair: "limited",
+          },
+          {
+            ...TOILETS[0],
+            element: { type: "node", id: 3 },
+            wheelchair: "no",
+          },
+          {
+            ...TOILETS[1],
+            element: { type: "way", id: 4 },
+            wheelchair: null,
+          },
+        ]}
+      />,
+    );
+
+    const list = screen.getByRole("list", { name: "近くのトイレ" });
+    const rows = within(list).getAllByRole("listitem");
+    const states = ["車いす対応", "一部対応", "非対応", "情報なし"];
+
+    states.forEach((state, index) => {
+      const badge = rows[index].querySelector(".badge");
+      expect(badge).not.toBeNull();
+      if (badge === null) return;
+
+      expect(baseText(badge)).toBe(state);
+      expect(rubyBaseText(badge)).toBe(state.replace(/[ぁ-ゖー]/gu, ""));
+      for (const ruby of badge.querySelectorAll("ruby")) {
+        expect(ruby.querySelector("rt")?.textContent).toBeTruthy();
+      }
+    });
+  });
+
   it("トイレの状態に対応したバッジの色を使う", () => {
     render(
       <NearbyToiletList
@@ -157,8 +213,9 @@ describe("NearbyToiletList", () => {
       />,
     );
 
-    expect(screen.getByText("一部対応").closest(".badge")).toHaveClass("badge-warning");
-    expect(screen.getByText("非対応").closest(".badge")).toHaveClass("badge-error");
+    const list = screen.getByRole("list", { name: "近くのトイレ" });
+    expect(byBaseText(list, "一部対応").closest(".badge")).toHaveClass("badge-warning");
+    expect(byBaseText(list, "非対応").closest(".badge")).toHaveClass("badge-error");
   });
 
   it("トイレが無ければ何も表示しない", () => {

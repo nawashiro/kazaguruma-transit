@@ -6,8 +6,11 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { annotateRuby } from "../../src/lib/ruby/annotate";
+import { uncoveredKanji } from "../../src/lib/ruby/coverage";
 import {
   alignReading,
+  collectGuideTexts,
+  collectSourceStrings,
   collectTexts,
   readingsOfText,
 } from "../lib/ruby-readings";
@@ -52,6 +55,54 @@ describe("alignReading", () => {
   });
 });
 
+describe("collectSourceStrings", () => {
+  it("文字列リテラル・テンプレート・JSXテキストを集め、コメントと非表示文字を除く", () => {
+    const source = [
+      "// `コメント`は対象外",
+      'const text = "表示する文字";',
+      "const template = `徒歩${distance}m`;",
+      "export function View() {",
+      '  return <p aria-label="読み上げ名">本文<span aria-hidden="true">隠す</span><code>コード例</code><span className="sr-only">読み上げ専用</span></p>;',
+      "}",
+    ].join("\n");
+
+    expect(collectSourceStrings(source, "fixture.tsx")).toEqual([
+      "表示する文字",
+      "徒歩",
+      "本文",
+    ]);
+  });
+});
+
+describe("collectGuideTexts", () => {
+  it("見出し・段落・リスト項目を表示する単位に分ける", () => {
+    const markdown = [
+      "---",
+      "title: {風|かざ}ぐるま案内",
+      "description: 移動を助ける",
+      "---",
+      "",
+      "## 使いかた",
+      "",
+      "{風|かざ}ぐるまを使う。",
+      "",
+      "- 目的地を選ぶ",
+      "- 出発地を選ぶ",
+      "",
+      "![経路の例](/images/route.gif)",
+    ].join("\n");
+
+    expect(collectGuideTexts(markdown, "fixture.md")).toEqual([
+      "ぐるま案内",
+      "移動を助ける",
+      "使いかた",
+      "ぐるまを使う。",
+      "目的地を選ぶ",
+      "出発地を選ぶ",
+    ]);
+  });
+});
+
 describe("readingsOfText", () => {
   it("連続する名詞を1語として登録する", async () => {
     const entries = await readingsOfText("障害者・高齢者・支援者");
@@ -90,25 +141,123 @@ describe("readingsOfText", () => {
   });
 });
 
-describe("地点データの地域名", () => {
-  it("すべての地域名の漢字に読みが付く", () => {
+describe("複合語の生成", () => {
+  it("かなだけの語と接尾辞を含む複合語を登録する", async () => {
+    const entries = await readingsOfText("神田さくら館とニコライ堂");
+
+    expect(entries["神田さくら館"]).toEqual([
+      { text: "神田", reading: "かんだ" },
+      { text: "さくら" },
+      { text: "館", reading: "かん" },
+    ]);
+    expect(entries["ニコライ堂"]).toEqual([
+      { text: "ニコライ" },
+      { text: "堂", reading: "どう" },
+    ]);
+  });
+
+  it("接頭辞を含む語を登録する", async () => {
+    const entries = await readingsOfText("非対応と未対応と再読み込み");
+
+    expect(entries["非対応"]).toBe("ひたいおう");
+    expect(entries["未対応"]).toBe("みたいおう");
+    expect(entries["再読み込み"]).toEqual([
+      { text: "再読", reading: "さいよ" },
+      { text: "み" },
+      { text: "込", reading: "こ" },
+      { text: "み" },
+    ]);
+  });
+});
+
+describe("画面に表示する文字の被覆", () => {
+  function withoutReading(texts: readonly string[]): string[] {
+    return texts.filter((text) => uncoveredKanji(text).length > 0);
+  }
+
+  it("施設名・地域名・カテゴリ名のすべての漢字に読みが付く", () => {
+    const destinations = JSON.parse(
+      readFileSync(
+        path.join(process.cwd(), "data/destinations.json"),
+        "utf8",
+      ),
+    ) as { places?: Array<{ name?: unknown }> };
     const artifact = JSON.parse(
       readFileSync(
         path.join(process.cwd(), "public/generated/location-data.json"),
         "utf8",
       ),
-    ) as { derivedRegions: Record<string, string> };
-    const kanji = /[\u4e00-\u9fff\u3400-\u4dbf々]/u;
-    const uncovered = [...new Set(Object.values(artifact.derivedRegions))]
-      .map((name) => ({
-        name,
-        bare: annotateRuby(name)
-          .filter((run) => run.reading === undefined && kanji.test(run.text))
-          .map((run) => run.text),
-      }))
-      .filter((entry) => entry.bare.length > 0);
+    ) as {
+      sources?: {
+        locations?: Array<{
+          category?: unknown;
+          locations?: Array<{ name?: unknown }>;
+        }>;
+        routeDestinations?: Array<{
+          category?: unknown;
+          locations?: Array<{ name?: unknown }>;
+        }>;
+      };
+      derivedRegions?: Record<string, unknown>;
+    };
+    const names: string[] = [];
 
-    expect(uncovered).toEqual([]);
+    for (const place of destinations.places ?? []) {
+      if (typeof place.name === "string") names.push(place.name);
+    }
+    for (const categories of [
+      artifact.sources?.locations,
+      artifact.sources?.routeDestinations,
+    ]) {
+      for (const category of categories ?? []) {
+        if (typeof category.category === "string") {
+          names.push(category.category);
+        }
+        for (const location of category.locations ?? []) {
+          if (typeof location.name === "string") names.push(location.name);
+        }
+      }
+    }
+    for (const name of Object.values(artifact.derivedRegions ?? {})) {
+      if (typeof name === "string") names.push(name);
+    }
+
+    expect(withoutReading(names)).toEqual([]);
+  });
+
+  it("案内文の表示単位のすべての漢字に読みが付く", () => {
+    const texts = ["usage.md", "beginners-guide.md"].flatMap((name) =>
+      collectGuideTexts(
+        readFileSync(path.join(process.cwd(), "content/guides", name), "utf8"),
+        name,
+      ),
+    );
+
+    expect(withoutReading(texts)).toEqual([]);
+  });
+
+  it("画面に表示する文言の漢字に読みが付く", () => {
+    const texts = [
+      "入口には段がなく、全部の部屋に段がありません。",
+      "入口には最大7センチの1段の段差があります。ほとんどの部屋には段がありません。",
+      "入口には段が1段から数段あり、部屋は車いす不可。",
+      "出発地点",
+      "目的地点",
+      "千代田区の外の地点は経路を検索できません。住所か建物名で地点を選び直してください。",
+      "徒歩経路の形が不正です",
+      "投票データが空です",
+      "投票行列が空です",
+      "投票行列に無効な値が含まれています",
+      "会話が作成されました。すぐに開始できます。URLを共有すれば、仲間を呼び込めます。 まずは話題の呼び水として、10個程度の書き込みをしてみてください。なるべく簡単なものを書き込むと、他の人が参加しやすくなります。 会話一覧への掲載は「基本情報」タブから行えます。",
+      "Nostrリレーを1件以上設定してください",
+      "経路を検索できない地点があります。地点を選び直してください。",
+      "最新10件を表示中（全3件）",
+      "%の人が賛成",
+      "目的地まで徒歩で約10分・約123mです。",
+      "10キロ離れています",
+    ];
+
+    expect(withoutReading(texts)).toEqual([]);
   });
 });
 

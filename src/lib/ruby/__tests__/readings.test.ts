@@ -42,6 +42,43 @@ describe("同梱する読み辞書", () => {
     expect(readingsOf("麹町ルート")).toEqual(["麹町(こうじまち)", "ルート"]);
   });
 
+  it("停留所名の末尾と行き先を読む", () => {
+    expect(readingsOf("九段上")).toEqual(["九段(くだん)", "上(うえ)"]);
+    expect(readingsOf("九段下")).toEqual(["九段(くだん)", "下(した)"]);
+    expect(readingsOf("九段さくら館")).toEqual([
+      "九段(くだん)",
+      "さくら",
+      "館(かん)",
+    ]);
+    expect(readingsOf("神保町交差点北")).toEqual([
+      "神保町(じんぼうちょう)",
+      "交差点(こうさてん)",
+      "北(きた)",
+    ]);
+    expect(readingsOf("ワテラス前")).toEqual(["ワテラス", "前(まえ)"]);
+    expect(readingsOf("神保町交番前")).toEqual([
+      "神保町(じんぼうちょう)",
+      "交番(こうばん)",
+      "前(まえ)",
+    ]);
+    expect(readingsOf("須田町(秋葉原駅行き)")).toEqual([
+      "須田町(すだちょう)",
+      "(",
+      "秋葉原(あきはばら)",
+      "駅(えき)",
+      "行(い)",
+      "き)",
+    ]);
+    expect(readingsOf("須田町(神田駅行き)")).toEqual([
+      "須田町(すだちょう)",
+      "(",
+      "神田(かんだ)",
+      "駅(えき)",
+      "行(い)",
+      "き)",
+    ]);
+  });
+
   it("案内ページの誤読を上書きで直す", () => {
     expect(readingsOf("低床")).toEqual(["低床(ていしょう)"]);
     expect(readingsOf("町名")).toEqual(["町名(ちょうめい)"]);
@@ -65,6 +102,17 @@ describe("同梱する読み辞書", () => {
       "え",
     ]);
     expect(readingsOf("道のり")).toEqual(["道(みち)", "のり"]);
+  });
+
+  it("自動で読めない固有名詞を上書きで読む", () => {
+    expect(readingsOf("於玉湯")).toEqual(["於(お)", "玉湯(たまゆ)"]);
+    expect(readingsOf("遊就館")).toEqual(["遊就館(ゆうしゅうかん)"]);
+    expect(readingsOf("梅の湯")).toEqual(["梅(うめ)", "の", "湯(ゆ)"]);
+  });
+
+  it("長い上書きが短い上書きに分断されない", () => {
+    expect(readingsOf("出発地点")).toEqual(["出発地点(しゅっぱつちてん)"]);
+    expect(readingsOf("目的地点")).toEqual(["目的地点(もくてきちてん)"]);
   });
 
   it("並べ替えの替をかと読む", () => {

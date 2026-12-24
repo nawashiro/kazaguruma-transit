@@ -2,7 +2,13 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { tokenize, type KuromojiToken } from "kuromojin";
+import ts from "typescript";
 
+import { parseGuide } from "../../src/lib/guide/parse";
+import type {
+  GuideBlock,
+  GuideInline,
+} from "../../src/lib/guide/types";
 import type { RubyReading, RubyRun } from "../../src/lib/ruby/types";
 
 const SOURCE_DIRECTORY = "src";
@@ -47,36 +53,222 @@ async function listFiles(directory: string, extensions: readonly string[]): Prom
   return files.sort();
 }
 
-const STRING_LITERAL = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/gu;
-const JSX_TEXT = />([^<>{}]+)</gu;
-const QUOTES = /^["'`]|["'`]$/gu;
+const OPAQUE_ELEMENTS = new Set([
+  "ruby",
+  "rt",
+  "rp",
+  "svg",
+  "math",
+  "foreignObject",
+  "script",
+  "style",
+  "option",
+  "select",
+  "textarea",
+  "title",
+  "code",
+  "pre",
+]);
 
-function unquote(value: string): string {
-  return value
-    .replace(QUOTES, "")
-    .replace(/\\n/gu, " ")
-    .replace(/\\"/gu, '"')
-    .replace(/\\'/gu, "'");
+const ALWAYS_IGNORED_ATTRIBUTES = new Set(["className", "style", "id"]);
+const HOST_IGNORED_ATTRIBUTES = new Set([
+  "href",
+  "src",
+  "target",
+  "rel",
+  "type",
+  "name",
+  "value",
+  "placeholder",
+  "title",
+  "alt",
+  "role",
+  "htmlFor",
+  "for",
+]);
+
+function jsxAttributeString(
+  attributes: ts.JsxAttributes,
+  name: string,
+): string | undefined {
+  for (const property of attributes.properties) {
+    if (!ts.isJsxAttribute(property)) continue;
+    if (!ts.isIdentifier(property.name) || property.name.text !== name) continue;
+    const initializer = property.initializer;
+    if (initializer === undefined) return undefined;
+    if (ts.isStringLiteral(initializer)) return initializer.text;
+    if (!ts.isJsxExpression(initializer)) return undefined;
+    const expression = initializer.expression;
+    if (expression === undefined) return undefined;
+    if (
+      ts.isStringLiteral(expression) ||
+      ts.isNoSubstitutionTemplateLiteral(expression)
+    ) {
+      return expression.text;
+    }
+    if (expression.kind === ts.SyntaxKind.TrueKeyword) return "true";
+  }
+  return undefined;
+}
+
+function isOpaqueElement(
+  name: string,
+  attributes: ts.JsxAttributes,
+): boolean {
+  if (OPAQUE_ELEMENTS.has(name)) return true;
+  if (jsxAttributeString(attributes, "aria-hidden") === "true") return true;
+  const className = jsxAttributeString(attributes, "className") ?? "";
+  return /(^|\s)sr-only(\s|$)/u.test(className);
+}
+
+function shouldCollectAttribute(isHost: boolean, name: string): boolean {
+  if (ALWAYS_IGNORED_ATTRIBUTES.has(name)) return false;
+  if (name.startsWith("aria-") || name.startsWith("data-")) return false;
+  return !(isHost && HOST_IGNORED_ATTRIBUTES.has(name));
 }
 
 /**
- * 画面に出す文字を、文字列リテラルとJSXの文字から集める。クラス名やURLの
- * ような英数字だけの文字は、漢字を含まないため解析の対象にならない。
+ * 画面に出す文字を、文字列リテラル・テンプレートリテラルの静的区間・JSXテキストから
+ * 集める。コメントと、ルビの対象にならない要素の中の文字は含めない。
  */
-export function collectSourceStrings(content: string): string[] {
+export function collectSourceStrings(
+  content: string,
+  fileName = "source.tsx",
+): string[] {
+  const sourceFile = ts.createSourceFile(
+    fileName,
+    content,
+    ts.ScriptTarget.Latest,
+    true,
+    fileName.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
   const strings: string[] = [];
-  for (const match of content.matchAll(STRING_LITERAL)) {
-    strings.push(unquote(match[0]));
-  }
-  for (const match of content.matchAll(JSX_TEXT)) {
-    strings.push(match[1]);
-  }
-  return strings.filter((value) => KANJI.test(value));
+
+  const add = (value: string): void => {
+    const text = value.replace(/\s+/gu, " ").trim();
+    if (KANJI.test(text)) strings.push(text);
+  };
+
+  const visitAttributes = (
+    attributes: ts.JsxAttributes,
+    isHost: boolean,
+  ): void => {
+    for (const property of attributes.properties) {
+      if (!ts.isJsxAttribute(property)) continue;
+      if (!ts.isIdentifier(property.name)) continue;
+      if (!shouldCollectAttribute(isHost, property.name.text)) continue;
+      const initializer = property.initializer;
+      if (initializer === undefined) continue;
+      if (ts.isStringLiteral(initializer)) {
+        add(initializer.text);
+      } else if (ts.isJsxExpression(initializer) && initializer.expression) {
+        visit(initializer.expression);
+      }
+    }
+  };
+
+  const visitJsxElement = (
+    element: ts.JsxElement | ts.JsxSelfClosingElement,
+  ): void => {
+    const opening = ts.isJsxElement(element) ? element.openingElement : element;
+    const tag = opening.tagName;
+    const name = ts.isIdentifier(tag) ? tag.text : tag.getText(sourceFile);
+    const attributes = opening.attributes;
+    if (isOpaqueElement(name, attributes)) return;
+    const isHost = /^[a-z]/.test(name);
+    visitAttributes(attributes, isHost);
+    if (ts.isJsxElement(element)) {
+      for (const child of element.children) visit(child);
+    }
+  };
+
+  const visit = (node: ts.Node): void => {
+    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
+      visitJsxElement(node);
+      return;
+    }
+    if (ts.isJsxFragment(node)) {
+      for (const child of node.children) visit(child);
+      return;
+    }
+    if (ts.isJsxText(node)) {
+      add(node.text);
+      return;
+    }
+    if (
+      ts.isStringLiteral(node) ||
+      ts.isNoSubstitutionTemplateLiteral(node)
+    ) {
+      add(node.text);
+      return;
+    }
+    if (ts.isTemplateExpression(node)) {
+      add(node.head.text);
+      for (const span of node.templateSpans) {
+        visit(span.expression);
+        add(span.literal.text);
+      }
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+
+  visit(sourceFile);
+  return strings;
 }
 
-/** 本文の明示ルビを取り除き、素の文字だけにする。 */
-export function plainGuideText(markdown: string): string {
-  return markdown.replace(/\{([^{}|]+)\|([^{}|]+)\}/gu, "$1");
+function collectInlineTexts(
+  nodes: readonly GuideInline[],
+  texts: string[],
+): void {
+  for (const node of nodes) {
+    switch (node.type) {
+      case "text":
+        texts.push(node.text);
+        break;
+      case "ruby":
+        break;
+      case "strong":
+      case "emphasis":
+      case "link":
+        collectInlineTexts(node.children, texts);
+        break;
+      case "break":
+        break;
+    }
+  }
+}
+
+function collectBlockTexts(block: GuideBlock, texts: string[]): void {
+  switch (block.type) {
+    case "heading":
+    case "paragraph":
+      collectInlineTexts(block.children, texts);
+      break;
+    case "list":
+      for (const item of block.items) collectInlineTexts(item, texts);
+      break;
+    case "image":
+      break;
+  }
+}
+
+/** 案内文を、見出し・段落・リスト項目など画面に表示する単位へ分ける。 */
+export function collectGuideTexts(
+  markdown: string,
+  source = "guide.md",
+): string[] {
+  const document = parseGuide(markdown, { source });
+  const texts: string[] = [];
+  collectInlineTexts(document.title, texts);
+  collectInlineTexts(document.description, texts);
+  for (const section of document.sections) {
+    collectInlineTexts(section.title, texts);
+    for (const block of section.children) collectBlockTexts(block, texts);
+  }
+  return texts
+    .map((text) => text.replace(/\s+/gu, " ").trim())
+    .filter((text) => KANJI.test(text));
 }
 
 interface SurfaceSegment {
@@ -156,32 +348,42 @@ function isNumberToken(token: KuromojiToken): boolean {
   return token.pos_detail_1 === "数" || token.pos === "数詞";
 }
 
-function isMergeableNoun(token: KuromojiToken): boolean {
-  return (
+const MERGEABLE_POS = new Set([
+  "名詞",
+  "動詞",
+  "形容詞",
+  "形状詞",
+  "副詞",
+  "連体詞",
+  "接頭詞",
+]);
+
+function isMergeable(token: KuromojiToken): boolean {
+  if (!MERGEABLE_POS.has(token.pos)) return false;
+  if (isNumberToken(token)) return false;
+  if (
     token.pos === "名詞" &&
-    token.pos_detail_1 !== "数" &&
-    token.pos_detail_1 !== "非自立" &&
-    token.pos_detail_1 !== "代名詞"
-  );
+    (token.pos_detail_1 === "非自立" || token.pos_detail_1 === "代名詞")
+  ) {
+    return false;
+  }
+  return true;
 }
 
 function readingOfToken(token: KuromojiToken): string | undefined {
-  if (!KANJI.test(token.surface_form)) {
-    return undefined;
-  }
+  if (token.pos === "記号" || isNumberToken(token)) return undefined;
   const reading = token.reading;
-  if (reading === undefined || reading === "*") {
-    return undefined;
-  }
+  if (reading === undefined || reading === "*") return undefined;
   const hiragana = katakanaToHiragana(reading);
   return HIRAGANA.test(hiragana) ? hiragana : undefined;
 }
 
 /**
- * 語と読みを取り出す。連続する名詞は1語にもまとめ、個々の名詞も残す。まとめた語は
- * `障害者`や`東京都`のような複合語を1語として読むために使う。
+ * 語と読みを取り出す。助詞・助動詞・記号・数詞を境界にし、連続する自立語と
+ * 接頭辞・接尾辞を1語にもまとめる。かなだけの語も、読みが得られるなら
+ * 複合語の構成に含める。
  */
-export function nounWords(tokens: readonly KuromojiToken[]): TokenReading[] {
+export function contentWords(tokens: readonly KuromojiToken[]): TokenReading[] {
   const words: TokenReading[] = [];
   let compound: TokenReading | null = null;
 
@@ -193,15 +395,16 @@ export function nounWords(tokens: readonly KuromojiToken[]): TokenReading[] {
   };
 
   for (const token of tokens) {
-    const reading =
-      token.pos === "記号" || isNumberToken(token) ? undefined : readingOfToken(token);
+    const reading = readingOfToken(token);
     if (reading === undefined) {
       flush();
       continue;
     }
     const surface = token.surface_form;
-    words.push({ surface, reading });
-    if (!isMergeableNoun(token)) {
+    if (KANJI.test(surface)) {
+      words.push({ surface, reading });
+    }
+    if (!isMergeable(token)) {
       flush();
       continue;
     }
@@ -231,7 +434,7 @@ function countEntries(
   return (async () => {
     const counts = new Map<string, Map<string, number>>();
     for (const text of texts) {
-      for (const { surface, reading } of nounWords(await tokenize(text))) {
+      for (const { surface, reading } of contentWords(await tokenize(text))) {
         const entry = toEntry(surface, reading);
         if (entry === null) {
           continue;
@@ -287,11 +490,27 @@ export async function collectTexts(
   ]);
   for (const filePath of sourceFiles) {
     if (isTestFile(filePath)) continue;
-    texts.push(...collectSourceStrings(await readFile(filePath, "utf8")));
+    if (
+      path
+        .relative(rootDirectory, filePath)
+        .startsWith(path.join("src", "lib", "ruby") + path.sep)
+    ) {
+      continue;
+    }
+    texts.push(
+      ...collectSourceStrings(await readFile(filePath, "utf8"), filePath),
+    );
   }
 
   for (const filePath of await listFiles(path.join(rootDirectory, GUIDE_DIRECTORY), [".md"])) {
-    texts.push(plainGuideText(await readFile(filePath, "utf8")));
+    const markdown = await readFile(filePath, "utf8");
+    if (!markdown.startsWith("---\n")) continue;
+    texts.push(
+      ...collectGuideTexts(
+        markdown,
+        path.relative(rootDirectory, filePath),
+      ),
+    );
   }
 
   const destinations = JSON.parse(

@@ -84,19 +84,123 @@ describe("parseGuide", () => {
     ).toThrow(/見出しより前/u);
   });
 
-  it("codeノードをエラーにする", () => {
+  it("フェンス付きコードブロックを原文のまま読む", () => {
+    const document = parseGuide(
+      `${FRONTMATTER}
+## 節
+
+\`\`\`
+風ぐるま乗換案内のMCPサーバー https://example.com/mcp を追加して
+\`\`\`
+`,
+      { source: "usage.md" },
+    );
+
+    expect(document.sections[0].children).toEqual([
+      {
+        type: "code",
+        value: "風ぐるま乗換案内のMCPサーバー https://example.com/mcp を追加して",
+      },
+    ]);
+  });
+
+  it("コードブロックに言語を書くとlangに残す", () => {
+    const document = parseGuide(
+      `${FRONTMATTER}
+## 節
+
+\`\`\`bash
+echo hi
+\`\`\`
+`,
+      { source: "usage.md" },
+    );
+
+    expect(document.sections[0].children[0]).toEqual({
+      type: "code",
+      lang: "bash",
+      value: "echo hi",
+    });
+  });
+
+  it("コードブロックの中のルビ・強調・リンクを解釈しない", () => {
+    const document = parseGuide(
+      `${FRONTMATTER}
+## 節
+
+\`\`\`text
+{風|かざ} **強調** [リンク](https://example.com) <strong>html</strong>
+\`\`\`
+`,
+      { source: "usage.md" },
+    );
+
+    expect(document.sections[0].children).toEqual([
+      {
+        type: "code",
+        lang: "text",
+        value:
+          "{風|かざ} **強調** [リンク](https://example.com) <strong>html</strong>",
+      },
+    ]);
+  });
+
+  it("インラインコードは引き続きエラーにする", () => {
     expect(() =>
       parseGuide(
         `${FRONTMATTER}
 ## 節
 
-\`\`\`ts
-const value = 1;
-\`\`\`
+\`inline\` を含む文
 `,
         { source: "usage.md" },
       ),
-    ).toThrow(/code/u);
+    ).toThrow(/inlineCode/u);
+  });
+
+  it("引用と脚注は引き続きエラーにする", () => {
+    expect(() =>
+      parseGuide(
+        `${FRONTMATTER}
+## 節
+
+> 引用
+`,
+        { source: "usage.md" },
+      ),
+    ).toThrow(/blockquote/u);
+    expect(() =>
+      parseGuide(
+        `${FRONTMATTER}
+## 節
+
+脚注[^1]
+
+[^1]: 脚注の本文
+`,
+        { source: "usage.md" },
+      ),
+    ).toThrow(/footnote|linkReference/u);
+  });
+
+  it("表の記法は引き続き文字として残す", () => {
+    const document = parseGuide(
+      `${FRONTMATTER}
+## 節
+
+| 列 | 列 |
+| --- | --- |
+| 値 | 値 |
+`,
+      { source: "usage.md" },
+    );
+
+    expect(document.sections[0].children[0]).toMatchObject({
+      type: "paragraph",
+      children: [
+        { type: "text", text: "| 列 | 列 |\n| --- | --- |\n| 値 | 値 |" },
+      ],
+    });
   });
 
   it("表は表にならず、文字として残る", () => {
@@ -146,9 +250,7 @@ const value = 1;
         `${FRONTMATTER}
 ## 節
 
-\`\`\`
-code
-\`\`\`
+\`inline\`
 `,
         { source: "content/guides/usage.md" },
       ),

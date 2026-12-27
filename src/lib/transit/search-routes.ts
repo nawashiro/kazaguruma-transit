@@ -188,6 +188,12 @@ export async function searchRoutes(
   const limit = await checkRateLimit(getClientIp(headers));
   if (!limit.allowed) return { status: "limited" };
 
+  return searchRoutesCore(searchParams);
+}
+
+export async function searchRoutesCore(
+  searchParams: URLSearchParams,
+): Promise<RouteSearchResult> {
   const resolvedOrigin = resolveOriginRequest(
     parseRouteOriginRequest(searchParams),
   );

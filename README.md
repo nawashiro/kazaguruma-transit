@@ -117,6 +117,7 @@ npm run test:watch
 | how-to      | [徒歩ネットワークの更新](docs/how-to/update-walk-network.md)                           |
 | reference   | [開発憲章](docs/reference/constitution.md)                                             |
 | reference   | [ディスカッションの実装事実](docs/reference/discussion.md)                             |
+| reference   | [MCPサーバーの使い方](docs/reference/mcp.md)                                           |
 | reference   | [文書執筆規範](docs/reference/writing-style.md)                                        |
 | reference   | [WCAG 2.2チェックリスト](docs/reference/accessibility/wcag-22-checklist.md)            |
 | reference   | [ウェブアクセシビリティ方針](docs/reference/accessibility/web-accessibility-policy.md) |

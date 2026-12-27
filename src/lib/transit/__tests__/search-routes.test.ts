@@ -1,4 +1,4 @@
-import { searchRoutes } from "../search-routes";
+import { searchRoutes, searchRoutesCore } from "../search-routes";
 import { checkRateLimit } from "@/lib/api/rate-limit";
 import { TransitService } from "../transit-service";
 import { loadLocationPageData } from "@/lib/location/location-page-data";
@@ -90,6 +90,23 @@ describe("サーバー経路検索", () => {
     jest.mocked(checkRateLimit).mockResolvedValue({ allowed: false, error: "制限" });
     expect(await searchRoutes(params, new Headers())).toEqual({ status: "limited" });
     expect(process).not.toHaveBeenCalled();
+  });
+  it("内部の検索関数はレート制限を数えない", async () => {
+    const result = await searchRoutesCore(params);
+
+    expect(result).toEqual(
+      expect.objectContaining({ status: "success", routeInfo: expect.objectContaining({ type: "direct" }) }),
+    );
+    expect(checkRateLimit).not.toHaveBeenCalled();
+    expect(process).toHaveBeenCalledTimes(1);
+  });
+  it("内部の検索関数は制限の状態に関係なく検索する", async () => {
+    jest.mocked(checkRateLimit).mockResolvedValue({ allowed: false, error: "制限" });
+
+    expect(await searchRoutesCore(params)).toEqual(
+      expect.objectContaining({ status: "success" }),
+    );
+    expect(checkRateLimit).not.toHaveBeenCalled();
   });
 
   describe("地点行の表記", () => {

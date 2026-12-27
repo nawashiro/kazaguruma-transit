@@ -249,6 +249,7 @@ function collectBlockTexts(block: GuideBlock, texts: string[]): void {
       for (const item of block.items) collectInlineTexts(item, texts);
       break;
     case "image":
+    case "code":
       break;
   }
 }

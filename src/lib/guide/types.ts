@@ -22,7 +22,8 @@ export type GuideBlock =
   | { type: "heading"; depth: 2 | 3; anchor: string; children: GuideInline[] }
   | { type: "paragraph"; children: GuideInline[] }
   | { type: "list"; ordered: boolean; items: GuideInline[][] }
-  | { type: "image"; url: string; alt: string };
+  | { type: "image"; url: string; alt: string }
+  | { type: "code"; lang?: string; value: string };
 
 export type GuideSection = {
   anchor: string;

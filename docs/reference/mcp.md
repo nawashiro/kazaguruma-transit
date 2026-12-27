@@ -31,7 +31,7 @@ claude mcp add --transport http kazaguruma https://kazaguruma-transit.nawashiro.
 
 | ツール | 内容 |
 | --- | --- |
-| `search_route` | 出発地・目的地・日時を指定して経路を検索する |
+| `search_route` | 出発地・目的地・日時を指定して経路を検索する。経路があるときは経路上の停留所（乗車・乗換・降車）のアドバイスも返す |
 | `search_places` | 名前や住所から地点の候補を探す |
 | `reverse_geocode` | 緯度経度から住所と最寄り停留所までの徒歩距離を求める |
 | `list_place_categories` | 場所のカテゴリ一覧を返す |
@@ -40,7 +40,7 @@ claude mcp add --transport http kazaguruma https://kazaguruma-transit.nawashiro.
 | `list_bus_routes` | 路線と停留所の一覧を返す |
 | `search_stops` | 名前または周辺から停留所を探す |
 | `get_timetable` | 停留所の時刻表を返す |
-| `get_bus_stop_advice` | 停留所のコミュニティによるアドバイスを返す |
+| `get_bus_stop_advice` | 好きな停留所のコミュニティによるアドバイスを返す。経路に含まれない停留所を個別に調べるときに使う |
 | `list_discussions` | 意見交換の一覧を返す |
 | `get_discussion` | 意見交換のスレッドを返す |
 | `generate_route_pdf` | 経路の紙面PDFを返す |
@@ -48,6 +48,14 @@ claude mcp add --transport http kazaguruma https://kazaguruma-transit.nawashiro.
 | `get_licenses` | ライセンス情報を返す |
 
 経路検索の出発地と目的地は、場所名、施設ID、OpenStreetMapの要素、緯度経度のどれか一つで指定します。
+
+## 経路検索の結果に含まれる停留所のアドバイス
+
+経路があるとき、`search_route`の結果は停留所のコミュニティによるアドバイスを`stopAdvice`に含みます。対象は乗車・乗換・降車の停留所です。ウェブ版の結果ページと同じく、停留所ごとに評価の高い承認済みの投稿1件を選びます。
+
+`stopAdvice`は`get_bus_stop_advice`の結果と同じ形で、`advice`に停留所ごとの`stop`、`content`、`evaluationStats`、`url`を並べ、取得状況として`url`、`fetchedAt`、`relays`、`complete`、`reason`を持ちます。経路がないときは`stopAdvice`を含めません。アドバイスの取得が失敗しても、経路検索の結果は返します。
+
+経路に含まれない停留所を調べるときは、`get_bus_stop_advice`に停留所名を渡します。経路検索で取得したアドバイスは同じキャッシュを使うため、同じ停留所をすぐに`get_bus_stop_advice`で求めてもリレーへ問い合わせ直しません。
 
 ## 日時とタイムゾーン
 
@@ -59,7 +67,7 @@ claude mcp add --transport http kazaguruma https://kazaguruma-transit.nawashiro.
 
 ## コミュニティ情報のキャッシュと部分取得
 
-停留所のアドバイス、意見交換の一覧、意見交換のスレッドは、Nostrの公開リレーから読み取ります。リレーへの問い合わせは遅く、応答が欠けることがあるため、サーバーは取得した内容をメモリにキャッシュします。
+経路検索に含まれる停留所のアドバイス、`get_bus_stop_advice`、意見交換の一覧、意見交換のスレッドは、Nostrの公開リレーから読み取ります。リレーへの問い合わせは遅く、応答が欠けることがあるため、サーバーは取得した内容をメモリにキャッシュします。
 
 - 期限内の再取得は、リレーへ問い合わせずキャッシュから返します。期限はアドバイスが5分、意見交換が10分です。
 - 期限を過ぎたときは、古い内容を返しつつ裏で更新します。

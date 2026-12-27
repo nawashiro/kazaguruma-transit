@@ -26,6 +26,7 @@ import { parseLocationAccessSheetRequest } from "@/lib/pdf/location-access-reque
 import { buildRoutePdfRequest } from "@/lib/pdf/request-builder";
 import type { PostWithStats } from "@/types/discussion";
 import { buildPlaceDetailUrl, buildRoutePageUrl } from "../web-url";
+import { stopsOf } from "../route-output";
 import { searchRouteForTool, type SearchRouteArgs, type RouteSearchSuccess } from "./route";
 
 export interface PdfResourceContent {
@@ -115,17 +116,6 @@ function resource(
   };
 }
 
-function stopsOf(result: RouteSearchSuccess): string[] {
-  const names = [
-    result.routeInfo.originStop.stopName,
-    ...(result.routeInfo.routes[0]?.transfers ?? []).map(
-      (transfer) => transfer.transferStop.stopName,
-    ),
-    result.routeInfo.destinationStop.stopName,
-  ];
-  return [...new Set(names.filter((name) => name.length > 0))];
-}
-
 export async function runGenerateRoutePdf(
   deps: PdfToolDependencies,
   args: GenerateRoutePdfArgs,
@@ -135,7 +125,7 @@ export async function runGenerateRoutePdf(
     throw new Error(NO_ROUTE_MESSAGE);
   }
   const withMap = args.withMap ?? true;
-  const memo = await deps.memoData(stopsOf(result)).catch(() => null);
+  const memo = await deps.memoData(stopsOf(result.routeInfo)).catch(() => null);
   const request = buildRoutePdfRequest({
     originStop: result.routeInfo.originStop,
     destinationStop: result.routeInfo.destinationStop,

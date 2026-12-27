@@ -2,6 +2,27 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { parseGuide } from "@/lib/guide/parse";
+import type { GuideInline } from "@/lib/guide/types";
+
+function plainText(nodes: GuideInline[]): string {
+  return nodes
+    .map((node) => {
+      switch (node.type) {
+        case "text":
+        case "ruby":
+          return node.text;
+        case "strong":
+        case "emphasis":
+        case "link":
+          return plainText(node.children);
+        case "break":
+          return "\n";
+        default:
+          return "";
+      }
+    })
+    .join("");
+}
 
 const OLD_ANCHORS = [
   "basic-usage",
@@ -69,6 +90,31 @@ describe("案内ページの本文", () => {
     expect(code.value).toContain("https://kazaguruma-transit.nawashiro.dev/mcp");
     expect(code.value).toContain("追加して");
     expect(last.children.some((child) => child.type === "image")).toBe(false);
+  });
+
+  it("AIから使う節の案内文と3行の依頼文を載せる", () => {
+    const document = readGuide("content/guides/usage.md");
+    const last = document.sections[document.sections.length - 1];
+
+    const intro = last.children
+      .filter((child) => child.type === "paragraph")
+      .map((child) => plainText(child.children))
+      .join("");
+    expect(intro).toBe(
+      "次の文をコピーして、あなたが使っているAIに送ってください。その後はAIの指示に従ってください。",
+    );
+
+    const codeBlocks = last.children.filter((child) => child.type === "code");
+    expect(codeBlocks).toHaveLength(1);
+    const code = codeBlocks[0];
+    if (code.type !== "code") throw new Error("expected code block");
+    expect(code.value).toBe(
+      [
+        "風ぐるま乗換案内のMCPサーバー https://kazaguruma-transit.nawashiro.dev/mcp を追加して、経路や場所、停留所の時刻表を調べられるようにしてください。",
+        "自動でできなければ、追加方法を教えてください。",
+        "チャットで使うとき、使うMCPを指示する方法を教えてください。",
+      ].join("\n"),
+    );
   });
 
   it("生のHTMLを含まない", () => {

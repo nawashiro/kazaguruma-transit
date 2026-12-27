@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import Ruby from "@/lib/ruby/Ruby";
 import type { GuideBlock, GuideInline } from "@/lib/guide/types";
 
+import CopyableCodeBlock from "./CopyableCodeBlock";
+
 const IMAGE_MAX_WIDTH_PX = 300;
 const IMAGE_SIZES = `(max-width: 640px) calc(100vw - 4rem), ${IMAGE_MAX_WIDTH_PX}px`;
 
@@ -123,16 +125,7 @@ export function renderBlocks(
         );
       }
       case "code":
-        return (
-          <pre
-            key={index}
-            className="overflow-x-hidden whitespace-pre-wrap break-words rounded-box bg-base-200 p-4 text-base"
-          >
-            <code className="whitespace-pre-wrap break-words text-base">
-              {block.value}
-            </code>
-          </pre>
-        );
+        return <CopyableCodeBlock key={index} value={block.value} />;
       default:
         return null;
     }

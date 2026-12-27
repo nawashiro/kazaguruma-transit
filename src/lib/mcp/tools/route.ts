@@ -17,8 +17,12 @@ import {
   type RoutePlaceInput,
 } from "../route-input";
 import { buildRoutePageUrl } from "../web-url";
-import { mapRouteResultToOutput } from "../route-output";
+import { mapRouteResultToOutput, stopsOf } from "../route-output";
 import type { RouteOutput } from "../schemas";
+import type {
+  BusStopAdviceArgs,
+  BusStopAdviceOutput,
+} from "./discussions";
 
 export interface SearchRouteArgs {
   origin: {
@@ -154,23 +158,36 @@ export async function searchRouteForTool(
   return result;
 }
 
-export async function runSearchRoute(args: SearchRouteArgs): Promise<RouteOutput> {
-  const result = await searchRouteForTool(args);
+export interface RouteToolDependencies {
+  getBusStopAdvice: (args: BusStopAdviceArgs) => Promise<BusStopAdviceOutput>;
+}
 
-  const nearbyToilets =
-    result.routeInfo.type !== "none"
-      ? await resolveRouteNearbyToilets(
-          result.routeInfo,
-          result.query.origin,
-          result.query.destination,
-        )
-      : undefined;
+export async function runSearchRoute(
+  args: SearchRouteArgs,
+  deps: RouteToolDependencies,
+): Promise<RouteOutput> {
+  const result = await searchRouteForTool(args);
+  const hasRoute = result.routeInfo.type !== "none";
+
+  const nearbyToilets = hasRoute
+    ? await resolveRouteNearbyToilets(
+        result.routeInfo,
+        result.query.origin,
+        result.query.destination,
+      )
+    : undefined;
+  const stopAdvice = hasRoute
+    ? await deps
+        .getBusStopAdvice({ stops: stopsOf(result.routeInfo) })
+        .catch(() => undefined)
+    : undefined;
 
   return mapRouteResultToOutput({
     routeInfo: result.routeInfo,
     query: result.query,
     url: buildRoutePageUrl(appConfig.appUrl, result.query),
     ...(nearbyToilets === undefined ? {} : { nearbyToilets }),
+    ...(stopAdvice === undefined ? {} : { stopAdvice }),
     ...(result.facility === undefined ? {} : { facility: result.facility }),
     ...(result.osmDestination === undefined
       ? {}

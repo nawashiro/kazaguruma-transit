@@ -90,6 +90,29 @@ export const placeOutputSchema = z.object({
   address: z.string().optional(),
 });
 
+export const evaluationStatsSchema = z.object({
+  positive: z.number(),
+  negative: z.number(),
+  total: z.number(),
+  score: z.number(),
+});
+
+export const stopAdviceItemSchema = z.object({
+  stop: z.string().describe("停留所名"),
+  content: z.string().describe("アドバイスの本文"),
+  evaluationStats: evaluationStatsSchema,
+  url: z.string().describe("停留所の意見交換を開くURL"),
+});
+
+export const stopAdviceSchema = z.object({
+  url: z.string().describe("意見交換の一覧を開くURL"),
+  fetchedAt: z.string().nullable().describe("取得時刻。取得できなかったときはnull"),
+  relays: z.array(z.string()).describe("取得元のリレー"),
+  complete: z.boolean().describe("全体を取得できたか。falseは部分取得または取得失敗"),
+  reason: z.string().optional().describe("部分取得または取得失敗の理由"),
+  advice: z.array(stopAdviceItemSchema).describe("停留所ごとに評価の高い承認済みのアドバイス1件"),
+});
+
 export const routeOutputSchema = z.object({
   url: z.string().describe("同じ条件でウェブ版の経路検索結果を開くURL"),
   time: z.object({
@@ -125,6 +148,9 @@ export const routeOutputSchema = z.object({
     }),
   ),
   destinationWheelchair: destinationWheelchairSchema.optional(),
+  stopAdvice: stopAdviceSchema.optional().describe(
+    "経路上の停留所のコミュニティによるアドバイス。経路がないときは含まれない。",
+  ),
 });
 
 export type RouteOutput = z.infer<typeof routeOutputSchema>;

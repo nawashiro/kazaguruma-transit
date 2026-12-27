@@ -59,4 +59,17 @@ describe("MCPツールの登録", () => {
       expect(tool.name).not.toMatch(/post|create|update|delete|send|publish/u);
     }
   });
+
+  it("経路検索の説明に停留所のアドバイスを含むことを書く", () => {
+    const searchRoute = registered.find((tool) => tool.name === "search_route");
+    expect(searchRoute?.description).toMatch(/アドバイス/u);
+    expect(searchRoute?.description).toMatch(/stopAdvice/u);
+    expect(searchRoute?.description).toMatch(/停留所/u);
+  });
+
+  it("停留所アドバイスの説明に個別に調べる用途を書く", () => {
+    const advice = registered.find((tool) => tool.name === "get_bus_stop_advice");
+    expect(advice?.description).toMatch(/個別/u);
+    expect(advice?.description).toMatch(/経路/u);
+  });
 });

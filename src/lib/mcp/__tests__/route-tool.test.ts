@@ -1,6 +1,8 @@
 jest.mock("server-only", () => ({}), { virtual: true });
 
 import { runSearchRoute } from "../tools/route";
+import { createDiscussionTools } from "../tools/discussions";
+import type { DiscussionModerationSnapshot } from "@/lib/discussion/discussion-moderation-snapshot";
 import { searchRoutesCore } from "@/lib/transit/search-routes";
 import { resolveRouteNearbyToilets } from "@/lib/location/nearby-toilets";
 import { getGeocodeSearcher } from "@/lib/location/geocode-searcher";
@@ -76,6 +78,8 @@ function lastParams(): URLSearchParams {
 
 const search = jest.fn();
 
+const getBusStopAdvice = jest.fn();
+
 describe("search_route ツール", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -86,6 +90,14 @@ describe("search_route ツール", () => {
       byStopId: {},
       destination: [],
     });
+    getBusStopAdvice.mockReset();
+    getBusStopAdvice.mockResolvedValue({
+      url: "https://kazaguruma-transit.nawashiro.dev/discussions",
+      fetchedAt: null,
+      relays: [],
+      complete: true,
+      advice: [],
+    });
   });
 
   it("座標で検索し、既定の出発・徒歩優先で既存の検索を呼ぶ", async () => {
@@ -93,7 +105,7 @@ describe("search_route ツール", () => {
       origin: { coordinates: { lat: 35, lng: 139 } },
       destination: { coordinates: { lat: 36, lng: 140 } },
       time: "2026-07-18T09:30",
-    });
+    }, { getBusStopAdvice });
 
     expect(searchRoutesCore).toHaveBeenCalledTimes(1);
     const params = lastParams();
@@ -122,13 +134,13 @@ describe("search_route ツール", () => {
       origin: { coordinates: { lat: 35, lng: 139 } },
       destination: { coordinates: { lat: 36, lng: 140 } },
       time: "2026-07-18T09:30",
-    });
+    }, { getBusStopAdvice });
     jest.mocked(searchRoutesCore).mockClear();
     const offset = await runSearchRoute({
       origin: { coordinates: { lat: 35, lng: 139 } },
       destination: { coordinates: { lat: 36, lng: 140 } },
       time: "2026-07-18T00:30:00Z",
-    });
+    }, { getBusStopAdvice });
 
     expect(Object.fromEntries(lastParams())).toEqual(
       expect.objectContaining({ time: "2026-07-18T09:30" }),
@@ -151,7 +163,7 @@ describe("search_route ツール", () => {
     await runSearchRoute({
       origin: { name: "千代田区役所" },
       destination: { name: "神田駅" },
-    });
+    }, { getBusStopAdvice });
 
     const params = lastParams();
     expect(search).toHaveBeenCalledWith("千代田区役所");
@@ -170,7 +182,7 @@ describe("search_route ツール", () => {
     await runSearchRoute({
       origin: { name: "ある町" },
       destination: { coordinates: { lat: 36, lng: 140 } },
-    });
+    }, { getBusStopAdvice });
 
     expect(lastParams().get("origin")).toBe("35.68,139.76");
     expect(lastParams().has("origin_osm_type")).toBe(false);
@@ -183,7 +195,7 @@ describe("search_route ツール", () => {
       runSearchRoute({
         origin: { name: "存在しない場所" },
         destination: { coordinates: { lat: 36, lng: 140 } },
-      }),
+      }, { getBusStopAdvice }),
     ).rejects.toThrow(/見つかりません/u);
     expect(searchRoutesCore).not.toHaveBeenCalled();
   });
@@ -192,7 +204,7 @@ describe("search_route ツール", () => {
     await runSearchRoute({
       origin: { coordinates: { lat: 35, lng: 139 } },
       destination: { facilityId: FACILITY_ID },
-    });
+    }, { getBusStopAdvice });
 
     expect(lastParams().get("destination_0f05_id")).toBe(FACILITY_ID);
     expect(resolveDestinationFacility).not.toHaveBeenCalled();
@@ -215,7 +227,7 @@ describe("search_route ツール", () => {
     await runSearchRoute({
       origin: { facilityId: FACILITY_ID },
       destination: { coordinates: { lat: 36, lng: 140 } },
-    });
+    }, { getBusStopAdvice });
 
     expect(resolveDestinationFacility).toHaveBeenCalledWith(FACILITY_ID);
     expect(lastParams().get("origin")).toBe("35.69,139.75");
@@ -230,7 +242,7 @@ describe("search_route ツール", () => {
       runSearchRoute({
         origin: { facilityId: FACILITY_ID },
         destination: { coordinates: { lat: 36, lng: 140 } },
-      }),
+      }, { getBusStopAdvice }),
     ).rejects.toThrow(/見つかりません/u);
   });
 
@@ -238,7 +250,7 @@ describe("search_route ツール", () => {
     await runSearchRoute({
       origin: { osmElement: { type: "node", id: 123 } },
       destination: { osmElement: { type: "way", id: 456 } },
-    });
+    }, { getBusStopAdvice });
 
     const params = lastParams();
     expect(params.get("origin_osm_type")).toBe("node");
@@ -253,7 +265,7 @@ describe("search_route ツール", () => {
       destination: { coordinates: { lat: 36, lng: 140 } },
       isDeparture: false,
       prioritizeSpeed: true,
-    });
+    }, { getBusStopAdvice });
 
     expect(lastParams().get("isDeparture")).toBe("false");
     expect(lastParams().get("prioritizeSpeed")).toBe("true");
@@ -294,7 +306,7 @@ describe("search_route ツール", () => {
     const output = await runSearchRoute({
       origin: { coordinates: { lat: 35, lng: 139 } },
       destination: { coordinates: { lat: 36, lng: 140 } },
-    });
+    }, { getBusStopAdvice });
 
     expect(resolveRouteNearbyToilets).toHaveBeenCalledTimes(1);
     expect(output.destinationWheelchair).toEqual(
@@ -321,7 +333,7 @@ describe("search_route ツール", () => {
     const output = await runSearchRoute({
       origin: { coordinates: { lat: 35, lng: 139 } },
       destination: { coordinates: { lat: 36, lng: 140 } },
-    });
+    }, { getBusStopAdvice });
 
     expect(resolveRouteNearbyToilets).not.toHaveBeenCalled();
     expect(output.toilets).toEqual([]);
@@ -337,7 +349,7 @@ describe("search_route ツール", () => {
       runSearchRoute({
         origin: { coordinates: { lat: 35, lng: 139 } },
         destination: { coordinates: { lat: 36, lng: 140 } },
-      }),
+      }, { getBusStopAdvice }),
     ).rejects.toThrow("検索条件が不足しているか、正しくありません。");
   });
 
@@ -346,7 +358,7 @@ describe("search_route ツール", () => {
       runSearchRoute({
         origin: {},
         destination: { coordinates: { lat: 36, lng: 140 } },
-      }),
+      }, { getBusStopAdvice }),
     ).rejects.toThrow(/地点の指定がありません/u);
   });
 
@@ -356,7 +368,154 @@ describe("search_route ツール", () => {
         origin: { coordinates: { lat: 35, lng: 139 } },
         destination: { coordinates: { lat: 36, lng: 140 } },
         time: "2026-02-30T09:30",
-      }),
+      }, { getBusStopAdvice }),
     ).rejects.toThrow(/日時/u);
+  });
+
+  it("経路があるときは停留所名を渡してアドバイスを取得し、出力に含める", async () => {
+    const adviceOutput = {
+      url: "https://kazaguruma-transit.nawashiro.dev/discussions",
+      fetchedAt: "2026-12-27T08:40:28.563Z",
+      relays: ["wss://r1.example"],
+      complete: true,
+      advice: [
+        {
+          stop: "神田駅",
+          content: "のりばで係員に声をかけてください。",
+          evaluationStats: { positive: 3, negative: 1, total: 4, score: 0.5 },
+          url: "https://kazaguruma-transit.nawashiro.dev/discussions/naddr1bus",
+        },
+      ],
+    };
+    getBusStopAdvice.mockResolvedValue(adviceOutput);
+
+    const output = await runSearchRoute(
+      {
+        origin: { coordinates: { lat: 35, lng: 139 } },
+        destination: { coordinates: { lat: 36, lng: 140 } },
+      },
+      { getBusStopAdvice },
+    );
+
+    expect(getBusStopAdvice).toHaveBeenCalledWith({ stops: ["神田駅", "区役所前"] });
+    expect(output.stopAdvice).toEqual(adviceOutput);
+  });
+
+  it("経路がないときはアドバイスを取得しない", async () => {
+    jest.mocked(searchRoutesCore).mockResolvedValue({
+      status: "success" as const,
+      query: QUERY,
+      routeInfo: {
+        ...ROUTE_INFO,
+        hasRoute: false,
+        type: "none" as const,
+        routes: [],
+        message: "経路が見つかりませんでした",
+        originStop: { stopId: "unknown", stopName: "最寄りバス停", distance: 0 },
+        destinationStop: { stopId: "unknown", stopName: "目的地最寄りバス停", distance: 0 },
+      },
+    });
+    const output = await runSearchRoute(
+      {
+        origin: { coordinates: { lat: 35, lng: 139 } },
+        destination: { coordinates: { lat: 36, lng: 140 } },
+      },
+      { getBusStopAdvice },
+    );
+
+    expect(getBusStopAdvice).not.toHaveBeenCalled();
+    expect(output.stopAdvice).toBeUndefined();
+  });
+
+  it("search_routeで取得したアドバイスはget_bus_stop_adviceでもキャッシュから返す", async () => {
+    const snapshot: DiscussionModerationSnapshot = {
+      primaryEvents: [],
+      moderatorRequestEvents: [],
+      approvalEvents: [],
+      relayUrls: ["wss://r1.example"],
+      initialRelayUrls: ["wss://r1.example"],
+      attemptedRelayUrls: ["wss://r1.example"],
+      nextRelayUrls: [],
+      successfulRelayUrls: ["wss://r1.example"],
+      completionReason: "eose",
+      approvalState: "approved",
+    };
+    const readBusStopSnapshot = jest.fn().mockResolvedValue(snapshot);
+    const tools = createDiscussionTools({
+      enabled: true,
+      appUrl: "https://kazaguruma-transit.nawashiro.dev",
+      config: {
+        busStopDiscussionId: `34550:${"a".repeat(64)}:bus-stops`,
+        discussionListNaddr: "",
+        relays: [{ url: "wss://r1.example", read: true, write: false }],
+      },
+      readBusStopSnapshot,
+      projectBusStop: () => ({
+        posts: [],
+        topPostsByStop: new Map([
+          [
+            "神田駅",
+            {
+              id: "post-1",
+              content: "のりばで係員に声をかけてください。",
+              authorPubkey: "b".repeat(64),
+              discussionId: "34550:bus-stops",
+              busStopTag: "神田駅",
+              createdAt: 1_700_000_000,
+              approved: true,
+              evaluationStats: { positive: 3, negative: 1, total: 4, score: 0.5 },
+              event: {
+                id: "post-1",
+                pubkey: "b".repeat(64),
+                sig: "sig",
+                created_at: 1_700_000_000,
+                content: "のりばで係員に声をかけてください。",
+                tags: [],
+                kind: 1111,
+              },
+            },
+          ],
+        ]),
+        evaluations: [],
+      }),
+      readEvaluations: jest.fn().mockResolvedValue([]),
+      readDiscussions: jest.fn(),
+      readDiscussionsById: jest.fn(),
+      waitCapMs: 100,
+    });
+
+    const first = await runSearchRoute(
+      {
+        origin: { coordinates: { lat: 35, lng: 139 } },
+        destination: { coordinates: { lat: 36, lng: 140 } },
+      },
+      { getBusStopAdvice: tools.getBusStopAdvice },
+    );
+    const second = await tools.getBusStopAdvice({ stops: ["神田駅", "区役所前"] });
+
+    expect(readBusStopSnapshot).toHaveBeenCalledTimes(1);
+    expect(first.stopAdvice?.advice).toEqual([
+      expect.objectContaining({
+        stop: "神田駅",
+        content: "のりばで係員に声をかけてください。",
+      }),
+    ]);
+    expect(second.advice).toEqual(first.stopAdvice?.advice);
+  });
+
+  it("アドバイスの取得が例外を投げても経路の結果は返す", async () => {
+    getBusStopAdvice.mockRejectedValue(new Error("リレーに接続できません"));
+
+    const output = await runSearchRoute(
+      {
+        origin: { coordinates: { lat: 35, lng: 139 } },
+        destination: { coordinates: { lat: 36, lng: 140 } },
+      },
+      { getBusStopAdvice },
+    );
+
+    expect(getBusStopAdvice).toHaveBeenCalledTimes(1);
+    expect(output.hasRoute).toBe(true);
+    expect(output.stopAdvice).toBeUndefined();
   });
 });

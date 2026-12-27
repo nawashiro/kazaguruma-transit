@@ -164,7 +164,7 @@ export function registerMcpTools(server: McpServer): void {
     "search_route",
     {
       description:
-        "千代田区地域福祉交通「風ぐるま」の経路を検索する。出発地と目的地は場所名・施設ID・OSM要素・座標のいずれか一つで指定する。timeは日本時間のYYYY-MM-DDTHH:mmまたはオフセット付きISO 8601で、省略時は現在時刻。isDepartureはtrueで出発時刻・falseで到着時刻（省略時true）。prioritizeSpeedはtrueで早さ優先・falseでなるべく歩かない（省略時false）。",
+        "千代田区地域福祉交通「風ぐるま」の経路を検索する。出発地と目的地は場所名・施設ID・OSM要素・座標のいずれか一つで指定する。timeは日本時間のYYYY-MM-DDTHH:mmまたはオフセット付きISO 8601で、省略時は現在時刻。isDepartureはtrueで出発時刻・falseで到着時刻（省略時true）。prioritizeSpeedはtrueで早さ優先・falseでなるべく歩かない（省略時false）。経路があるときは、経路上の停留所（乗車・乗換・降車）のコミュニティによるアドバイスをstopAdviceとして含める。",
       inputSchema: {
         origin: placeInputSchema.describe("出発地"),
         destination: placeInputSchema.describe("目的地"),
@@ -187,7 +187,13 @@ export function registerMcpTools(server: McpServer): void {
       },
       outputSchema: routeOutputSchema,
     },
-    async (args) => jsonToolOutput(() => runSearchRoute(args)),
+    async (args) =>
+      jsonToolOutput(() =>
+        runSearchRoute(args, {
+          getBusStopAdvice: (adviceArgs) =>
+            discussionTools.getBusStopAdvice(adviceArgs),
+        }),
+      ),
   );
 
   server.registerTool(
@@ -296,7 +302,7 @@ export function registerMcpTools(server: McpServer): void {
     "get_bus_stop_advice",
     {
       description:
-        "停留所のコミュニティによるアドバイス（Nostrの読み取り専用）を返す。結果には取得時刻、取得元リレー、全体取得か部分取得かを含む。",
+        "好きな停留所のコミュニティによるアドバイス（Nostrの読み取り専用）を返す。経路検索の結果にも経路上の停留所のアドバイスが含まれるので、このツールは経路に含まれない停留所を個別に調べるときに使う。結果には取得時刻、取得元リレー、全体取得か部分取得かを含む。",
       inputSchema: {
         stops: z.array(z.string()).describe("停留所名の一覧"),
       },

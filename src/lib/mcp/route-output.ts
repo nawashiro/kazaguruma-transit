@@ -13,6 +13,7 @@ import {
   WALK_WARNING_LABEL,
   walkAccessLevel,
 } from "@/lib/transit/walk-access-level";
+import type { BusStopAdviceOutput } from "./tools/discussions";
 import type { RouteOutput } from "./schemas";
 
 export interface RouteOutputInput {
@@ -23,6 +24,21 @@ export interface RouteOutputInput {
   facility?: RouteDestinationFacility;
   osmDestination?: { name: string; wheelchair?: "yes" | "limited" | "no" };
   osmElement?: OsmElementRef;
+  stopAdvice?: BusStopAdviceOutput;
+}
+
+/** 乗車・乗換・降車の停留所名を、空文字を除いて乗降順に重複なく並べる。 */
+export function stopsOf(
+  routeInfo: Pick<RouteResultViewModel, "originStop" | "destinationStop" | "routes">,
+): string[] {
+  const names = [
+    routeInfo.originStop.stopName,
+    ...(routeInfo.routes[0]?.transfers ?? []).map(
+      (transfer) => transfer.transferStop.stopName,
+    ),
+    routeInfo.destinationStop.stopName,
+  ];
+  return [...new Set(names.filter((name) => name.length > 0))];
 }
 
 function walkWarning(meters: number | undefined): string | undefined {
@@ -154,6 +170,8 @@ export function mapRouteResultToOutput(input: RouteOutputInput): RouteOutput {
         }
       : undefined;
   const destinationWheelchair = toDestinationWheelchair(input);
+  const stopAdvice =
+    routeInfo.type === "none" ? undefined : input.stopAdvice;
 
   return {
     url,
@@ -201,5 +219,6 @@ export function mapRouteResultToOutput(input: RouteOutputInput): RouteOutput {
     ...(destinationWheelchair === undefined
       ? {}
       : { destinationWheelchair }),
+    ...(stopAdvice === undefined ? {} : { stopAdvice }),
   };
 }

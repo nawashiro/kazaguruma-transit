@@ -1,6 +1,6 @@
 jest.mock("server-only", () => ({}), { virtual: true });
 
-import { mapRouteResultToOutput } from "../route-output";
+import { mapRouteResultToOutput, stopsOf } from "../route-output";
 import type { RouteResultViewModel } from "@/lib/transit/route-result-model";
 import type { RouteNearbyToilets } from "@/lib/location/nearby-toilets";
 import { routeOutputSchema } from "../schemas";
@@ -14,6 +14,8 @@ const QUERY = {
 };
 
 const URL = "https://kazaguruma-transit.nawashiro.dev/routes?origin=35.68,139.76";
+
+const APP_URL = "https://kazaguruma-transit.nawashiro.dev";
 
 const ROUTE_INFO: RouteResultViewModel = {
   hasRoute: true,
@@ -267,6 +269,144 @@ describe("経路検索結果の出力への写し", () => {
         "入口には最大7センチの1段の段差があります。ほとんどの部屋には段がありません。",
       referenceUrl: "https://wheelmap.org/nodes/3851695361",
     });
+  });
+
+  it("停留所のアドバイスを同じ形で出力に写す", () => {
+    const stopAdvice = {
+      url: `${APP_URL}/discussions`,
+      fetchedAt: "2026-12-27T08:40:28.563Z",
+      relays: ["wss://r1.example"],
+      complete: true,
+      advice: [
+        {
+          stop: "神田駅",
+          content: "のりばで係員に声をかけてください。",
+          evaluationStats: { positive: 3, negative: 1, total: 4, score: 0.5 },
+          url: `${APP_URL}/discussions/naddr1bus`,
+        },
+      ],
+    };
+
+    const output = mapRouteResultToOutput({
+      routeInfo: ROUTE_INFO,
+      query: QUERY,
+      url: URL,
+      stopAdvice,
+    });
+
+    expect(routeOutputSchema.safeParse(output).success).toBe(true);
+    expect(output.stopAdvice).toEqual(stopAdvice);
+  });
+
+  it("部分取得の理由があるアドバイスも写す", () => {
+    const output = mapRouteResultToOutput({
+      routeInfo: ROUTE_INFO,
+      query: QUERY,
+      url: URL,
+      stopAdvice: {
+        url: `${APP_URL}/discussions`,
+        fetchedAt: "2026-12-27T08:40:28.563Z",
+        relays: ["wss://r1.example"],
+        complete: false,
+        reason: "idle-timeout",
+        advice: [],
+      },
+    });
+
+    expect(routeOutputSchema.safeParse(output).success).toBe(true);
+    expect(output.stopAdvice).toEqual({
+      url: `${APP_URL}/discussions`,
+      fetchedAt: "2026-12-27T08:40:28.563Z",
+      relays: ["wss://r1.example"],
+      complete: false,
+      reason: "idle-timeout",
+      advice: [],
+    });
+  });
+
+  it("取得できないアドバイスも写す", () => {
+    const output = mapRouteResultToOutput({
+      routeInfo: ROUTE_INFO,
+      query: QUERY,
+      url: URL,
+      stopAdvice: {
+        url: `${APP_URL}/discussions`,
+        fetchedAt: null,
+        relays: [],
+        complete: false,
+        reason: "意見交換機能が無効のため取得しません。",
+        advice: [],
+      },
+    });
+
+    expect(routeOutputSchema.safeParse(output).success).toBe(true);
+    expect(output.stopAdvice).toEqual(expect.objectContaining({ fetchedAt: null }));
+  });
+
+  it("経路がないときはアドバイスを写さない", () => {
+    const output = mapRouteResultToOutput({
+      routeInfo: {
+        hasRoute: false,
+        type: "none",
+        transfers: 0,
+        routes: [],
+        message: "経路が見つかりませんでした",
+        originStop: { stopId: "unknown", stopName: "最寄りバス停", distance: 0 },
+        destinationStop: {
+          stopId: "unknown",
+          stopName: "目的地最寄りバス停",
+          distance: 0,
+        },
+      },
+      query: QUERY,
+      url: URL,
+      stopAdvice: {
+        url: `${APP_URL}/discussions`,
+        fetchedAt: "2026-12-27T08:40:28.563Z",
+        relays: [],
+        complete: true,
+        advice: [],
+      },
+    });
+
+    expect(output.stopAdvice).toBeUndefined();
+    expect(routeOutputSchema.safeParse(output).success).toBe(true);
+  });
+
+  it("stopAdviceの形が不正なら出力契約に合わない", () => {
+    const output = mapRouteResultToOutput({
+      routeInfo: ROUTE_INFO,
+      query: QUERY,
+      url: URL,
+    });
+
+    expect(routeOutputSchema.safeParse(output).success).toBe(true);
+    expect(
+      routeOutputSchema.safeParse({
+        ...output,
+        stopAdvice: { url: `${APP_URL}/discussions`, fetchedAt: 123, relays: [], complete: true },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("乗車・乗換・降車の停留所名を重複なく乗降順に集める", () => {
+    expect(stopsOf(ROUTE_INFO)).toEqual(["神田駅", "九段下", "区役所前"]);
+    expect(
+      stopsOf({
+        ...ROUTE_INFO,
+        originStop: { stopId: "STP_001", stopName: "神田駅", distance: 0.2 },
+        destinationStop: { stopId: "STP_001", stopName: "神田駅", distance: 0.2 },
+        routes: [{ ...ROUTE_INFO.routes[0], transfers: [] }],
+      }),
+    ).toEqual(["神田駅"]);
+    expect(
+      stopsOf({
+        ...ROUTE_INFO,
+        originStop: { stopId: "none", stopName: "", distance: 0 },
+        destinationStop: { stopId: "none", stopName: "区役所前", distance: 0 },
+        routes: [],
+      }),
+    ).toEqual(["区役所前"]);
   });
 
   it("徒歩が遠い区間には警告の語を付ける", () => {

@@ -54,6 +54,23 @@ describe("案内ページの本文", () => {
     }
   });
 
+  it("使い方ページの末尾にAIから使う節があり、依頼文をコードブロックで載せる", () => {
+    const document = readGuide("content/guides/usage.md");
+    const last = document.sections[document.sections.length - 1];
+
+    expect(document.toc[document.toc.length - 1]).toEqual({
+      anchor: last.anchor,
+      label: "AIから使う",
+    });
+    const codeBlocks = last.children.filter((child) => child.type === "code");
+    expect(codeBlocks).toHaveLength(1);
+    const code = codeBlocks[0];
+    if (code.type !== "code") throw new Error("expected code block");
+    expect(code.value).toContain("https://kazaguruma-transit.nawashiro.dev/mcp");
+    expect(code.value).toContain("追加して");
+    expect(last.children.some((child) => child.type === "image")).toBe(false);
+  });
+
   it("生のHTMLを含まない", () => {
     for (const file of GUIDES) {
       const raw = readFileSync(path.resolve(process.cwd(), file), "utf8");

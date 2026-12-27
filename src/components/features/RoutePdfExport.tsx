@@ -6,6 +6,7 @@ import { track } from "@/lib/analytics/tracking";
 import { Departure } from "@/types/core";
 import type { RoutePlaceDisplay } from "@/lib/transit/route-place-display";
 import type { PostWithStats } from "@/types/discussion";
+import { buildRoutePdfRequest } from "@/lib/pdf/request-builder";
 import Button from "@/components/ui/Button";
 import { Download } from "lucide-react";
 import RubyText from "@/lib/ruby/RubyText";
@@ -100,32 +101,30 @@ const RoutePdfExport: React.FC<RoutePdfExportProps> = (props) => {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          originStop: props.originStop,
-          destinationStop: props.destinationStop,
-          routes: props.routes,
-          type: props.type,
-          transfers: props.transfers,
-          originLat: props.originLat,
-          originLng: props.originLng,
-          destLat: props.destLat,
-          destLng: props.destLng,
-          selectedDateTime: props.selectedDateTime,
-          walkPaths: props.walkPaths,
-          memoData: props.memoData ? Object.fromEntries(props.memoData) : undefined,
-          originPlace: props.originPlace
-            ? { ...props.originPlace }
-            : undefined,
-          destinationPlace: props.destinationPlace
-            ? { ...props.destinationPlace }
-            : undefined,
-          originWalkMeters: props.originWalkMeters,
-          destinationWalkMeters: props.destinationWalkMeters,
-          originWalkHasSteps: props.originWalkHasSteps,
-          destinationWalkHasSteps: props.destinationWalkHasSteps,
-          originWalkHasSteepSlope: props.originWalkHasSteepSlope,
-          destinationWalkHasSteepSlope: props.destinationWalkHasSteepSlope,
-        }),
+        body: JSON.stringify(
+          buildRoutePdfRequest({
+            originStop: props.originStop,
+            destinationStop: props.destinationStop,
+            routes: props.routes,
+            type: props.type,
+            transfers: props.transfers,
+            originLat: props.originLat,
+            originLng: props.originLng,
+            destLat: props.destLat,
+            destLng: props.destLng,
+            selectedDateTime: props.selectedDateTime,
+            walkPaths: props.walkPaths,
+            memoData: props.memoData,
+            originPlace: props.originPlace,
+            destinationPlace: props.destinationPlace,
+            originWalkMeters: props.originWalkMeters,
+            destinationWalkMeters: props.destinationWalkMeters,
+            originWalkHasSteps: props.originWalkHasSteps,
+            destinationWalkHasSteps: props.destinationWalkHasSteps,
+            originWalkHasSteepSlope: props.originWalkHasSteepSlope,
+            destinationWalkHasSteepSlope: props.destinationWalkHasSteepSlope,
+          }),
+        ),
       });
 
       if (!response.ok) {

@@ -14,7 +14,6 @@ import type {
 } from "./types";
 
 const UNSUPPORTED_NODES = new Set([
-  "code",
   "inlineCode",
   "table",
   "tableRow",
@@ -29,6 +28,7 @@ const UNSUPPORTED_NODES = new Set([
 type MdNode = {
   type: string;
   value?: string;
+  lang?: string;
   depth?: number;
   ordered?: boolean;
   url?: string;
@@ -204,6 +204,16 @@ function toBlock(node: MdNode, source: string, slugger: Slugger): GuideBlock {
     }
     case "image": {
       return { type: "image", url: node.url ?? "", alt: node.alt ?? "" };
+    }
+    case "code": {
+      const lang = typeof node.lang === "string" && node.lang.trim().length > 0
+        ? node.lang.trim()
+        : undefined;
+      return {
+        type: "code",
+        ...(lang === undefined ? {} : { lang }),
+        value: node.value ?? "",
+      };
     }
     default: {
       throw unsupported(node, source);

@@ -122,6 +122,17 @@ export function renderBlocks(
           />
         );
       }
+      case "code":
+        return (
+          <pre
+            key={index}
+            className="overflow-x-hidden whitespace-pre-wrap break-words rounded-box bg-base-200 p-4 text-base"
+          >
+            <code className="whitespace-pre-wrap break-words text-base">
+              {block.value}
+            </code>
+          </pre>
+        );
       default:
         return null;
     }

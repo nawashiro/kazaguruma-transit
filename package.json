@@ -1,6 +1,6 @@
 {
   "name": "kazaguruma-transit",
-  "version": "2.10.1",
+  "version": "2.11.0",
   "author": {
     "name": "Nawashiro"
   },
@@ -58,6 +58,7 @@
     "a11y:ci": "start-server-and-test \"next start -p 3100\" http://127.0.0.1:3100 \"LIGHTHOUSE_BASE_URL=http://127.0.0.1:3100 npm run accessibility:strict && ACCESSIBILITY_BASE_URL=http://127.0.0.1:3100 tsx scripts/accessibility-interactive-audit.ts\""
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@nostr-dev-kit/ndk": "latest",
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/client": "7.10.1",
@@ -83,7 +84,8 @@
     "sharp": "0.35.5",
     "tsx": "^4.19.3",
     "unified": "11.0.5",
-    "webpack-license-plugin": "^4.5.1"
+    "webpack-license-plugin": "^4.5.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",

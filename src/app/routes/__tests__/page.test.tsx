@@ -292,6 +292,8 @@ describe("RoutesPageの近隣トイレ", () => {
     expect(plainServerText(html)).toContain("120m");
     expect(plainServerText(html)).toContain("出発地のトイレ");
     expect(plainServerText(html)).toContain("バス停のトイレ");
+    expect(html).toContain("https://www.openstreetmap.org/node/2");
+    expect(html).toContain("https://www.openstreetmap.org/node/1");
   });
 
   it("経路がないときはトイレを解決しない", async () => {
@@ -378,6 +380,9 @@ describe("RoutesPageの近隣トイレ", () => {
     );
     expect(text).toContain("200m");
     expect(text).toContain("目的地のトイレ");
+    expect(renderToStaticMarkup(element)).toContain(
+      "https://www.openstreetmap.org/node/9",
+    );
     expect(text).toContain("10時0分");
     expect(text).toContain(
       _type === "施設" ? "施設へ行く" : _type === "OSM要素" ? "OSMへ行く" : "座標へ行く",

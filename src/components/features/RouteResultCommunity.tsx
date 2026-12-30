@@ -38,7 +38,7 @@ class CommunityBoundary extends Component<
 interface RouteResultCommunityProps {
   routeInfo: RouteResultViewModel;
   query: RouteSearchQuery;
-  /** アドバイスの下に続ける目的地の施設情報。 */
+  /** アドバイスの下に続ける目的地の施設情報とトイレの節。 */
   children?: ReactNode;
 }
 

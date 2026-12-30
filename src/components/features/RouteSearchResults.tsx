@@ -69,7 +69,6 @@ export default function RouteSearchResults({ result, nearbyToilets }: RouteSearc
           destinationPlace={result.routeInfo.destinationPlace}
           toiletDirectory={toiletDirectory}
         />
-        <RouteNearbyToiletSection groups={toiletDirectory?.groups ?? []} />
         <RouteResultCommunity routeInfo={result.routeInfo} query={result.query}>
           {result.facility !== undefined && (
             <DestinationFacilitySection facility={result.facility} />
@@ -82,6 +81,7 @@ export default function RouteSearchResults({ result, nearbyToilets }: RouteSearc
                 osmElement={result.osmElement}
               />
             )}
+          <RouteNearbyToiletSection groups={toiletDirectory?.groups ?? []} />
         </RouteResultCommunity>
       </>}
     </div>

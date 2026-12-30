@@ -173,7 +173,19 @@ describe("RouteSearchResultsの近隣トイレ", () => {
         name: /施設1 徒歩120m 車いす対応のトイレをGoogleマップ/,
       }),
     ).toBeInTheDocument();
+    expect(
+      within(originList).getByRole("link", {
+        name: /徒歩120m 車いす対応のトイレの施設1（OpenStreetMapを開きます）/,
+      }),
+    ).toHaveAttribute("href", "https://www.openstreetmap.org/node/1");
     expect(within(originList).queryByText("トイレ")).toBeNull();
+
+    const toiletHeading = screen.getByRole("heading", { level: 2, name: "トイレ" });
+    const pdf = screen.getByRole("button", { name: "PDF" });
+    expect(
+      toiletHeading.compareDocumentPosition(pdf) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
     const destinationList = within(section as HTMLElement).getByRole("list", {
       name: "目的地の施設の近くのトイレ",

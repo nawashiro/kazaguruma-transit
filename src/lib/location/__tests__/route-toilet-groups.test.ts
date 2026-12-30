@@ -90,6 +90,13 @@ describe("buildRouteToiletDirectory", () => {
       "降車バス停",
       "目的地の施設",
     ]);
+    expect(directory.groups.map((group) => group.heading)).toEqual([
+      "出発地の施設の近く",
+      "乗車バス停の近く",
+      "乗換バス停の近く",
+      "降車バス停の近く",
+      "目的地の施設の近く",
+    ]);
     expect(directory.groups.map((group) => group.id)).toEqual([
       "route-toilet-origin",
       "route-toilet-stop-0",
@@ -138,6 +145,7 @@ describe("buildRouteToiletDirectory", () => {
 
     expect(directory.groups[0]).toMatchObject({
       name: "緯度: 35.690000, 経度: 139.750000",
+      heading: "出発地の近く",
       ruby: false,
     });
   });
@@ -152,7 +160,45 @@ describe("buildRouteToiletDirectory", () => {
 
     expect(directory.groups[0]).toMatchObject({
       name: "緯度: 35.690000, 経度: 139.760000",
+      heading: "目的地の近く",
       ruby: false,
+    });
+  });
+
+  it("座標の表記だけの出発地は出発地の近くにする", () => {
+    const directory = buildRouteToiletDirectory(
+      {
+        ...routeInfo(),
+        originPlace: {
+          role: "origin",
+          label: "緯度: 35.690000, 経度: 139.750000",
+        },
+      },
+      ORIGIN,
+      DESTINATION,
+      { origin: [toilet(5)], byStopId: {}, destination: [] },
+    );
+
+    expect(directory.groups[0]).toMatchObject({
+      name: "緯度: 35.690000, 経度: 139.750000",
+      heading: "出発地の近く",
+    });
+  });
+
+  it("住所の目的地は住所にの近くを付ける", () => {
+    const directory = buildRouteToiletDirectory(
+      {
+        ...routeInfo(),
+        destinationPlace: { role: "destination", label: "千代田区麹町1丁目3番" },
+      },
+      ORIGIN,
+      DESTINATION,
+      { origin: [], byStopId: {}, destination: [toilet(4)] },
+    );
+
+    expect(directory.groups[0]).toMatchObject({
+      name: "千代田区麹町1丁目3番",
+      heading: "千代田区麹町1丁目3番の近く",
     });
   });
 

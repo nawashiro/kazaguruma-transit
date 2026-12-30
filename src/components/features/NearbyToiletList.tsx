@@ -36,7 +36,7 @@ function ToiletRow({
   return (
     <li className="list-row items-start">
       <div className="flex min-w-0 flex-1 flex-col gap-1 text-base">
-        <NameHeading className="text-base font-bold">
+        <NameHeading className="my-2 text-base font-bold">
           <a
             href={osmUrl}
             target="_blank"

@@ -176,6 +176,21 @@ describe("NearbyToiletList", () => {
     expect(heading.tagName).toBe("H4");
   });
 
+  it.each(["h3", "h4"] as const)(
+    "トイレ名の見出し(%s)は前後の要素と重ならないよう上下に余白を取る",
+    (headingLevel) => {
+      render(
+        <NearbyToiletList toilets={[TOILETS[0]]} headingLevel={headingLevel} />,
+      );
+
+      const heading = screen.getByRole("heading", {
+        level: headingLevel === "h3" ? 3 : 4,
+        name: /徒歩120m 車いす対応のトイレの公衆トイレA（OpenStreetMapを開きます）/,
+      });
+      expect(heading).toHaveClass("my-2");
+    },
+  );
+
   it("名前のリンクはnodeとwayのOSM要素ページを指す", () => {
     render(<NearbyToiletList toilets={TOILETS} />);
 

@@ -10,7 +10,15 @@ import { getToiletWheelchairStatus } from "@/lib/location/toilet-wheelchair";
 import { generateGoogleMapPointLink } from "@/utils/maps";
 import RubyText from "@/lib/ruby/RubyText";
 
-function ToiletRow({ toilet }: { toilet: NearbyToilet }) {
+type ToiletNameHeadingLevel = "h3" | "h4";
+
+function ToiletRow({
+  toilet,
+  headingLevel,
+}: {
+  toilet: NearbyToilet;
+  headingLevel: ToiletNameHeadingLevel;
+}) {
   const status = getToiletWheelchairStatus(toilet.wheelchair, toilet.element);
   const badgeClass =
     toilet.wheelchair === "yes"
@@ -24,10 +32,11 @@ function ToiletRow({ toilet }: { toilet: NearbyToilet }) {
   const osmUrl = `https://www.openstreetmap.org/${toilet.element.type}/${toilet.element.id}`;
   const displayName = toilet.name ?? "トイレ";
   const namePrefix = toilet.name === null ? "" : `${toilet.name} `;
+  const NameHeading = headingLevel;
   return (
     <li className="list-row items-start">
       <div className="flex min-w-0 flex-1 flex-col gap-1 text-base">
-        <p className="text-base font-bold">
+        <NameHeading className="text-base font-bold">
           <a
             href={osmUrl}
             target="_blank"
@@ -39,7 +48,7 @@ function ToiletRow({ toilet }: { toilet: NearbyToilet }) {
             <span className="sr-only">（OpenStreetMapを開きます）</span>
             <span className="sr-only">（新しいタブで開きます）</span>
           </a>
-        </p>
+        </NameHeading>
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={`badge badge-lg whitespace-nowrap text-base font-bold ${badgeClass}`}
@@ -104,9 +113,11 @@ function ToiletRow({ toilet }: { toilet: NearbyToilet }) {
 export function NearbyToiletList({
   toilets,
   label = "近くのトイレ",
+  headingLevel = "h3",
 }: {
   toilets: NearbyToilet[];
   label?: string;
+  headingLevel?: ToiletNameHeadingLevel;
 }) {
   if (toilets.length === 0) {
     return null;
@@ -117,6 +128,7 @@ export function NearbyToiletList({
         <ToiletRow
           key={`${toilet.element.type}/${toilet.element.id}`}
           toilet={toilet}
+          headingLevel={headingLevel}
         />
       ))}
     </ul>

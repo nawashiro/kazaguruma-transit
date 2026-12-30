@@ -174,6 +174,12 @@ describe("RouteSearchResultsの近隣トイレ", () => {
       }),
     ).toBeInTheDocument();
     expect(
+      within(originList).getByRole("heading", {
+        level: 4,
+        name: /徒歩120m 車いす対応のトイレの施設1（OpenStreetMapを開きます）/,
+      }),
+    ).toBeInTheDocument();
+    expect(
       within(originList).getByRole("link", {
         name: /徒歩120m 車いす対応のトイレの施設1（OpenStreetMapを開きます）/,
       }),

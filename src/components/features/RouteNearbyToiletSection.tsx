@@ -32,6 +32,7 @@ export function RouteNearbyToiletSection({
             <NearbyToiletList
               toilets={group.toilets}
               label={`${group.name}の近くのトイレ`}
+              headingLevel="h4"
             />
           </section>
         ))}

@@ -154,6 +154,28 @@ describe("NearbyToiletList", () => {
     ).toBeTruthy();
   });
 
+  it("名前行を既定ではh3の見出しにする", () => {
+    render(<NearbyToiletList toilets={[TOILETS[0]]} />);
+
+    const heading = screen.getByRole("heading", {
+      level: 3,
+      name: /徒歩120m 車いす対応のトイレの公衆トイレA（OpenStreetMapを開きます）/,
+    });
+    expect(heading.tagName).toBe("H3");
+  });
+
+  it("見出しレベルを指定できる", () => {
+    render(
+      <NearbyToiletList toilets={[TOILETS[0]]} headingLevel="h4" />,
+    );
+
+    const heading = screen.getByRole("heading", {
+      level: 4,
+      name: /徒歩120m 車いす対応のトイレの公衆トイレA（OpenStreetMapを開きます）/,
+    });
+    expect(heading.tagName).toBe("H4");
+  });
+
   it("名前のリンクはnodeとwayのOSM要素ページを指す", () => {
     render(<NearbyToiletList toilets={TOILETS} />);
 

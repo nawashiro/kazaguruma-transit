@@ -27,11 +27,12 @@ export function RouteNearbyToiletSection({
               id={`${group.id}-heading`}
               className="mb-2 text-lg font-medium"
             >
-              {group.ruby ? <RubyText>{group.name}</RubyText> : group.name}
+              {group.ruby ? <RubyText>{group.heading}</RubyText> : group.heading}
             </h3>
             <NearbyToiletList
               toilets={group.toilets}
-              label={`${group.name}の近くのトイレ`}
+              label={`${group.heading}のトイレ`}
+              headingLevel="h4"
             />
           </section>
         ))}

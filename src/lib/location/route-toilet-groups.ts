@@ -2,12 +2,17 @@ import type {
   RouteDisplayStop,
   RouteResultViewModel,
 } from "@/lib/transit/route-result-model";
-import { formatRoutePlaceCoordinates } from "@/lib/transit/route-place-display";
+import {
+  formatRoutePlaceCoordinates,
+  ROUTE_PLACE_ROLE_LABEL,
+  type RoutePlaceRole,
+} from "@/lib/transit/route-place-display";
 import type { NearbyToilet, RouteNearbyToilets } from "./nearby-toilets";
 
 export interface RouteToiletGroup {
   id: string;
   name: string;
+  heading: string;
   ruby: boolean;
   toilets: NearbyToilet[];
 }
@@ -60,6 +65,17 @@ function collectStops(
   return [...stops.entries()].map(([id, name]) => ({ id, name }));
 }
 
+function nearbyHeading(
+  label: string,
+  role: RoutePlaceRole,
+  point: { lat: number; lng: number },
+): string {
+  const coordinates = formatRoutePlaceCoordinates(point.lat, point.lng);
+  return label === coordinates
+    ? `${ROUTE_PLACE_ROLE_LABEL[role]}の近く`
+    : `${label}の近く`;
+}
+
 /**
  * 経路結果のトイレを、バス停と目的地の場所ごとにまとめる。
  * タイムラインの目次リンクと、下のトイレ一覧の見出しで同じIDを使う。
@@ -86,6 +102,7 @@ export function buildRouteToiletDirectory(
     groups.push({
       id,
       name: label,
+      heading: nearbyHeading(label, "origin", origin),
       ruby:
         routeInfo.originPlace !== undefined &&
         !routeInfo.originPlace.labelFromLocationIndex,
@@ -102,7 +119,13 @@ export function buildRouteToiletDirectory(
     }
     const id = `route-toilet-stop-${stopIndex}`;
     stopIndex += 1;
-    groups.push({ id, name: stop.name, ruby: true, toilets });
+    groups.push({
+      id,
+      name: stop.name,
+      heading: `${stop.name}の近く`,
+      ruby: true,
+      toilets,
+    });
     stopLinks[stop.id] = id;
   }
 
@@ -114,6 +137,7 @@ export function buildRouteToiletDirectory(
     groups.push({
       id,
       name: label,
+      heading: nearbyHeading(label, "destination", destination),
       ruby:
         routeInfo.destinationPlace !== undefined &&
         !routeInfo.destinationPlace.labelFromLocationIndex,

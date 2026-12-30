@@ -147,16 +147,16 @@ describe("RouteSearchResultsの近隣トイレ", () => {
     const section = heading.closest("section");
     expect(section).not.toBeNull();
     expect(
-      within(section as HTMLElement).getByRole("heading", { level: 3, name: "出発地の施設" }),
+      within(section as HTMLElement).getByRole("heading", { level: 3, name: "出発地の施設の近く" }),
     ).toBeInTheDocument();
     expect(
-      within(section as HTMLElement).getByRole("heading", { level: 3, name: "乗車バス停" }),
+      within(section as HTMLElement).getByRole("heading", { level: 3, name: "乗車バス停の近く" }),
     ).toBeInTheDocument();
     expect(
-      within(section as HTMLElement).getByRole("heading", { level: 3, name: "降車バス停" }),
+      within(section as HTMLElement).getByRole("heading", { level: 3, name: "降車バス停の近く" }),
     ).toBeInTheDocument();
     expect(
-      within(section as HTMLElement).getByRole("heading", { level: 3, name: "目的地の施設" }),
+      within(section as HTMLElement).getByRole("heading", { level: 3, name: "目的地の施設の近く" }),
     ).toBeInTheDocument();
 
     const originPlaceList = within(section as HTMLElement).getByRole("list", {
@@ -171,6 +171,12 @@ describe("RouteSearchResultsの近隣トイレ", () => {
     expect(
       within(originList).getByRole("link", {
         name: /施設1 徒歩120m 車いす対応のトイレをGoogleマップ/,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(originList).getByRole("heading", {
+        level: 4,
+        name: /徒歩120m 車いす対応のトイレの施設1（OpenStreetMapを開きます）/,
       }),
     ).toBeInTheDocument();
     expect(
@@ -202,6 +208,53 @@ describe("RouteSearchResultsの近隣トイレ", () => {
     ).toBeTruthy();
   });
 
+  it("名前も住所も無い出発地と目的地では役割の名前を見出しにする", () => {
+    const base = directResult();
+    const result = {
+      ...base,
+      routeInfo: {
+        ...base.routeInfo,
+        originPlace: {
+          role: "origin" as const,
+          label: "緯度: 35.690000, 経度: 139.750000",
+        },
+        destinationPlace: {
+          role: "destination" as const,
+          label: "緯度: 35.690000, 経度: 139.760000",
+        },
+      },
+    };
+    render(
+      <RouteSearchResults result={result} nearbyToilets={nearbyToilets()} />,
+    );
+
+    const heading = screen.getByRole("heading", { level: 2, name: "トイレ" });
+    const section = heading.closest("section");
+    expect(section).not.toBeNull();
+    expect(
+      within(section as HTMLElement).getByRole("heading", {
+        level: 3,
+        name: "出発地の近く",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(section as HTMLElement).getByRole("heading", {
+        level: 3,
+        name: "目的地の近く",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(section as HTMLElement).getByRole("list", {
+        name: "出発地の近くのトイレ",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(section as HTMLElement).getByRole("list", {
+        name: "目的地の近くのトイレ",
+      }),
+    ).toBeInTheDocument();
+  });
+
   it("目次リンクのIDと同じ場所の見出しが下にある", () => {
     render(
       <RouteSearchResults result={directResult()} nearbyToilets={nearbyToilets()} />,
@@ -209,7 +262,7 @@ describe("RouteSearchResultsの近隣トイレ", () => {
 
     const target = document.getElementById("route-toilet-stop-0");
     expect(target).not.toBeNull();
-    expect(target).toHaveAccessibleName("乗車バス停");
+    expect(target).toHaveAccessibleName("乗車バス停の近く");
     expect(screen.getByRole("link", { name: "乗車バス停のトイレ" })).toHaveAttribute(
       "href",
       "#route-toilet-stop-0",
@@ -225,7 +278,7 @@ describe("RouteSearchResultsの近隣トイレ", () => {
       screen.getAllByRole("link", { name: "乗換バス停のトイレ" }),
     ).toHaveLength(1);
     expect(
-      screen.getAllByRole("heading", { level: 3, name: "乗換バス停" }),
+      screen.getAllByRole("heading", { level: 3, name: "乗換バス停の近く" }),
     ).toHaveLength(1);
     expect(screen.getByRole("link", { name: "乗換バス停のトイレ" })).toHaveAttribute(
       "href",
@@ -250,7 +303,7 @@ describe("RouteSearchResultsの近隣トイレ", () => {
       screen.queryByRole("link", { name: "降車バス停のトイレ" }),
     ).toBeNull();
     expect(
-      screen.queryByRole("heading", { level: 3, name: "降車バス停" }),
+      screen.queryByRole("heading", { level: 3, name: "降車バス停の近く" }),
     ).toBeNull();
   });
 

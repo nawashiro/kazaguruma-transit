@@ -1549,6 +1549,12 @@ describe("/locations/location-detail/[id] の近くのトイレ", () => {
     expect(screen.getByText("120m")).toBeInTheDocument();
     const toiletList = screen.getByRole("list", { name: "近くのトイレ" });
     expect(
+      within(toiletList).getByRole("heading", {
+        level: 3,
+        name: /徒歩120m 車いす対応のトイレの近くのトイレA（OpenStreetMapを開きます）/,
+      }),
+    ).toBeInTheDocument();
+    expect(
       within(toiletList).getByRole("link", {
         name: /近くのトイレA 徒歩120m 車いす対応のトイレをGoogleマップ/,
       }),

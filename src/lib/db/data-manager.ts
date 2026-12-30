@@ -3,7 +3,7 @@ import { logger } from "../../utils/logger";
 import type { Prisma } from "../../generated/prisma/client";
 
 export interface RateLimitRecord {
-  ip: string;
+  key: string;
   count: number;
   lastAccess: number;
 }
@@ -53,9 +53,9 @@ class DataManager {
   }
 
   /**
-   * IPアドレスのレート制限情報を取得
+   * レート制限情報を取得
    */
-  async getRateLimitByIp(ip: string): Promise<RateLimitRecord | null> {
+  async getRateLimitByKey(key: string): Promise<RateLimitRecord | null> {
     try {
       if (!this.initialized) {
         await this.init();
@@ -63,9 +63,9 @@ class DataManager {
 
       try {
         const query = {
-          where: { ip },
+          where: { key },
           select: {
-            ip: true,
+            key: true,
             count: true,
             last_access: true,
           },
@@ -76,7 +76,7 @@ class DataManager {
         if (!result) return null;
 
         return {
-          ip: result.ip,
+          key: result.key,
           count: result.count,
           lastAccess: Number(result.last_access),
         };
@@ -84,7 +84,7 @@ class DataManager {
         logger.error("[DataManager] レート制限情報取得エラー:", error);
         // DB操作エラー時は制限なしとせず、デフォルトの高い値を返す
         return {
-          ip,
+          key,
           count: 999, // 制限値を超える値を返す
           lastAccess: Date.now(),
         };
@@ -96,7 +96,7 @@ class DataManager {
       );
       // DB初期化に失敗した場合も制限なしとせず、デフォルトの高い値を返す
       return {
-        ip,
+        key,
         count: 999, // 制限値を超える値を返す
         lastAccess: Date.now(),
       };
@@ -104,20 +104,20 @@ class DataManager {
   }
 
   /**
-   * IPアドレスのレート制限カウントを更新
+   * レート制限カウントを更新
    */
-  async incrementRateLimit(ip: string): Promise<void> {
+  async incrementRateLimit(key: string): Promise<void> {
     try {
       if (!this.initialized) {
         await this.init();
       }
 
       const now = Date.now();
-      const existing = await this.getRateLimitByIp(ip);
+      const existing = await this.getRateLimitByKey(key);
 
       if (existing) {
         const updateQuery = {
-          where: { ip },
+          where: { key },
           data: {
             count: { increment: 1 },
             last_access: BigInt(now),
@@ -128,7 +128,7 @@ class DataManager {
       } else {
         const createQuery = {
           data: {
-            ip,
+            key,
             count: 1,
             last_access: BigInt(now),
           },
@@ -143,22 +143,22 @@ class DataManager {
   }
 
   /**
-   * IPアドレスのレート制限をリセット
+   * レート制限をリセット
    */
-  async resetRateLimit(ip: string): Promise<void> {
+  async resetRateLimit(key: string): Promise<void> {
     try {
       if (!this.initialized) {
         await this.init();
       }
 
       const upsertQuery = {
-        where: { ip },
+        where: { key },
         update: {
           count: 0,
           last_access: BigInt(Date.now()),
         },
         create: {
-          ip,
+          key,
           count: 0,
           last_access: BigInt(Date.now()),
         },
@@ -167,6 +167,22 @@ class DataManager {
       await prisma.rateLimit.upsert(upsertQuery);
     } catch (error) {
       logger.error("[DataManager] レート制限リセットエラー:", error);
+      throw error;
+    }
+  }
+
+  /**
+   * 保存されているレート制限レコードをすべて削除
+   */
+  async clearRateLimits(): Promise<void> {
+    try {
+      if (!this.initialized) {
+        await this.init();
+      }
+
+      await prisma.rateLimit.deleteMany();
+    } catch (error) {
+      logger.error("[DataManager] レート制限削除エラー:", error);
       throw error;
     }
   }

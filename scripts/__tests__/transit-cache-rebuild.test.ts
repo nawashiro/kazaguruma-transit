@@ -39,8 +39,8 @@ it("replaces old data and resets counters without manual deletion", () => {
     import { prisma } from ${JSON.stringify(path.join(projectRoot, "src/lib/db/prisma.ts"))};
     try {
       assert.equal(await prisma.rateLimit.count(), 0);
-      await prisma.rateLimit.create({data: {ip: "127.0.0.1", count: 1, last_access: BigInt(123)}});
-      assert.equal((await prisma.rateLimit.findUniqueOrThrow({where: {ip: "127.0.0.1"}})).last_access, BigInt(123));
+      await prisma.rateLimit.create({data: {key: "127.0.0.1", count: 1, last_access: BigInt(123)}});
+      assert.equal((await prisma.rateLimit.findUniqueOrThrow({where: {key: "127.0.0.1"}})).last_access, BigInt(123));
       assert.equal(await prisma.stop.count(), 2);
       assert.equal(await prisma.stop.findUnique({where: {id: "stale-only"}}), null);
       const departures = await prisma.stopTime.findMany({

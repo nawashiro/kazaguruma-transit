@@ -10,7 +10,7 @@ jest.unmock("@/lib/api/rate-limit-middleware");
 jest.mock("@/lib/db/data-manager", () => ({
   dataManager: {
     init: jest.fn(),
-    getRateLimitByIp: jest.fn(),
+    getRateLimitByKey: jest.fn(),
     resetRateLimit: jest.fn(),
     incrementRateLimit: jest.fn(),
   },
@@ -39,7 +39,7 @@ describe("/api/geocode", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     db.init.mockResolvedValue(undefined);
-    db.getRateLimitByIp.mockResolvedValue(null);
+    db.getRateLimitByKey.mockResolvedValue(null);
     db.incrementRateLimit.mockResolvedValue(undefined);
     findManyMock.mockResolvedValue([]);
   });
@@ -165,8 +165,8 @@ describe("/api/geocode", () => {
   });
 
   it("同じ利用元から繰り返し検索しても429を返さない", async () => {
-    db.getRateLimitByIp.mockResolvedValue({
-      ip: "192.0.2.1",
+    db.getRateLimitByKey.mockResolvedValue({
+      key: "192.0.2.1",
       count: 600,
       lastAccess: Date.now(),
     });
@@ -175,7 +175,7 @@ describe("/api/geocode", () => {
       expect(response.status).toBe(200);
       expect((await response.json()).results.length).toBeGreaterThan(0);
     }
-    expect(db.getRateLimitByIp).not.toHaveBeenCalled();
+    expect(db.getRateLimitByKey).not.toHaveBeenCalled();
     expect(db.incrementRateLimit).not.toHaveBeenCalled();
   });
 

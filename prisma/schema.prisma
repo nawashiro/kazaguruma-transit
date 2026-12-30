@@ -121,7 +121,7 @@ model StopTime {
 
 // アプリケーション固有のデータモデル
 model RateLimit {
-  ip              String   @id
+  key             String   @id
   count           Int
   last_access     BigInt   @map("last_access")
 

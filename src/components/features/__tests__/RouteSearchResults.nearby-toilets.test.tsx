@@ -20,6 +20,7 @@ function toilet(id: number, distanceMeters: number) {
     element: { type: "node" as const, id },
     lat: 35.69,
     lng: 139.75,
+    name: `施設${id}`,
     distanceMeters,
     wheelchair: "yes" as const,
     accessCustomers: false,
@@ -167,6 +168,11 @@ describe("RouteSearchResultsの近隣トイレ", () => {
       name: "乗車バス停の近くのトイレ",
     });
     expect(within(originList).getByText("120m")).toBeInTheDocument();
+    expect(
+      within(originList).getByRole("link", {
+        name: /施設1 徒歩120m 車いす対応のトイレをGoogleマップ/,
+      }),
+    ).toBeInTheDocument();
     expect(within(originList).queryByText("トイレ")).toBeNull();
 
     const destinationList = within(section as HTMLElement).getByRole("list", {

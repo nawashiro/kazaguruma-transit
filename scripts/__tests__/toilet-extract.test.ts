@@ -8,7 +8,7 @@ const ITEMS = [
     id: 1,
     lat: 35.69,
     lon: 139.75,
-    tags: { amenity: "toilets", wheelchair: "yes" },
+    tags: { amenity: "toilets", wheelchair: "yes", name: "公衆トイレA" },
   },
   {
     type: "node",
@@ -59,6 +59,66 @@ const ITEMS = [
     },
   },
   { type: "node", id: 7, lat: 35.696, lon: 139.756, tags: { amenity: "cafe" } },
+  {
+    type: "node",
+    id: 8,
+    lat: 35.6965,
+    lon: 139.7565,
+    tags: {
+      amenity: "cafe",
+      name: "カフェテスト",
+      toilets: "yes",
+      wheelchair: "yes",
+      access: "customers",
+      fee: "yes",
+    },
+  },
+  {
+    type: "node",
+    id: 9,
+    lat: 35.6967,
+    lon: 139.7567,
+    tags: { railway: "station", name: "駅テスト", "toilets:wheelchair": "yes" },
+  },
+  {
+    type: "node",
+    id: 12,
+    lat: 35.6969,
+    lon: 139.7569,
+    tags: {
+      amenity: "restaurant",
+      name: "レストラン",
+      "toilets:access": "customers",
+      "toilets:wheelchair": "limited",
+      "toilets:fee": "yes",
+      wheelchair: "no",
+      access: "private",
+      fee: "no",
+    },
+  },
+  {
+    type: "node",
+    id: 13,
+    lat: 35.6971,
+    lon: 139.7571,
+    tags: { amenity: "restaurant", toilets: "yes", "toilets:access": "private" },
+  },
+  {
+    type: "node",
+    id: 14,
+    lat: 35.6973,
+    lon: 139.7573,
+    tags: { amenity: "restaurant", toilets: "yes", "toilets:access": "no" },
+  },
+  { type: "node", id: 15, lat: 35.6975, lon: 139.7575, tags: { shop: "convenience", toilets: "no" } },
+  { type: "node", id: 16, lat: 35.6977, lon: 139.7577, tags: { shop: "convenience", toilets: "separate" } },
+  {
+    type: "node",
+    id: 17,
+    lat: 35.6979,
+    lon: 139.7579,
+    tags: { amenity: "community_centre", name: "公民館", "toilets:access": "yes" },
+  },
   { type: "node", id: 10, lat: 35.697, lon: 139.757 },
   { type: "node", id: 11, lat: 35.699, lon: 139.759 },
   {
@@ -72,6 +132,12 @@ const ITEMS = [
     id: 21,
     refs: [999],
     tags: { amenity: "toilets", wheelchair: "yes" },
+  },
+  {
+    type: "way",
+    id: 22,
+    refs: [10, 11],
+    tags: { building: "yes", name: "駅ビル", toilets: "yes", "toilets:wheelchair": "no" },
   },
   {
     type: "relation",
@@ -91,7 +157,7 @@ async function extract(items: unknown[] = ITEMS, bounds?: Parameters<typeof extr
 }
 
 describe("extractToilets", () => {
-  it("amenity=toiletsのnodeとwayを拾う", async () => {
+  it("amenity=toiletsとtoiletsタグのnodeとwayを拾う", async () => {
     const result = await extract();
 
     expect(result.toilets.map((toilet) => toilet.element)).toEqual([
@@ -99,8 +165,72 @@ describe("extractToilets", () => {
       { type: "node", id: 4 },
       { type: "node", id: 5 },
       { type: "node", id: 6 },
+      { type: "node", id: 8 },
+      { type: "node", id: 9 },
+      { type: "node", id: 12 },
+      { type: "node", id: 17 },
       { type: "way", id: 20 },
+      { type: "way", id: 22 },
     ]);
+  });
+
+  it("toilets=noとtoilets=separateの地物を拾わない", async () => {
+    const result = await extract();
+
+    expect(result.toilets.map((toilet) => toilet.element.id)).not.toContain(15);
+    expect(result.toilets.map((toilet) => toilet.element.id)).not.toContain(16);
+  });
+
+  it("紐づくトイレは宿主の属性を使わずtoilets:*だけを使う", async () => {
+    const result = await extract();
+    const byId = new Map(result.toilets.map((toilet) => [toilet.element.id, toilet]));
+
+    expect(byId.get(8)).toMatchObject({
+      wheelchair: null,
+      accessCustomers: false,
+      fee: false,
+      name: "カフェテスト",
+    });
+    expect(byId.get(9)).toMatchObject({
+      wheelchair: "yes",
+      accessCustomers: false,
+      fee: false,
+      name: "駅テスト",
+    });
+    expect(byId.get(12)).toMatchObject({
+      wheelchair: "limited",
+      accessCustomers: true,
+      fee: true,
+      name: "レストラン",
+    });
+    expect(byId.get(22)).toMatchObject({
+      wheelchair: "no",
+      accessCustomers: false,
+      fee: false,
+      name: "駅ビル",
+    });
+    expect(byId.get(17)).toMatchObject({
+      wheelchair: null,
+      accessCustomers: false,
+      fee: false,
+      name: "公民館",
+    });
+  });
+
+  it("紐づくトイレのtoilets:accessがprivateかnoなら除く", async () => {
+    const result = await extract();
+
+    expect(result.toilets.map((toilet) => toilet.element.id)).not.toContain(13);
+    expect(result.toilets.map((toilet) => toilet.element.id)).not.toContain(14);
+  });
+
+  it("名前を生成物へ書き、名前が無ければnullにする", async () => {
+    const result = await extract();
+    const byId = new Map(result.toilets.map((toilet) => [toilet.element.id, toilet]));
+
+    expect(byId.get(1)?.name).toBe("公衆トイレA");
+    expect(byId.get(9)?.name).toBe("駅テスト");
+    expect(byId.get(4)?.name).toBeNull();
   });
 
   it("wayの位置は構成ノードの平均にする", async () => {
@@ -109,6 +239,9 @@ describe("extractToilets", () => {
 
     expect(way?.lat).toBeCloseTo(35.698, 6);
     expect(way?.lng).toBeCloseTo(139.758, 6);
+    const attachedWay = result.toilets.find((toilet) => toilet.element.id === 22);
+    expect(attachedWay?.lat).toBeCloseTo(35.698, 6);
+    expect(attachedWay?.lng).toBeCloseTo(139.758, 6);
   });
 
   it("accessがprivateとnoのトイレを除く", async () => {

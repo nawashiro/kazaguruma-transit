@@ -92,6 +92,7 @@ const TOILETS: RouteNearbyToilets = {
       element: { type: "node", id: 1 },
       lat: 35.681,
       lng: 139.761,
+      name: "公衆トイレA",
       distanceMeters: 120,
       wheelchair: "yes",
       accessCustomers: false,
@@ -106,6 +107,7 @@ const TOILETS: RouteNearbyToilets = {
         element: { type: "way", id: 2 },
         lat: 35.6951,
         lng: 139.7521,
+        name: null,
         distanceMeters: 80,
         wheelchair: "limited",
         accessCustomers: true,
@@ -210,6 +212,9 @@ describe("経路検索結果の出力への写し", () => {
         toilets: TOILETS.byStopId.STP_005,
       },
     ]);
+    const parsed = routeOutputSchema.parse(output);
+    expect(parsed.toilets[0]?.toilets[0]).toMatchObject({ name: "公衆トイレA" });
+    expect(parsed.toilets[1]?.toilets[0]).toMatchObject({ name: null });
     expect(output.destinationWheelchair).toEqual({
       name: "千代田区役所",
       facilityId: "urn:uuid:00000000-0000-4000-8000-000000000001",

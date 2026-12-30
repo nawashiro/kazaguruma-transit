@@ -34,6 +34,7 @@ export const toiletSchema = z.object({
   }),
   lat: z.number(),
   lng: z.number(),
+  name: z.string().nullable(),
   distanceMeters: z.number(),
   wheelchair: z.enum(["yes", "limited", "no"]).nullable(),
   accessCustomers: z.boolean(),

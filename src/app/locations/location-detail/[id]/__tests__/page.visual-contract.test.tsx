@@ -523,6 +523,7 @@ describe("location detail nearby toilets", () => {
         element: { type: "node", id: 300 },
         lat: 35.694,
         lng: 139.768,
+        name: "公衆トイレA",
         distanceMeters: 120,
         wheelchair: "yes",
         accessCustomers: false,

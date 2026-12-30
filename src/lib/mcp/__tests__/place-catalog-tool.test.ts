@@ -85,6 +85,7 @@ const TOILETS = [
     element: { type: "node" as const, id: 5 },
     lat: 35.691,
     lng: 139.751,
+    name: "公衆トイレA",
     distanceMeters: 80,
     wheelchair: "yes" as const,
     accessCustomers: false,

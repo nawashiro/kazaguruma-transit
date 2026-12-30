@@ -39,6 +39,7 @@ const TOILETS: NearbyToilet[] = [
     element: { type: "node", id: 1 },
     lat: 35.69,
     lng: 139.75,
+    name: "公衆トイレA",
     distanceMeters: 120,
     wheelchair: "yes",
     accessCustomers: true,
@@ -50,6 +51,7 @@ const TOILETS: NearbyToilet[] = [
     element: { type: "way", id: 20 },
     lat: 35.691,
     lng: 139.751,
+    name: null,
     distanceMeters: 200,
     wheelchair: null,
     accessCustomers: false,
@@ -111,6 +113,49 @@ describe("NearbyToiletList", () => {
     precedes(slope, editLink);
   });
 
+  it("名前があるトイレは名前を状態より上に表示する", () => {
+    render(
+      <NearbyToiletList toilets={[{ ...TOILETS[0], name: "神田駅" }]} />,
+    );
+
+    const list = screen.getByRole("list", { name: "近くのトイレ" });
+    const row = within(list).getAllByRole("listitem")[0];
+    const name = byBaseText(row, "神田駅");
+    const status = byBaseText(row, "車いす対応");
+
+    expect(
+      name.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("名前が無いトイレは名前の欄を表示しない", () => {
+    render(<NearbyToiletList toilets={[TOILETS[1]]} />);
+
+    const list = screen.getByRole("list", { name: "近くのトイレ" });
+    const row = within(list).getAllByRole("listitem")[0];
+    expect(within(row).queryByText("公衆トイレA")).toBeNull();
+    expect(
+      [...row.querySelectorAll("p")].every((p) => baseText(p).length > 0),
+    ).toBe(true);
+  });
+
+  it("読み上げ名にトイレの名前を含める", () => {
+    render(
+      <NearbyToiletList toilets={[{ ...TOILETS[0], name: "神田駅" }]} />,
+    );
+
+    expect(
+      screen.getByRole("link", {
+        name: "神田駅 徒歩120m 車いす対応のトイレをGoogleマップ（新しいタブで開きます）",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", {
+        name: "神田駅 徒歩120m 車いす対応のトイレの車いす情報を編集する（WheelMapを開きます）（新しいタブで開きます）",
+      }),
+    ).toBeInTheDocument();
+  });
+
   it("行に「トイレ」の見出し語を表示しない", () => {
     render(<NearbyToiletList toilets={TOILETS} />);
 
@@ -142,7 +187,7 @@ describe("NearbyToiletList", () => {
     render(<NearbyToiletList toilets={TOILETS} />);
 
     const mapLink = screen.getByRole("link", {
-      name: /徒歩120m 車いす対応のトイレをGoogleマップ/,
+      name: /公衆トイレA 徒歩120m 車いす対応のトイレをGoogleマップ/,
     });
     expect(mapLink).toHaveAttribute(
       "href",

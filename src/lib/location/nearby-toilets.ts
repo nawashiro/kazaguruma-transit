@@ -26,6 +26,7 @@ export interface NearbyToilet {
   element: ToiletOSMElement;
   lat: number;
   lng: number;
+  name: string | null;
   distanceMeters: number;
   wheelchair: ToiletWheelchair;
   accessCustomers: boolean;
@@ -201,6 +202,7 @@ function toNearbyToilet(candidate: ToiletCandidate): NearbyToilet {
     element: candidate.toilet.element,
     lat: candidate.toilet.lat,
     lng: candidate.toilet.lng,
+    name: candidate.toilet.name,
     distanceMeters: Math.round(candidate.distanceKm * 1000),
     wheelchair: candidate.toilet.wheelchair,
     accessCustomers: candidate.toilet.accessCustomers,

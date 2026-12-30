@@ -1518,6 +1518,7 @@ const nearbyToilet = {
   element: { type: "node" as const, id: 300 },
   lat: 35.6941,
   lng: 139.7521,
+  name: "近くのトイレA",
   distanceMeters: 120,
   wheelchair: "yes" as const,
   accessCustomers: true,
@@ -1547,6 +1548,11 @@ describe("/locations/location-detail/[id] の近くのトイレ", () => {
     ).toBeTruthy();
     expect(screen.getByText("120m")).toBeInTheDocument();
     const toiletList = screen.getByRole("list", { name: "近くのトイレ" });
+    expect(
+      within(toiletList).getByRole("link", {
+        name: /近くのトイレA 徒歩120m 車いす対応のトイレをGoogleマップ/,
+      }),
+    ).toBeInTheDocument();
     const statusBadge = toiletList.querySelector(".badge");
     expect(baseText(statusBadge)).toBe("車いす対応");
     expect(statusBadge).toHaveClass("badge-success");

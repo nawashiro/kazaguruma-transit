@@ -5,7 +5,11 @@ import {
   resolveRouteNearbyToilets,
   type RouteToiletInfo,
 } from "../nearby-toilets";
-import type { ToiletArtifact, ToiletEntry } from "../toilet-artifact";
+import {
+  TOILET_ARTIFACT_VERSION,
+  type ToiletArtifact,
+  type ToiletEntry,
+} from "../toilet-artifact";
 import {
   buildWalkGraph,
   type WalkGraph,
@@ -49,6 +53,7 @@ function toilet(id: number, northKm: number): ToiletEntry {
   return {
     element: { type: "node", id },
     ...point(northKm),
+    name: null,
     wheelchair: "no",
     accessCustomers: false,
     fee: false,
@@ -57,7 +62,7 @@ function toilet(id: number, northKm: number): ToiletEntry {
 
 function artifact(): ToiletArtifact {
   return {
-    version: 1,
+    version: TOILET_ARTIFACT_VERSION,
     generatedAt: "2026-12-01T00:00:00.000Z",
     osmExtractAt: "2026-11-30T00:00:00.000Z",
     inputsDigest: "abc",

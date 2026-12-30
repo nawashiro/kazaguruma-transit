@@ -21,9 +21,15 @@ function ToiletRow({ toilet }: { toilet: NearbyToilet }) {
           ? "badge-error"
           : "badge-neutral";
   const mapUrl = generateGoogleMapPointLink(toilet.lat, toilet.lng);
+  const namePrefix = toilet.name === null ? "" : `${toilet.name} `;
   return (
     <li className="list-row items-start">
       <div className="flex min-w-0 flex-1 flex-col gap-1 text-base">
+        {toilet.name !== null && (
+          <p className="text-base font-bold">
+            <RubyText>{toilet.name}</RubyText>
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={`badge badge-lg whitespace-nowrap text-base font-bold ${badgeClass}`}
@@ -53,7 +59,7 @@ function ToiletRow({ toilet }: { toilet: NearbyToilet }) {
             rel="noopener noreferrer"
             className="link text-base"
           >
-            <span className="sr-only">{`徒歩${toilet.distanceMeters}m ${status.state}のトイレを`}</span>
+            <span className="sr-only">{`${namePrefix}徒歩${toilet.distanceMeters}m ${status.state}のトイレを`}</span>
             <RubyText>Googleマップ</RubyText>
             <span className="sr-only">（新しいタブで開きます）</span>
           </a>
@@ -75,7 +81,7 @@ function ToiletRow({ toilet }: { toilet: NearbyToilet }) {
             rel="noopener noreferrer"
             className="link inline-block text-base"
           >
-            <span className="sr-only">{`徒歩${toilet.distanceMeters}m ${status.state}のトイレの`}</span>
+            <span className="sr-only">{`${namePrefix}徒歩${toilet.distanceMeters}m ${status.state}のトイレの`}</span>
             <RubyText>{`${status.linkLabelMain}${status.linkLabelSub}`}</RubyText>
             <span className="sr-only">（新しいタブで開きます）</span>
           </a>

@@ -23,6 +23,13 @@ function byBaseText(root: ParentNode, text: string): HTMLElement {
   return match;
 }
 
+function visibleText(element: Element | null): string {
+  if (element === null) return "";
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt, .sr-only").forEach((node) => node.remove());
+  return clone.textContent ?? "";
+}
+
 function rubyBaseText(root: Element): string {
   return [...root.querySelectorAll("ruby")]
     .map((ruby) =>
@@ -39,6 +46,7 @@ const TOILETS: NearbyToilet[] = [
     element: { type: "node", id: 1 },
     lat: 35.69,
     lng: 139.75,
+    name: "公衆トイレA",
     distanceMeters: 120,
     wheelchair: "yes",
     accessCustomers: true,
@@ -50,6 +58,7 @@ const TOILETS: NearbyToilet[] = [
     element: { type: "way", id: 20 },
     lat: 35.691,
     lng: 139.751,
+    name: null,
     distanceMeters: 200,
     wheelchair: null,
     accessCustomers: false,
@@ -111,12 +120,91 @@ describe("NearbyToiletList", () => {
     precedes(slope, editLink);
   });
 
-  it("行に「トイレ」の見出し語を表示しない", () => {
-    render(<NearbyToiletList toilets={TOILETS} />);
+  it("名前があるトイレは名前のリンクを状態より上に表示する", () => {
+    render(
+      <NearbyToiletList toilets={[{ ...TOILETS[0], name: "神田駅" }]} />,
+    );
 
     const list = screen.getByRole("list", { name: "近くのトイレ" });
-    const firstRow = within(list).getAllByRole("listitem")[0];
-    expect(within(firstRow).queryByText("トイレ")).toBeNull();
+    const row = within(list).getAllByRole("listitem")[0];
+    const nameLink = within(row).getByRole("link", {
+      name: /徒歩120m 車いす対応のトイレの神田駅（OpenStreetMapを開きます）/,
+    });
+    const status = byBaseText(row, "車いす対応");
+
+    expect(visibleText(nameLink)).toBe("神田駅");
+    expect(
+      nameLink.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("名前が無いトイレは「トイレ」のリンクを先頭に置く", () => {
+    render(<NearbyToiletList toilets={[TOILETS[1]]} />);
+
+    const list = screen.getByRole("list", { name: "近くのトイレ" });
+    const row = within(list).getAllByRole("listitem")[0];
+    const nameLink = within(row).getByRole("link", {
+      name: /徒歩200m 情報なしのトイレのトイレ（OpenStreetMapを開きます）/,
+    });
+    const status = byBaseText(row, "情報なし");
+
+    expect(visibleText(nameLink)).toBe("トイレ");
+    expect(
+      nameLink.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("名前のリンクはnodeとwayのOSM要素ページを指す", () => {
+    render(<NearbyToiletList toilets={TOILETS} />);
+
+    const nodeNameLink = screen.getByRole("link", {
+      name: /徒歩120m 車いす対応のトイレの公衆トイレA（OpenStreetMapを開きます）/,
+    });
+    const wayNameLink = screen.getByRole("link", {
+      name: /徒歩200m 情報なしのトイレのトイレ（OpenStreetMapを開きます）/,
+    });
+
+    expect(nodeNameLink).toHaveAttribute(
+      "href",
+      "https://www.openstreetmap.org/node/1",
+    );
+    expect(wayNameLink).toHaveAttribute(
+      "href",
+      "https://www.openstreetmap.org/way/20",
+    );
+  });
+
+  it("名前のリンクは新しいタブで開き、読み上げ名に距離と状態と名前を含める", () => {
+    render(
+      <NearbyToiletList toilets={[{ ...TOILETS[0], name: "神田駅" }]} />,
+    );
+
+    const nameLink = screen.getByRole("link", {
+      name: /徒歩120m 車いす対応のトイレの神田駅（OpenStreetMapを開きます）/,
+    });
+
+    expect(nameLink).toHaveAttribute("target", "_blank");
+    expect(nameLink).toHaveAttribute("rel", "noopener noreferrer");
+    expect(nameLink).toHaveAccessibleName(
+      "徒歩120m 車いす対応のトイレの神田駅（OpenStreetMapを開きます）（新しいタブで開きます）",
+    );
+  });
+
+  it("読み上げ名にトイレの名前を含める", () => {
+    render(
+      <NearbyToiletList toilets={[{ ...TOILETS[0], name: "神田駅" }]} />,
+    );
+
+    expect(
+      screen.getByRole("link", {
+        name: "神田駅 徒歩120m 車いす対応のトイレをGoogleマップ（新しいタブで開きます）",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", {
+        name: "神田駅 徒歩120m 車いす対応のトイレの車いす情報を編集する（WheelMapを開きます）（新しいタブで開きます）",
+      }),
+    ).toBeInTheDocument();
   });
 
   it("車いす情報の編集リンクは通常のリンクで新しいタブに開く", () => {
@@ -142,7 +230,7 @@ describe("NearbyToiletList", () => {
     render(<NearbyToiletList toilets={TOILETS} />);
 
     const mapLink = screen.getByRole("link", {
-      name: /徒歩120m 車いす対応のトイレをGoogleマップ/,
+      name: /公衆トイレA 徒歩120m 車いす対応のトイレをGoogleマップ/,
     });
     expect(mapLink).toHaveAttribute(
       "href",

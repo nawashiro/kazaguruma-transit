@@ -20,6 +20,7 @@ function toilet(id: number, distanceMeters: number) {
     element: { type: "node" as const, id },
     lat: 35.69,
     lng: 139.75,
+    name: `施設${id}`,
     distanceMeters,
     wheelchair: "yes" as const,
     accessCustomers: false,
@@ -167,7 +168,24 @@ describe("RouteSearchResultsの近隣トイレ", () => {
       name: "乗車バス停の近くのトイレ",
     });
     expect(within(originList).getByText("120m")).toBeInTheDocument();
+    expect(
+      within(originList).getByRole("link", {
+        name: /施設1 徒歩120m 車いす対応のトイレをGoogleマップ/,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(originList).getByRole("link", {
+        name: /徒歩120m 車いす対応のトイレの施設1（OpenStreetMapを開きます）/,
+      }),
+    ).toHaveAttribute("href", "https://www.openstreetmap.org/node/1");
     expect(within(originList).queryByText("トイレ")).toBeNull();
+
+    const toiletHeading = screen.getByRole("heading", { level: 2, name: "トイレ" });
+    const pdf = screen.getByRole("button", { name: "PDF" });
+    expect(
+      toiletHeading.compareDocumentPosition(pdf) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
     const destinationList = within(section as HTMLElement).getByRole("list", {
       name: "目的地の施設の近くのトイレ",

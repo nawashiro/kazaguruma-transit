@@ -9,6 +9,7 @@ function toilet(id: number, distanceMeters = 120): NearbyToilet {
     element: { type: "node", id },
     lat: 35.69,
     lng: 139.75,
+    name: null,
     distanceMeters,
     wheelchair: "yes",
     accessCustomers: false,

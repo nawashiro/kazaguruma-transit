@@ -1,6 +1,6 @@
 import { isAbsolute, join } from "node:path";
 
-export const TOILET_ARTIFACT_VERSION = 1;
+export const TOILET_ARTIFACT_VERSION = 2;
 export const TOILET_ARTIFACT_FILE_NAME = "toilets.json";
 
 export type ToiletWheelchair = "yes" | "limited" | "no" | null;
@@ -14,6 +14,7 @@ export interface ToiletEntry {
   element: ToiletOSMElement;
   lat: number;
   lng: number;
+  name: string | null;
   wheelchair: ToiletWheelchair;
   accessCustomers: boolean;
   fee: boolean;
@@ -91,6 +92,16 @@ function parseBoolean(value: unknown, field: string): boolean {
   return value;
 }
 
+function parseName(value: unknown, field: string): string | null {
+  if (value === null) {
+    return null;
+  }
+  if (typeof value !== "string" || value.trim().length === 0) {
+    fail(`${field} は空でない文字列またはnullである必要があります`);
+  }
+  return value;
+}
+
 function parseEntry(value: unknown, field: string): ToiletEntry {
   if (!isRecord(value)) {
     fail(`${field} はオブジェクトである必要があります`);
@@ -107,6 +118,7 @@ function parseEntry(value: unknown, field: string): ToiletEntry {
     element: parseElement(value.element, `${field}.element`),
     lat,
     lng,
+    name: parseName(value.name, `${field}.name`),
     wheelchair: parseWheelchair(value.wheelchair, `${field}.wheelchair`),
     accessCustomers: parseBoolean(
       value.accessCustomers,
@@ -163,6 +175,7 @@ export function serializeToiletArtifact(artifact: ToiletArtifact): string {
       },
       lat: entry.lat,
       lng: entry.lng,
+      name: entry.name,
       wheelchair: entry.wheelchair,
       accessCustomers: entry.accessCustomers,
       fee: entry.fee,

@@ -36,20 +36,23 @@ describe("経路直下のメモと出力の並び", () => {
     global.fetch = jest.fn();
   });
 
-  it("メモ、施設情報、出力操作、掲示板の順に並べる", async () => {
+  it("メモ、施設情報、トイレ、出力操作、掲示板の順に並べる", async () => {
     render(
       <RouteResultCommunity routeInfo={routeInfo} query={query}>
         <section aria-label="施設情報">施設情報</section>
+        <section aria-label="トイレの節">トイレ</section>
       </RouteResultCommunity>,
     );
 
     const memo = await screen.findByText("メモ");
     const facility = screen.getByText("施設情報");
+    const toilet = screen.getByText("トイレ");
     const pdf = screen.getByRole("button", { name: "PDF" });
     const board = screen.getByText("掲示板");
 
     expect(memo.compareDocumentPosition(facility) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(facility.compareDocumentPosition(pdf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(facility.compareDocumentPosition(toilet) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(toilet.compareDocumentPosition(pdf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(pdf.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 

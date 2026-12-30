@@ -121,10 +121,10 @@ async function importGtfsData() {
     }
     await client.$transaction(async (tx) => {
       await tx.rateLimit.create({
-        data: { ip: "cache-validation", count: 0, last_access: BigInt(0) },
+        data: { key: "cache-validation", count: 0, last_access: BigInt(0) },
       });
-      await tx.rateLimit.findUniqueOrThrow({ where: { ip: "cache-validation" } });
-      await tx.rateLimit.delete({ where: { ip: "cache-validation" } });
+      await tx.rateLimit.findUniqueOrThrow({ where: { key: "cache-validation" } });
+      await tx.rateLimit.delete({ where: { key: "cache-validation" } });
     });
     console.log(
       "インポートが正常に完了し、Prismaからデータにアクセスできることを確認しました。"

@@ -27,10 +27,11 @@ import {
   buildToiletIndex,
   findNearbyToilets,
 } from "@/lib/location/nearby-toilets";
-import type {
-  ToiletArtifact,
-  ToiletEntry,
-  ToiletWheelchair,
+import {
+  TOILET_ARTIFACT_VERSION,
+  type ToiletArtifact,
+  type ToiletEntry,
+  type ToiletWheelchair,
 } from "@/lib/location/toilet-artifact";
 import {
   buildWalkGraph,
@@ -205,12 +206,13 @@ function toiletGraphWithFarToilet() {
     element: { type: "node", id: 100 },
     lat: far.lat,
     lng: far.lng,
+    name: null,
     wheelchair: "yes",
     accessCustomers: false,
     fee: false,
   };
   const toilets: ToiletArtifact = {
-    version: 1,
+    version: TOILET_ARTIFACT_VERSION,
     generatedAt: "2026-12-01T00:00:00.000Z",
     osmExtractAt: "2026-11-30T00:00:00.000Z",
     inputsDigest: "abc",
@@ -452,6 +454,44 @@ describeIfFonts("紙面の地図のトイレ", () => {
     );
     expect(alt).toContain("トイレが2件");
     expect(alt).toContain("車いすで利用できるトイレが1件");
+  });
+
+  it("トイレの名前を紙面に出さない", async () => {
+    const stop = point(0);
+    const graph = buildWalkGraph({
+      ...testWalkEnvelope(),
+      nodes: [[1, ...toMicro(stop.lat, stop.lng)]],
+      edges: [],
+      steps: [],
+      steep: [],
+    });
+    const index = buildToiletIndex(graph, {
+      version: TOILET_ARTIFACT_VERSION,
+      generatedAt: "2026-12-01T00:00:00.000Z",
+      osmExtractAt: "2026-11-30T00:00:00.000Z",
+      inputsDigest: "abc",
+      toilets: [
+        {
+          element: { type: "node", id: 100 },
+          lat: stop.lat,
+          lng: stop.lng,
+          name: "公衆トイレA",
+          wheelchair: "yes",
+          accessCustomers: false,
+          fee: false,
+        },
+      ],
+    });
+    const pdf = await render(
+      {},
+      {
+        resolveToilets: async (position) =>
+          findNearbyToilets(index, position),
+      },
+    );
+
+    expect(altTexts(pdf)[0]).toContain("トイレが1件");
+    expect(bodyText(pdf)).not.toContain("公衆トイレA");
   });
 
   it("同じトイレを1件だけ描く", async () => {

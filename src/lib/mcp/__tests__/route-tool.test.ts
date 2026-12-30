@@ -291,6 +291,7 @@ describe("search_route ツール", () => {
           element: { type: "node", id: 1 },
           lat: 35.681,
           lng: 139.761,
+          name: "公衆トイレA",
           distanceMeters: 120,
           wheelchair: "yes",
           accessCustomers: false,
@@ -313,7 +314,15 @@ describe("search_route ツール", () => {
       expect.objectContaining({ name: "千代田区役所", state: "全面" }),
     );
     expect(output.toilets).toEqual([
-      { name: "千代田区神田1番", toilets: [expect.objectContaining({ element: { type: "node", id: 1 } })] },
+      {
+        name: "千代田区神田1番",
+        toilets: [
+          expect.objectContaining({
+            element: { type: "node", id: 1 },
+            name: "公衆トイレA",
+          }),
+        ],
+      },
     ]);
   });
 

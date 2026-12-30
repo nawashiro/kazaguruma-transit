@@ -252,6 +252,7 @@ describe("RoutesPageの近隣トイレ", () => {
           element: { type: "node", id: 2 },
           lat: 35,
           lng: 139,
+          name: "出発地のトイレ",
           distanceMeters: 60,
           wheelchair: "yes",
           accessCustomers: false,
@@ -266,6 +267,7 @@ describe("RoutesPageの近隣トイレ", () => {
             element: { type: "node", id: 1 },
             lat: 35.69,
             lng: 139.75,
+            name: "バス停のトイレ",
             distanceMeters: 120,
             wheelchair: "yes",
             accessCustomers: false,
@@ -288,6 +290,10 @@ describe("RoutesPageの近隣トイレ", () => {
     );
     expect(plainServerText(html)).toContain("60m");
     expect(plainServerText(html)).toContain("120m");
+    expect(plainServerText(html)).toContain("出発地のトイレ");
+    expect(plainServerText(html)).toContain("バス停のトイレ");
+    expect(html).toContain("https://www.openstreetmap.org/node/2");
+    expect(html).toContain("https://www.openstreetmap.org/node/1");
   });
 
   it("経路がないときはトイレを解決しない", async () => {
@@ -353,6 +359,7 @@ describe("RoutesPageの近隣トイレ", () => {
           element: { type: "node", id: 9 },
           lat: 36,
           lng: 140,
+          name: "目的地のトイレ",
           distanceMeters: 200,
           wheelchair: "yes",
           accessCustomers: false,
@@ -372,6 +379,10 @@ describe("RoutesPageの近隣トイレ", () => {
       base.query.destination,
     );
     expect(text).toContain("200m");
+    expect(text).toContain("目的地のトイレ");
+    expect(renderToStaticMarkup(element)).toContain(
+      "https://www.openstreetmap.org/node/9",
+    );
     expect(text).toContain("10時0分");
     expect(text).toContain(
       _type === "施設" ? "施設へ行く" : _type === "OSM要素" ? "OSMへ行く" : "座標へ行く",

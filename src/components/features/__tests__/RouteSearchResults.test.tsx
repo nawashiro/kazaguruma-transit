@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import RouteSearchResults from "../RouteSearchResults";
 import { createRouteResultViewModel } from "@/lib/transit/route-result-model";
 import type { RouteDestinationFacility } from "@/types/route-facility";
+import type { RouteNearbyToilets } from "@/lib/location/nearby-toilets";
 
 jest.mock("../RouteResultActions", () => function Actions() { return <button>PDF</button>; });
 
@@ -12,6 +13,51 @@ function baseText(element: Element | null): string {
   return clone.textContent ?? "";
 }
 const query = { origin: { lat: 35, lng: 139 }, destination: { lat: 36, lng: 140 }, time: "2026-07-18T09:30", isDeparture: true, prioritizeSpeed: false };
+
+function destinationNearbyToilets(): RouteNearbyToilets {
+  return {
+    origin: [],
+    byStopId: {},
+    destination: [
+      {
+        element: { type: "node", id: 9 },
+        lat: 36,
+        lng: 140,
+        name: "公衆トイレA",
+        distanceMeters: 120,
+        wheelchair: "yes",
+        accessCustomers: false,
+        fee: false,
+        hasSteps: false,
+        hasSteepSlope: false,
+      },
+    ],
+  };
+}
+
+function toiletSectionElement(): HTMLElement {
+  const heading = screen.getByRole("heading", { level: 2, name: "トイレ" });
+  const section = heading.closest("section");
+  if (!(section instanceof HTMLElement)) {
+    throw new Error("expected the toilet section");
+  }
+  return section;
+}
+
+function expectToiletAfterFacilityBeforeActions(
+  facilitySectionElement: HTMLElement,
+): void {
+  const toiletSection = toiletSectionElement();
+  const pdf = screen.getByRole("button", { name: "PDF" });
+
+  expect(
+    facilitySectionElement.compareDocumentPosition(toiletSection) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    toiletSection.compareDocumentPosition(pdf) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+}
 
 const facility: RouteDestinationFacility = {
   id: "urn:uuid:00000000-0000-4000-8000-000000000001",
@@ -409,4 +455,67 @@ it("階段を通る徒歩の提案は注記を添える", () => {
   const { container } = render(<RouteSearchResults result={{ status: "success", query, routeInfo }} />);
 
   expect(baseText(container)).toContain("この道には1つ以上の階段があります。");
+});
+
+
+describe("経路結果のトイレの節の位置", () => {
+  it("施設の目的地ではトイレの節を目的地の施設情報より後、出力操作より前に置く", () => {
+    const routeInfo = createRouteResultViewModel(data, query.origin, query.destination);
+    render(
+      <RouteSearchResults
+        result={{ status: "success", query, routeInfo, facility }}
+        nearbyToilets={destinationNearbyToilets()}
+      />,
+    );
+
+    expectToiletAfterFacilityBeforeActions(facilitySection());
+  });
+
+  it("OSM要素の目的地でもトイレの節を目的地の施設情報より後、出力操作より前に置く", () => {
+    const routeInfo = createRouteResultViewModel(data, query.origin, query.destination);
+    render(
+      <RouteSearchResults
+        result={{
+          status: "success",
+          query,
+          routeInfo,
+          osmElement: { type: "node", id: 3851695361 },
+          osmDestination: { name: "神田神社", wheelchair: "yes" },
+        }}
+        nearbyToilets={destinationNearbyToilets()}
+      />,
+    );
+
+    const heading = screen.getByRole("heading", { level: 2, name: "神田神社" });
+    const section = heading.closest("section");
+    if (!(section instanceof HTMLElement)) {
+      throw new Error("expected the OSM destination section");
+    }
+    expectToiletAfterFacilityBeforeActions(section);
+  });
+
+  it("施設情報の無い座標の目的地ではトイレの節を経路図より後、出力操作より前に置く", () => {
+    const routeInfo = createRouteResultViewModel(data, query.origin, query.destination);
+    const { container } = render(
+      <RouteSearchResults
+        result={{ status: "success", query, routeInfo }}
+        nearbyToilets={destinationNearbyToilets()}
+      />,
+    );
+
+    const route = container.querySelector("ol");
+    if (!(route instanceof HTMLElement)) {
+      throw new Error("expected the route timeline");
+    }
+    const toiletSection = toiletSectionElement();
+    const pdf = screen.getByRole("button", { name: "PDF" });
+    expect(
+      route.compareDocumentPosition(toiletSection) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      toiletSection.compareDocumentPosition(pdf) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
 });

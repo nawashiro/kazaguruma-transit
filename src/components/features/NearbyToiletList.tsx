@@ -21,9 +21,25 @@ function ToiletRow({ toilet }: { toilet: NearbyToilet }) {
           ? "badge-error"
           : "badge-neutral";
   const mapUrl = generateGoogleMapPointLink(toilet.lat, toilet.lng);
+  const osmUrl = `https://www.openstreetmap.org/${toilet.element.type}/${toilet.element.id}`;
+  const displayName = toilet.name ?? "トイレ";
+  const namePrefix = toilet.name === null ? "" : `${toilet.name} `;
   return (
     <li className="list-row items-start">
       <div className="flex min-w-0 flex-1 flex-col gap-1 text-base">
+        <p className="text-base font-bold">
+          <a
+            href={osmUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="link"
+          >
+            <span className="sr-only">{`徒歩${toilet.distanceMeters}m ${status.state}のトイレの`}</span>
+            <RubyText>{displayName}</RubyText>
+            <span className="sr-only">（OpenStreetMapを開きます）</span>
+            <span className="sr-only">（新しいタブで開きます）</span>
+          </a>
+        </p>
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={`badge badge-lg whitespace-nowrap text-base font-bold ${badgeClass}`}
@@ -53,7 +69,7 @@ function ToiletRow({ toilet }: { toilet: NearbyToilet }) {
             rel="noopener noreferrer"
             className="link text-base"
           >
-            <span className="sr-only">{`徒歩${toilet.distanceMeters}m ${status.state}のトイレを`}</span>
+            <span className="sr-only">{`${namePrefix}徒歩${toilet.distanceMeters}m ${status.state}のトイレを`}</span>
             <RubyText>Googleマップ</RubyText>
             <span className="sr-only">（新しいタブで開きます）</span>
           </a>
@@ -75,7 +91,7 @@ function ToiletRow({ toilet }: { toilet: NearbyToilet }) {
             rel="noopener noreferrer"
             className="link inline-block text-base"
           >
-            <span className="sr-only">{`徒歩${toilet.distanceMeters}m ${status.state}のトイレの`}</span>
+            <span className="sr-only">{`${namePrefix}徒歩${toilet.distanceMeters}m ${status.state}のトイレの`}</span>
             <RubyText>{`${status.linkLabelMain}${status.linkLabelSub}`}</RubyText>
             <span className="sr-only">（新しいタブで開きます）</span>
           </a>

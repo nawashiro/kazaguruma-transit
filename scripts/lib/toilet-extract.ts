@@ -72,21 +72,27 @@ function isWithinBounds(
   );
 }
 
+function trimmedTag(tags: Record<string, string>, key: string): string | null {
+  const value = tags[key];
+  return typeof value === "string" && value.trim().length > 0
+    ? value.trim()
+    : null;
+}
+
 function normalizeWheelchair(
   tags: Record<string, string>,
+  standalone: boolean,
 ): ToiletWheelchair {
-  const wheelchair = tags.wheelchair;
-  if (typeof wheelchair === "string" && wheelchair.trim().length > 0) {
-    return normalKnownWheelchair(wheelchair.trim());
+  if (standalone) {
+    const wheelchair = trimmedTag(tags, "wheelchair");
+    if (wheelchair !== null) {
+      return normalKnownWheelchair(wheelchair);
+    }
   }
-  const toiletsWheelchair = tags["toilets:wheelchair"];
-  if (
-    typeof toiletsWheelchair === "string" &&
-    toiletsWheelchair.trim().length > 0
-  ) {
-    return normalKnownWheelchair(toiletsWheelchair.trim());
-  }
-  return null;
+  const toiletsWheelchair = trimmedTag(tags, "toilets:wheelchair");
+  return toiletsWheelchair === null
+    ? null
+    : normalKnownWheelchair(toiletsWheelchair);
 }
 
 function normalKnownWheelchair(value: string): ToiletWheelchair {
@@ -95,12 +101,33 @@ function normalKnownWheelchair(value: string): ToiletWheelchair {
     : null;
 }
 
-function isExcludedAccess(tags: Record<string, string>): boolean {
-  return tags.access === "private" || tags.access === "no";
+function hasToiletsTag(tags: Record<string, string>): boolean {
+  return Object.keys(tags).some(
+    (key) => key === "toilets" || key.startsWith("toilets:"),
+  );
+}
+
+function isStandaloneToilet(tags: Record<string, string>): boolean {
+  return tags.amenity === "toilets";
 }
 
 function isToilet(tags: Record<string, string>): boolean {
-  return tags.amenity === "toilets";
+  if (tags.toilets === "no" || tags.toilets === "separate") {
+    return false;
+  }
+  return isStandaloneToilet(tags) || hasToiletsTag(tags);
+}
+
+function isExcludedAccess(
+  tags: Record<string, string>,
+  standalone: boolean,
+): boolean {
+  const access = standalone ? tags.access : tags["toilets:access"];
+  return access === "private" || access === "no";
+}
+
+function toiletName(tags: Record<string, string>): string | null {
+  return trimmedTag(tags, "name");
 }
 
 function toEntry(
@@ -108,13 +135,16 @@ function toEntry(
   position: { lat: number; lng: number },
   tags: Record<string, string>,
 ): ToiletEntry {
+  const standalone = isStandaloneToilet(tags);
+  const access = standalone ? tags.access : tags["toilets:access"];
   return {
     element,
     lat: position.lat,
     lng: position.lng,
-    wheelchair: normalizeWheelchair(tags),
-    accessCustomers: tags.access === "customers",
-    fee: tags.fee === "yes",
+    name: toiletName(tags),
+    wheelchair: normalizeWheelchair(tags, standalone),
+    accessCustomers: access === "customers",
+    fee: (standalone ? tags.fee : tags["toilets:fee"]) === "yes",
   };
 }
 
@@ -170,7 +200,11 @@ export async function extractToilets(
   for (const id of [...nodeTags.keys()].sort((a, b) => a - b)) {
     const tags = nodeTags.get(id);
     const position = nodes.get(id);
-    if (tags === undefined || position === undefined || isExcludedAccess(tags)) {
+    if (
+      tags === undefined ||
+      position === undefined ||
+      isExcludedAccess(tags, isStandaloneToilet(tags))
+    ) {
       continue;
     }
     toilets.push(toEntry({ type: "node", id }, position, tags));
@@ -180,7 +214,10 @@ export async function extractToilets(
   let wayCount = 0;
   for (const id of [...ways.keys()].sort((a, b) => a - b)) {
     const way = ways.get(id);
-    if (way === undefined || isExcludedAccess(way.tags)) {
+    if (
+      way === undefined ||
+      isExcludedAccess(way.tags, isStandaloneToilet(way.tags))
+    ) {
       continue;
     }
     let lat = 0;

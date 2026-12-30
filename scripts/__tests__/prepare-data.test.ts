@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 
 import { prepareData } from "../prepare-data";
+import { TOILET_ARTIFACT_VERSION } from "../../src/lib/location/toilet-artifact";
 
 const TOWN = {
   type: "FeatureCollection",
@@ -271,6 +272,25 @@ describe("prepareData", () => {
       const result = await prepareData(options(root).value);
 
       expect(result.toilets).toBe("generated");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("旧版のトイレ情報は再利用せず、現在の版で作り直す", async () => {
+    const root = prepareProjectRoot();
+    try {
+      await prepareData(options(root).value);
+      const path = join(root, "data", "state", "toilets.json");
+      const artifact = JSON.parse(readFileSync(path, "utf8")) as { version: number };
+      artifact.version = 1;
+      writeFileSync(path, JSON.stringify(artifact));
+
+      const result = await prepareData(options(root).value);
+      const rebuilt = JSON.parse(readFileSync(path, "utf8")) as { version: number };
+
+      expect(result.toilets).toBe("generated");
+      expect(rebuilt.version).toBe(TOILET_ARTIFACT_VERSION);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

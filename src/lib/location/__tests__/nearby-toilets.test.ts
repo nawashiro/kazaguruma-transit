@@ -10,10 +10,11 @@ import {
   type NearbyToilet,
 } from "../nearby-toilets";
 import { isWheelchairAccessibleToilet } from "../toilet-accessibility";
-import type {
-  ToiletArtifact,
-  ToiletEntry,
-  ToiletWheelchair,
+import {
+  TOILET_ARTIFACT_VERSION,
+  type ToiletArtifact,
+  type ToiletEntry,
+  type ToiletWheelchair,
 } from "../toilet-artifact";
 import {
   buildWalkGraph,
@@ -66,6 +67,7 @@ function toilet(
     element: { type: "node", id },
     lat: position.lat,
     lng: position.lng,
+    name: null,
     wheelchair,
     accessCustomers: false,
     fee: false,
@@ -75,7 +77,7 @@ function toilet(
 
 function artifact(entries: ToiletEntry[], generatedAt = "2026-12-01T00:00:00.000Z"): ToiletArtifact {
   return {
-    version: 1,
+    version: TOILET_ARTIFACT_VERSION,
     generatedAt,
     osmExtractAt: "2026-11-30T00:00:00.000Z",
     inputsDigest: "abc",
@@ -268,6 +270,30 @@ describe("車いす対応トイレの選択", () => {
       element: { id: 10 },
       hasSteepSlope: true,
     });
+  });
+
+  it("トイレの名前を結果に持たせる", () => {
+    const graph = makeGraph([[1, 0], [2, 0.1]], [[1, 2]]);
+    const index = buildToiletIndex(
+      graph,
+      artifact([toilet(10, point(0.1), "yes", { name: "公衆トイレA" })]),
+    );
+
+    const [result] = findNearbyToilets(index, point(0));
+
+    expect(result).toMatchObject({ name: "公衆トイレA" });
+  });
+
+  it("名前が無いトイレは名前をnullで持つ", () => {
+    const graph = makeGraph([[1, 0], [2, 0.1]], [[1, 2]]);
+    const index = buildToiletIndex(
+      graph,
+      artifact([toilet(10, point(0.1), "yes")]),
+    );
+
+    const [result] = findNearbyToilets(index, point(0));
+
+    expect(result).toMatchObject({ name: null });
   });
 
   it("利用条件と料金を結果に持たせる", () => {

@@ -176,4 +176,11 @@ describe("公開シェルのテーマ契約", () => {
       /\.fieldset,\s*\.collapse\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/,
     );
   });
+
+  it("htmlはヘッダ高のCSS変数でアンカー位置を下げる", () => {
+    expect(selectorProperties("html")).toMatchObject({
+      "scroll-padding-top":
+        "calc(var(--site-header-height, 4rem) + 0.5rem)",
+    });
+  });
 });

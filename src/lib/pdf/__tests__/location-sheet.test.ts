@@ -210,6 +210,7 @@ function toiletGraphWithFarToilet() {
     wheelchair: "yes",
     accessCustomers: false,
     fee: false,
+    hostKind: "standalone",
   };
   const toilets: ToiletArtifact = {
     version: TOILET_ARTIFACT_VERSION,
@@ -479,6 +480,7 @@ describeIfFonts("紙面の地図のトイレ", () => {
           wheelchair: "yes",
           accessCustomers: false,
           fee: false,
+          hostKind: "standalone",
         },
       ],
     });

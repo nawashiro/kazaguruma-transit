@@ -3,6 +3,7 @@
 import { BookOpen, MapPin, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 
 import ThemeToggle from "../ui/ThemeToggle";
 import SkipToContent from "../ui/SkipToContent";
@@ -43,12 +44,69 @@ export default function SidebarLayout({
   koFiContent: KoFiContent;
 }) {
   const pathname = usePathname() ?? "/";
+  const headerRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const header = headerRef.current;
+    if (header === null) {
+      return;
+    }
+    const updateHeaderHeight = () => {
+      const headerHeight = header.getBoundingClientRect().height;
+      document.documentElement.style.setProperty(
+        "--site-header-height",
+        `${headerHeight}px`,
+      );
+      const rawId = window.location.hash.slice(1);
+      if (rawId.length === 0) {
+        return;
+      }
+      let id = rawId;
+      try {
+        id = decodeURIComponent(rawId);
+      } catch {
+        return;
+      }
+      const target = document.getElementById(id);
+      if (target === null) {
+        return;
+      }
+      const targetTop = target.getBoundingClientRect().top;
+      if (targetTop < 0) {
+        return;
+      }
+      const scrollPaddingTop = Number.parseFloat(
+        getComputedStyle(document.documentElement).scrollPaddingTop,
+      );
+      const visibleTop = Number.isFinite(scrollPaddingTop)
+        ? scrollPaddingTop
+        : headerHeight + 8;
+      if (targetTop < visibleTop - 0.5) {
+        window.scrollBy(0, targetTop - visibleTop);
+      }
+    };
+    updateHeaderHeight();
+    if (typeof ResizeObserver === "undefined") {
+      return () => {
+        document.documentElement.style.removeProperty("--site-header-height");
+      };
+    }
+    const observer = new ResizeObserver(updateHeaderHeight);
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty("--site-header-height");
+    };
+  }, []);
 
   return (
     <>
       <SkipToContent />
       <div className="flex min-h-screen flex-col lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-base-100 px-4 py-2 lg:col-span-2">
+        <header
+          ref={headerRef}
+          className="sticky top-0 z-50 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-base-100 px-4 py-2 lg:col-span-2"
+        >
           <Link
             href="/site-guide"
             aria-current={pathname === "/site-guide" ? "page" : undefined}
@@ -67,11 +125,11 @@ export default function SidebarLayout({
         <nav
           id="site-navigation"
           aria-label="メインメニュー"
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-base-100 lg:sticky lg:top-0 lg:bottom-auto lg:col-start-1 lg:row-start-2 lg:flex lg:flex-col lg:self-stretch lg:border-r lg:border-t-0 lg:bg-base-100"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-base-100 lg:sticky lg:top-[var(--site-header-height,4rem)] lg:bottom-auto lg:col-start-1 lg:row-start-2 lg:flex lg:flex-col lg:self-stretch lg:border-r lg:border-t-0 lg:bg-base-100"
         >
           <div
             data-testid="navigation-links"
-            className="grid grid-cols-3 lg:sticky lg:top-0 lg:flex lg:flex-col lg:gap-1 lg:p-2 lg:pb-2"
+            className="grid grid-cols-3 lg:sticky lg:top-[var(--site-header-height,4rem)] lg:flex lg:flex-col lg:gap-1 lg:p-2 lg:pb-2"
           >
             {PRIMARY_LINKS.map((item) => {
               const Icon = item.icon;

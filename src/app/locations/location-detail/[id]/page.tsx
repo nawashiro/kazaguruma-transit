@@ -585,6 +585,8 @@ export default async function LocationDetailPage({
     resolveNearbyToilets({
       lat: result.location.lat,
       lng: result.location.lng,
+    }, {
+      placeElement: result.location.osmElement,
     }),
   ]);
 

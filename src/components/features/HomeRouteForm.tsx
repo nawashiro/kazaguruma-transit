@@ -197,7 +197,6 @@ export default function HomeRouteForm({
           <Button type="submit" testId="search-route" disabled={unsearchable}>経路を検索</Button>
         </form>
         <SiteNotice />
-        <p className="text-base"><RubyText><a href="https://kazaguruma.bus-go.com/sp/sp-busgo.php" target="_blank" rel="noopener noreferrer" className="link">最新の運行情報はこちら【千代田区公式】</a></RubyText></p>
       </div>
     </div>
   );

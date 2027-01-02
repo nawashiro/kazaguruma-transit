@@ -120,6 +120,10 @@ body {
   color: var(--color-base-content);
 }
 
+html {
+  scroll-padding-top: calc(var(--site-header-height, 4rem) + 0.5rem);
+}
+
 p,
 body,
 a,
@@ -257,6 +261,11 @@ textarea:focus-visible {
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* DaisyUI 5 matches an alert's nested second element in `:has(:nth-child(2))`. */
+.alert.role-guidance {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 /* Ruby annotations use the ruby line box for cross-browser vertical spacing. */
 
 p,
@@ -266,6 +275,10 @@ span:has(ruby) {
 
 ruby {
   line-height: 2.5;
+}
+
+.route-result ruby {
+  line-height: 2;
 }
 
 .site-footer-link ruby {
@@ -288,16 +301,21 @@ rt {
 
 .badge rt {
   color: var(--color-base-content);
+  top: -0.75em;
+}
+
+.badge:has(ruby) {
+  white-space: nowrap;
 }
 
 .btn rt {
   color: currentColor;
 }
 
-.btn:has(ruby) {
+html:not([data-ruby="off"]) .btn:has(ruby) {
   padding-top: 0.5em;
 }
 
-.tab:has(ruby) {
+html:not([data-ruby="off"]) .tab:has(ruby) {
   padding-top: 0.2em;
 }

@@ -23,6 +23,7 @@ function artifact(): ToiletArtifact {
         wheelchair: "yes",
         accessCustomers: false,
         fee: false,
+        hostKind: "standalone",
       },
       {
         element: { type: "way", id: 20 },
@@ -32,6 +33,7 @@ function artifact(): ToiletArtifact {
         wheelchair: null,
         accessCustomers: true,
         fee: true,
+        hostKind: "other",
       },
     ],
   };
@@ -62,6 +64,18 @@ describe("parseToiletArtifact", () => {
     expect(() =>
       parseToiletArtifact({ ...artifact(), version: 1 }),
     ).toThrow("version");
+  });
+
+  it("版2の生成物を拒否する", () => {
+    expect(() =>
+      parseToiletArtifact({ ...artifact(), version: 2 }),
+    ).toThrow("version");
+  });
+
+  it("未知の宿主種別を拒否する", () => {
+    const value = artifact();
+    (value.toilets[0] as { hostKind: unknown }).hostKind = "school";
+    expect(() => parseToiletArtifact(value)).toThrow("hostKind");
   });
 
   it("名前をシリアライズして読み戻す", () => {

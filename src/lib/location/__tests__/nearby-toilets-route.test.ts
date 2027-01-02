@@ -49,7 +49,11 @@ function makeGraph(): WalkGraph {
   return buildWalkGraph(artifact);
 }
 
-function toilet(id: number, northKm: number): ToiletEntry {
+function toilet(
+  id: number,
+  northKm: number,
+  hostKind: ToiletEntry["hostKind"] = "standalone",
+): ToiletEntry {
   return {
     element: { type: "node", id },
     ...point(northKm),
@@ -57,6 +61,7 @@ function toilet(id: number, northKm: number): ToiletEntry {
     wheelchair: "no",
     accessCustomers: false,
     fee: false,
+    hostKind,
   };
 }
 
@@ -199,5 +204,42 @@ describe("resolveRouteNearbyToilets", () => {
     );
 
     expect(result).toEqual({ origin: [], byStopId: {}, destination: [] });
+  });
+
+  it("OSM要素を渡すと目的地と同じ施設の対象外トイレを含める", async () => {
+    const { deps, loadArtifact } = dependencies();
+    loadArtifact.mockResolvedValue({
+      ...artifact(),
+      toilets: [toilet(40, 0.6, "other")],
+    });
+
+    const result = await resolveRouteNearbyToilets(
+      routeInfo(),
+      point(0),
+      point(0.6),
+      { ...deps, placeElement: { type: "node", id: 40 } },
+    );
+
+    expect(result.origin).toEqual([]);
+    expect(result.byStopId["origin-stop"]).toEqual([]);
+    expect(result.byStopId["destination-stop"]).toEqual([]);
+    expect(result.destination.map((t) => t.element.id)).toEqual([40]);
+  });
+
+  it("OSM要素を渡さない目的地では対象外のトイレを含めない", async () => {
+    const { deps, loadArtifact } = dependencies();
+    loadArtifact.mockResolvedValue({
+      ...artifact(),
+      toilets: [toilet(40, 0.6, "other")],
+    });
+
+    const result = await resolveRouteNearbyToilets(
+      routeInfo(),
+      point(0),
+      point(0.6),
+      deps,
+    );
+
+    expect(result.destination).toEqual([]);
   });
 });

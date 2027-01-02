@@ -24,12 +24,19 @@ export default async function RoutesPage({ searchParams }: RoutesPageProps) {
   }
   const result = await searchRoutes(params, await headers());
   if (result.status === "limited") redirect("/rate-limit?source=routes");
+  const destinationElement =
+    result.status === "success"
+      ? (result.facility?.osmElement ?? result.osmElement)
+      : undefined;
   const nearbyToilets =
     result.status === "success" && result.routeInfo.type !== "none"
       ? await resolveRouteNearbyToilets(
           result.routeInfo,
           result.query.origin,
           result.query.destination,
+          destinationElement === undefined
+            ? {}
+            : { placeElement: destinationElement },
         )
       : undefined;
 

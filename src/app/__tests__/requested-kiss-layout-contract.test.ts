@@ -27,4 +27,11 @@ describe("依頼されたKISSレイアウト契約", () => {
       "UserCircleIcon",
     );
   });
+
+  it("ロール案内のalertを単一列に保ち、本文をアイコン用の列で狭めない", () => {
+    const css = readSource("src/app/globals.css");
+    expect(css).toMatch(
+      /\.alert\.role-guidance\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);/,
+    );
+  });
 });

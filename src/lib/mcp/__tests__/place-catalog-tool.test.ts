@@ -206,6 +206,10 @@ describe("場所カタログのツール", () => {
       hasSteepSlope: false,
     });
     expect(output.nearbyToilets).toEqual(TOILETS);
+    expect(resolveNearbyToilets).toHaveBeenCalledWith({
+      lat: LOCATION_A.lat,
+      lng: LOCATION_A.lng,
+    });
     expect(output.relatedPages).toEqual(LOCATION_A.relatedPages);
     expect(output.image).toEqual(
       expect.objectContaining({

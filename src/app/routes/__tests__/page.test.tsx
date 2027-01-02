@@ -287,6 +287,7 @@ describe("RoutesPageの近隣トイレ", () => {
       base.routeInfo,
       base.query.origin,
       base.query.destination,
+      {},
     );
     expect(plainServerText(html)).toContain("60m");
     expect(plainServerText(html)).toContain("120m");
@@ -373,11 +374,28 @@ describe("RoutesPageの近隣トイレ", () => {
     const element = await RoutesPage({ searchParams: Promise.resolve({}) });
     const text = plainServerText(renderToStaticMarkup(element));
 
-    expect(resolveRouteNearbyToilets).toHaveBeenCalledWith(
-      expect.objectContaining({ destinationStop: expect.objectContaining({ stopId: "destination-stop" }) }),
-      base.query.origin,
-      base.query.destination,
-    );
+    if (_type === "施設") {
+      expect(resolveRouteNearbyToilets).toHaveBeenCalledWith(
+        expect.objectContaining({ destinationStop: expect.objectContaining({ stopId: "destination-stop" }) }),
+        base.query.origin,
+        base.query.destination,
+        { placeElement: { type: "node", id: 3 } },
+      );
+    } else if (_type === "OSM要素") {
+      expect(resolveRouteNearbyToilets).toHaveBeenCalledWith(
+        expect.objectContaining({ destinationStop: expect.objectContaining({ stopId: "destination-stop" }) }),
+        base.query.origin,
+        base.query.destination,
+        { placeElement: { type: "node", id: 4 } },
+      );
+    } else {
+      expect(resolveRouteNearbyToilets).toHaveBeenCalledWith(
+        expect.objectContaining({ destinationStop: expect.objectContaining({ stopId: "destination-stop" }) }),
+        base.query.origin,
+        base.query.destination,
+        {},
+      );
+    }
     expect(text).toContain("200m");
     expect(text).toContain("目的地のトイレ");
     expect(renderToStaticMarkup(element)).toContain(

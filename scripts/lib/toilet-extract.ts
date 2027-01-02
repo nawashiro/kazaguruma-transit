@@ -1,4 +1,8 @@
-import type { ToiletEntry, ToiletWheelchair } from "../../src/lib/location/toilet-artifact";
+import type {
+  ToiletEntry,
+  ToiletHostKind,
+  ToiletWheelchair,
+} from "../../src/lib/location/toilet-artifact";
 import { boundsOfBoundary, type TownBoundary } from "./osm-extract";
 
 export interface ToiletBounds {
@@ -111,6 +115,38 @@ function isStandaloneToilet(tags: Record<string, string>): boolean {
   return tags.amenity === "toilets";
 }
 
+const PUBLIC_AMENITIES = new Set([
+  "townhall",
+  "library",
+  "community_centre",
+  "social_facility",
+  "hospital",
+  "clinic",
+  "police",
+  "fire_station",
+]);
+
+const PUBLIC_LEISURE = new Set(["sports_centre", "park"]);
+
+function classifyHost(tags: Record<string, string>): ToiletHostKind {
+  if (isStandaloneToilet(tags)) {
+    return "standalone";
+  }
+  if (
+    PUBLIC_AMENITIES.has(tags.amenity ?? "") ||
+    tags.office === "government" ||
+    PUBLIC_LEISURE.has(tags.leisure ?? "") ||
+    tags.railway === "station" ||
+    tags.public_transport === "station"
+  ) {
+    return "public";
+  }
+  if (tags.shop === "convenience") {
+    return "convenience";
+  }
+  return "other";
+}
+
 function isToilet(tags: Record<string, string>): boolean {
   if (tags.toilets === "no" || tags.toilets === "separate") {
     return false;
@@ -145,6 +181,7 @@ function toEntry(
     wheelchair: normalizeWheelchair(tags, standalone),
     accessCustomers: access === "customers",
     fee: (standalone ? tags.fee : tags["toilets:fee"]) === "yes",
+    hostKind: classifyHost(tags),
   };
 }
 

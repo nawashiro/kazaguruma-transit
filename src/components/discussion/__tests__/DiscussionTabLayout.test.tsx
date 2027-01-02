@@ -6,6 +6,7 @@ import "@testing-library/jest-dom";
 const mockPathname = jest.fn();
 const mockParams = jest.fn();
 const mockUseDiscussionDetail = jest.fn();
+let mockAuthPubkey: string | null = null;
 jest.mock("next/navigation", () => ({
   usePathname: () => mockPathname(),
   useParams: () => mockParams(),
@@ -39,7 +40,9 @@ jest.mock("@/lib/nostr/nostr-read-executor", () => ({
   executeNostrRead: jest.fn(),
 }));
 jest.mock("@/lib/auth/auth-context", () => ({
-  useAuth: () => ({ user: { pubkey: null, isLoggedIn: false } }),
+  useAuth: () => ({
+    user: { pubkey: mockAuthPubkey, isLoggedIn: Boolean(mockAuthPubkey) },
+  }),
 }));
 jest.mock("@/components/discussion/DiscussionDetailProvider", () => ({
   useDiscussionDetail: () => mockUseDiscussionDetail(),
@@ -105,6 +108,14 @@ const detailSnapshot: NonNullable<DiscussionDetailModel["snapshot"]> = {
   relayProvenance: { successfulRelayUrlsByPhase: {} },
 };
 
+const moderatorSnapshot: NonNullable<DiscussionDetailModel["snapshot"]> = {
+  ...detailSnapshot,
+  discussion: {
+    ...discussionMetadata,
+    moderators: [{ pubkey: "moderator-pubkey" }],
+  },
+};
+
 const createDetailModel = (
   overrides: Partial<DiscussionDetailModel> = {},
 ): DiscussionDetailModel => ({
@@ -124,6 +135,7 @@ const createDetailModel = (
 describe("DiscussionTabLayout", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockAuthPubkey = null;
     mockPathname.mockReturnValue("/discussions/naddr123");
     mockParams.mockReturnValue({ naddr: "naddr123" });
     mockUseDiscussionDetail.mockReturnValue(createDetailModel());
@@ -395,11 +407,85 @@ describe("DiscussionTabLayout", () => {
       );
       const status = screen.getByRole("status");
       expect(status).toHaveClass("alert", "alert-soft", "text-base-content!");
-      expect(status.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument();
+      expect(status.children).toHaveLength(1);
+      const body = status.firstElementChild;
+      expect(body).toHaveClass("min-w-0", "break-words");
+      const heading = [...status.querySelectorAll("p")].find(
+        (candidate) => baseText(candidate) === "あなたはユーザーです。",
+      );
+      expect(heading).toHaveClass(
+        "flex",
+        "items-start",
+        "gap-2",
+        "font-semibold",
+      );
+      const icon = heading?.querySelector('svg[aria-hidden="true"]');
+      expect(icon).toBeInTheDocument();
+      expect(icon).toHaveClass("shrink-0");
+      expect([...status.children].some((child) => child.tagName === "SVG")).toBe(
+        false,
+      );
       expect(baseText(status)).toContain(
         "ユーザーとして、新しい意見を投稿できます。",
       );
+      expect(baseText(status)).not.toContain("会話を編集できます");
     });
+
+    it.each([
+      {
+        label: "作成者",
+        pubkey: "author-pubkey",
+        snapshot: detailSnapshot,
+        title: "あなたは作成者です。",
+        items: [
+          "ユーザーとして、新しい意見を投稿できます。",
+          "モデレーターとして、投稿を承認できます。",
+          "作成者として、会話を編集できます（説明を書く、モデレーターを指名するなど）。",
+        ],
+      },
+      {
+        label: "モデレーター",
+        pubkey: "moderator-pubkey",
+        snapshot: moderatorSnapshot,
+        title: "あなたはモデレーターです。",
+        items: [
+          "ユーザーとして、新しい意見を投稿できます。",
+          "モデレーターとして、投稿を承認できます。",
+        ],
+      },
+    ])(
+      "renders $label guidance with the screen's own permissions",
+      ({ pubkey, snapshot, title, items }) => {
+        mockAuthPubkey = pubkey;
+        mockUseDiscussionDetail.mockReturnValue(
+          createDetailModel({
+            state: "ready",
+            snapshot,
+            completionReason: "eose",
+          }),
+        );
+
+        render(
+          <DiscussionTabLayout baseHref="/discussions/naddr123">
+            <div>Content</div>
+          </DiscussionTabLayout>,
+        );
+
+        const status = screen.getByRole("status");
+        expect(status.children).toHaveLength(1);
+        expect(
+          [...status.querySelectorAll("p")].some(
+            (candidate) => baseText(candidate) === title && candidate.querySelector('svg[aria-hidden="true"]') !== null,
+          ),
+        ).toBe(true);
+        for (const item of items) {
+          expect(baseText(status)).toContain(item);
+        }
+        if (title === "あなたはモデレーターです。") {
+          expect(baseText(status)).not.toContain("会話を編集できます");
+        }
+      },
+    );
 
     it("renders detail loading state while preserving navigation", () => {
       mockUseDiscussionDetail.mockReturnValue(createDetailModel());

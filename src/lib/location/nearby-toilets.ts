@@ -14,10 +14,12 @@ import {
   haversineKm,
   searchFromMany,
   snapToNetwork,
+  walkRoute,
   type LatLng,
   type WalkGraph,
   type WalkSnap,
 } from "@/lib/transit/walk-network";
+import type { OsmElementRef } from "./wheelchair-status";
 
 export const NEARBY_TOILET_MAX_WALK_METERS = 300;
 const NEARBY_TOILET_MAX_WALK_KM = NEARBY_TOILET_MAX_WALK_METERS / 1000;
@@ -55,6 +57,7 @@ export interface ToiletIndex {
   all: DistanceField;
   accessible: DistanceField;
   accessibleStepFree: DistanceField;
+  byElement: Map<string, ToiletEntry>;
 }
 
 interface ToiletCandidate {
@@ -66,6 +69,18 @@ interface ToiletCandidate {
 
 function isAccessible(toilet: ToiletEntry): boolean {
   return isWheelchairAccessibleToilet(toilet.wheelchair);
+}
+
+function isEligibleToilet(toilet: ToiletEntry): boolean {
+  return (
+    toilet.hostKind === "standalone" ||
+    toilet.hostKind === "public" ||
+    toilet.hostKind === "convenience"
+  );
+}
+
+function elementKey(element: { type: string; id: number }): string {
+  return `${element.type}/${element.id}`;
 }
 
 function snapToilet(
@@ -119,14 +134,23 @@ export function buildToiletIndex(
   const sources = artifact.toilets
     .map((toilet) => snapToilet(graph, toilet))
     .filter((source): source is ToiletSource => source !== null);
-  const accessibleSources = sources.filter((source) =>
+  const eligibleSources = sources.filter((source) =>
+    isEligibleToilet(source.toilet),
+  );
+  const accessibleSources = eligibleSources.filter((source) =>
     isAccessible(source.toilet),
   );
   return {
     graph,
-    all: buildDistanceField(graph, sources, false),
+    all: buildDistanceField(graph, eligibleSources, false),
     accessible: buildDistanceField(graph, accessibleSources, false),
     accessibleStepFree: buildDistanceField(graph, accessibleSources, true),
+    byElement: new Map(
+      artifact.toilets.map((toilet) => [
+        elementKey(toilet.element),
+        toilet,
+      ]),
+    ),
   };
 }
 
@@ -188,8 +212,8 @@ function withinRadius(candidate: ToiletCandidate | null): candidate is ToiletCan
 }
 
 function sameElement(
-  first: ToiletEntry,
-  second: ToiletEntry,
+  first: { element: ToiletOSMElement },
+  second: { element: ToiletOSMElement },
 ): boolean {
   return (
     first.element.type === second.element.type &&
@@ -212,9 +236,42 @@ function toNearbyToilet(candidate: ToiletCandidate): NearbyToilet {
   };
 }
 
+function sameFacilityToilet(
+  index: ToiletIndex,
+  point: LatLng,
+  entry: ToiletEntry,
+): NearbyToilet | null {
+  try {
+    const route = walkRoute(
+      index.graph,
+      point,
+      { lat: entry.lat, lng: entry.lng },
+      { path: false },
+    );
+    if (route === null) {
+      return null;
+    }
+    return {
+      element: entry.element,
+      lat: entry.lat,
+      lng: entry.lng,
+      name: entry.name,
+      distanceMeters: Math.round(route.distanceKm * 1000),
+      wheelchair: entry.wheelchair,
+      accessCustomers: entry.accessCustomers,
+      fee: entry.fee,
+      hasSteps: route.containsSteps,
+      hasSteepSlope: route.containsSteepSlope,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function findNearbyToilets(
   index: ToiletIndex,
   point: LatLng,
+  placeElement?: OsmElementRef,
 ): NearbyToilet[] {
   let snap: WalkSnap;
   try {
@@ -244,20 +301,34 @@ export function findNearbyToilets(
       ? nearestAccessible
       : null;
 
+  const chosen: NearbyToilet[] = [];
   if (
     nearestWithin !== null &&
     accessibleWithin !== null &&
     sameElement(nearestWithin.toilet, accessibleWithin.toilet)
   ) {
-    return [toNearbyToilet(accessibleWithin)];
+    chosen.push(toNearbyToilet(accessibleWithin));
+  } else {
+    if (nearestWithin !== null) {
+      chosen.push(toNearbyToilet(nearestWithin));
+    }
+    if (accessibleWithin !== null) {
+      chosen.push(toNearbyToilet(accessibleWithin));
+    }
   }
 
-  const chosen: NearbyToilet[] = [];
-  if (nearestWithin !== null) {
-    chosen.push(toNearbyToilet(nearestWithin));
-  }
-  if (accessibleWithin !== null) {
-    chosen.push(toNearbyToilet(accessibleWithin));
+  if (placeElement !== undefined) {
+    const entry = index.byElement.get(elementKey(placeElement));
+    if (
+      entry !== undefined &&
+      entry.hostKind !== "standalone" &&
+      !chosen.some((toilet) => sameElement(entry, toilet))
+    ) {
+      const toilet = sameFacilityToilet(index, point, entry);
+      if (toilet !== null) {
+        chosen.push(toilet);
+      }
+    }
   }
   return chosen;
 }
@@ -313,6 +384,10 @@ export interface NearbyToiletDependencies {
   getGraph?: () => WalkGraph;
 }
 
+export interface NearbyToiletOptions extends NearbyToiletDependencies {
+  placeElement?: OsmElementRef;
+}
+
 async function loadToiletIndex(
   dependencies: NearbyToiletDependencies,
 ): Promise<ToiletIndex | null> {
@@ -330,10 +405,10 @@ async function loadToiletIndex(
 
 export async function resolveNearbyToilets(
   point: LatLng,
-  dependencies: NearbyToiletDependencies = {},
+  options: NearbyToiletOptions = {},
 ): Promise<NearbyToilet[]> {
-  const index = await loadToiletIndex(dependencies);
-  return index === null ? [] : findNearbyToilets(index, point);
+  const index = await loadToiletIndex(options);
+  return index === null ? [] : findNearbyToilets(index, point, options.placeElement);
 }
 
 interface RouteStopPoint {
@@ -424,12 +499,12 @@ export async function resolveRouteNearbyToilets(
   routeInfo: RouteToiletInfo,
   origin: LatLng,
   destination: LatLng,
-  dependencies: NearbyToiletDependencies = {},
+  options: NearbyToiletOptions = {},
 ): Promise<RouteNearbyToilets> {
   if (routeInfo.type === "none") {
     return { origin: [], byStopId: {}, destination: [] };
   }
-  const index = await loadToiletIndex(dependencies);
+  const index = await loadToiletIndex(options);
   if (index === null) {
     return { origin: [], byStopId: {}, destination: [] };
   }
@@ -444,6 +519,6 @@ export async function resolveRouteNearbyToilets(
   const destinationToilets =
     finiteCoordinate(destination.lat, destination.lng) === null
       ? []
-      : findNearbyToilets(index, destination);
+      : findNearbyToilets(index, destination, options.placeElement);
   return { origin: originToilets, byStopId, destination: destinationToilets };
 }

@@ -173,23 +173,27 @@ describe("HomeRouteForm", () => {
     window.history.replaceState({}, "", "/");
   });
 
-  it("注意書きを検索フォームの直後に4行で表示し、その下に運行情報の案内を残す", () => {
+  it("注意書きを検索フォームの直後にカードで表示し、先頭に運行情報の案内を置く", () => {
     render(<HomeRouteForm routeDestinations={[]} />);
 
     const form = searchForm();
     const notice = screen.getByTestId("site-notice");
     expect(form.nextElementSibling).toBe(notice);
-    expect(within(notice).getAllByRole("paragraph")).toHaveLength(4);
-    expect(within(notice).getAllByRole("link")).toHaveLength(2);
+    expect(notice).toHaveClass("card", "card-border");
+    const paragraphs = within(notice).getAllByRole("paragraph");
+    expect(paragraphs).toHaveLength(5);
+    expect(within(notice).getAllByRole("link")).toHaveLength(3);
 
     const operationLink = screen.getByRole("link", {
       name: "最新の運行情報はこちら【千代田区公式】",
     });
-    expect(
-      notice.compareDocumentPosition(operationLink) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(notice).not.toContainElement(operationLink);
+    expect(paragraphs[0]).toContainElement(operationLink);
+    for (const line of paragraphs.slice(1)) {
+      expect(
+        operationLink.compareDocumentPosition(line) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
   });
 
   it("優先条件を4番目の段として見出し、現行の2択を保つ", () => {

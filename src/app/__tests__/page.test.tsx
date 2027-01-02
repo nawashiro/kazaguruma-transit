@@ -509,9 +509,13 @@ describe("Home", () => {
     ).toBeTruthy();
   });
 
-  it("見出し、運賃、お知らせ、4段、検索、注意書き、運行情報の順に並べる", async () => {
+  it("見出し、運賃、お知らせ、4段、検索、注意書きの順に並べ、運行情報リンクは注意書きのカード先頭に一つだけ置く", async () => {
     await renderPublicHome();
 
+    const notice = screen.getByTestId("site-notice");
+    const noticeLink = within(notice).getByRole("link", {
+      name: "最新の運行情報はこちら【千代田区公式】",
+    });
     const ordered = [
       screen.getByRole("heading", { level: 1 }),
       screen.getByTestId("fare-summary"),
@@ -521,18 +525,27 @@ describe("Home", () => {
       screen.getByRole("group", { name: "3 日時" }),
       screen.getByRole("group", { name: "4 優先条件" }),
       screen.getByTestId("search-route"),
-      screen.getByTestId("site-notice"),
-      screen.getByRole("link", {
-        name: "最新の運行情報はこちら【千代田区公式】",
-      }),
+      notice,
     ];
 
     for (let index = 0; index < ordered.length - 1; index += 1) {
       expect(
         ordered[index].compareDocumentPosition(ordered[index + 1]) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
+        Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
     }
+    expect(notice).toHaveClass("card", "card-border");
+    expect(notice).toContainElement(noticeLink);
+    expect(
+      screen.getAllByRole("link", {
+        name: "最新の運行情報はこちら【千代田区公式】",
+      }),
+    ).toHaveLength(1);
+    expect(
+      noticeLink.compareDocumentPosition(
+        within(notice).getAllByRole("paragraph")[1],
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("住所欄に検索ボタンを置かず、最終検索は可視文字「経路を検索」のsubmitにする", async () => {

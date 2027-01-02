@@ -71,6 +71,7 @@ function toilet(
     wheelchair,
     accessCustomers: false,
     fee: false,
+    hostKind: "standalone",
     ...overrides,
   };
 }
@@ -311,6 +312,105 @@ describe("車いす対応トイレの選択", () => {
   });
 });
 
+describe("対象施設の絞り込みと同一施設", () => {
+  it("対象外の施設のトイレを候補にせず、次に近い対象施設のトイレを選ぶ", () => {
+    const graph = makeGraph(
+      [[1, 0], [2, 0.1], [3, 0.2]],
+      [[1, 2], [2, 3]],
+    );
+    const index = buildToiletIndex(
+      graph,
+      artifact([
+        toilet(10, point(0.1), "no", { hostKind: "other" }),
+        toilet(20, point(0.2), "no", { hostKind: "public" }),
+      ]),
+    );
+
+    expect(ids(findNearbyToilets(index, point(0)))).toEqual([20]);
+  });
+
+  it("車いす対応トイレの選択でも対象外の施設を候補にしない", () => {
+    const graph = makeGraph(
+      [[1, 0], [2, 0.1], [3, 0.2]],
+      [[1, 2], [2, 3]],
+    );
+    const index = buildToiletIndex(
+      graph,
+      artifact([
+        toilet(10, point(0.1), "yes", { hostKind: "other" }),
+        toilet(20, point(0.2), "yes", { hostKind: "public" }),
+      ]),
+    );
+
+    expect(ids(findNearbyToilets(index, point(0)))).toEqual([20]);
+  });
+
+  it("地点と同じ施設の対象外トイレを最寄りの対象施設に加える", () => {
+    const graph = makeGraph(
+      [[1, 0], [2, 0.1], [3, 0.2]],
+      [[1, 2], [2, 3]],
+    );
+    const index = buildToiletIndex(
+      graph,
+      artifact([
+        toilet(10, point(0.1), "no", { hostKind: "other" }),
+        toilet(20, point(0.2), "no", { hostKind: "public" }),
+      ]),
+    );
+    const place = { type: "node" as const, id: 10 };
+
+    expect(ids(findNearbyToilets(index, point(0)))).toEqual([20]);
+    expect(ids(findNearbyToilets(index, point(0), place))).toEqual([20, 10]);
+  });
+
+  it("同一施設のトイレが300mを超えても、徒歩距離を付けて含める", () => {
+    const graph = makeGraph(
+      [[1, 0], [2, 0.1], [3, 0.2], [4, 0.3], [5, 0.4]],
+      [[1, 2], [2, 3], [3, 4], [4, 5]],
+    );
+    const index = buildToiletIndex(
+      graph,
+      artifact([
+        toilet(10, point(0.4), "no", { hostKind: "other" }),
+        toilet(20, point(0.1), "no", { hostKind: "public" }),
+      ]),
+    );
+
+    const result = findNearbyToilets(index, point(0), {
+      type: "node",
+      id: 10,
+    });
+
+    expect(ids(result)).toEqual([20, 10]);
+    expect(result[1].distanceMeters).toBe(400);
+  });
+
+  it("同じ施設のトイレが既に選ばれていれば重複させない", () => {
+    const graph = makeGraph([[1, 0], [2, 0.1]], [[1, 2]]);
+    const index = buildToiletIndex(
+      graph,
+      artifact([toilet(20, point(0.1), "yes", { hostKind: "public" })]),
+    );
+
+    const result = findNearbyToilets(index, point(0), {
+      type: "node",
+      id: 20,
+    });
+
+    expect(ids(result)).toEqual([20]);
+  });
+
+  it("OSM要素の無い地点では対象外の施設を例外にしない", () => {
+    const graph = makeGraph([[1, 0], [2, 0.1]], [[1, 2]]);
+    const index = buildToiletIndex(
+      graph,
+      artifact([toilet(10, point(0.1), "yes", { hostKind: "other" })]),
+    );
+
+    expect(findNearbyToilets(index, point(0))).toEqual([]);
+  });
+});
+
 describe("近隣トイレのキャッシュと失敗", () => {
   it("同じ徒歩ネットワークとトイレ情報では距離場を使い回す", () => {
     const graph = makeGraph([[1, 0], [2, 0.1]], [[1, 2]]);
@@ -352,5 +452,26 @@ describe("近隣トイレのキャッシュと失敗", () => {
     });
 
     expect(ids(result)).toEqual([10]);
+  });
+
+  it("地点のOSM要素を渡すと同じ施設のトイレを追加する", async () => {
+    const graph = makeGraph(
+      [[1, 0], [2, 0.1], [3, 0.2]],
+      [[1, 2], [2, 3]],
+    );
+    const result = await resolveNearbyToilets(
+      point(0),
+      {
+        loadArtifact: async () =>
+          artifact([
+            toilet(10, point(0.1), "no", { hostKind: "other" }),
+            toilet(20, point(0.2), "no", { hostKind: "public" }),
+          ]),
+        getGraph: () => graph,
+        placeElement: { type: "node", id: 10 },
+      },
+    );
+
+    expect(ids(result)).toEqual([20, 10]);
   });
 });

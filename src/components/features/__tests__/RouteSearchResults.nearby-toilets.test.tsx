@@ -1,4 +1,11 @@
-import { render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import "@testing-library/jest-dom";
 import RouteSearchResults from "../RouteSearchResults";
 import { createRouteResultViewModel } from "@/lib/transit/route-result-model";
@@ -110,7 +117,19 @@ function nearbyToilets(): RouteNearbyToilets {
   };
 }
 
+function openAllGroups(): void {
+  act(() => {
+    document.querySelectorAll<HTMLDetailsElement>("details").forEach((details) => {
+      details.open = true;
+    });
+  });
+}
+
 describe("RouteSearchResultsの近隣トイレ", () => {
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
   it("タイムラインには目次リンクだけを置き、トイレ本文を置かない", () => {
     render(
       <RouteSearchResults result={directResult()} nearbyToilets={nearbyToilets()} />,
@@ -142,6 +161,7 @@ describe("RouteSearchResultsの近隣トイレ", () => {
     render(
       <RouteSearchResults result={directResult()} nearbyToilets={nearbyToilets()} />,
     );
+    openAllGroups();
 
     const heading = screen.getByRole("heading", { level: 2, name: "トイレ" });
     const section = heading.closest("section");
@@ -227,6 +247,7 @@ describe("RouteSearchResultsの近隣トイレ", () => {
     render(
       <RouteSearchResults result={result} nearbyToilets={nearbyToilets()} />,
     );
+    openAllGroups();
 
     const heading = screen.getByRole("heading", { level: 2, name: "トイレ" });
     const section = heading.closest("section");
@@ -262,6 +283,11 @@ describe("RouteSearchResultsの近隣トイレ", () => {
 
     const target = document.getElementById("route-toilet-stop-0");
     expect(target).not.toBeNull();
+    expect(target?.tagName).toBe("DETAILS");
+    expect(target?.querySelector("summary h3")).toHaveAttribute(
+      "id",
+      "route-toilet-stop-0-heading",
+    );
     expect(target).toHaveAccessibleName("乗車バス停の近く");
     expect(screen.getByRole("link", { name: "乗車バス停のトイレ" })).toHaveAttribute(
       "href",
@@ -323,5 +349,101 @@ describe("RouteSearchResultsの近隣トイレ", () => {
     expect(
       screen.queryByRole("list", { name: /の近くのトイレ/ }),
     ).toBeNull();
+  });
+
+  it("場所ごとのトイレを初期状態で閉じたdetailsにまとめる", () => {
+    render(
+      <RouteSearchResults result={directResult()} nearbyToilets={nearbyToilets()} />,
+    );
+
+    const section = screen
+      .getByRole("heading", { level: 2, name: "トイレ" })
+      .closest("section");
+    expect(section).not.toBeNull();
+    const groups = Array.from(
+      (section as HTMLElement).querySelectorAll<HTMLDetailsElement>("details"),
+    );
+    expect(groups.map((group) => group.id)).toEqual([
+      "route-toilet-origin",
+      "route-toilet-stop-0",
+      "route-toilet-stop-1",
+      "route-toilet-destination",
+    ]);
+    for (const group of groups) {
+      expect(group.open).toBe(false);
+      expect(group).toHaveClass("collapse");
+      const summary = group.querySelector("summary");
+      expect(summary).toHaveClass("collapse-title");
+      expect(summary?.querySelector("h3")).toHaveAttribute(
+        "id",
+        `${group.id}-heading`,
+      );
+      expect(group).toHaveAttribute("aria-labelledby", `${group.id}-heading`);
+      const content = group.querySelector(".collapse-content");
+      expect(content).not.toBeNull();
+      expect(content?.querySelector("ul")).not.toBeNull();
+    }
+  });
+
+  it("ハッシュがある初期表示では対象の場所だけを開く", async () => {
+    window.history.replaceState(null, "", "/#route-toilet-stop-0");
+    render(
+      <RouteSearchResults result={directResult()} nearbyToilets={nearbyToilets()} />,
+    );
+
+    await waitFor(() => {
+      expect(document.getElementById("route-toilet-stop-0")?.hasAttribute("open")).toBe(true);
+    });
+    expect(document.getElementById("route-toilet-origin")?.hasAttribute("open")).toBe(false);
+    expect(document.getElementById("route-toilet-destination")?.hasAttribute("open")).toBe(false);
+  });
+
+  it("hashchangeで指定された場所の折りたたみを開く", () => {
+    render(
+      <RouteSearchResults result={directResult()} nearbyToilets={nearbyToilets()} />,
+    );
+    const target = document.getElementById("route-toilet-stop-1");
+    expect(target?.hasAttribute("open")).toBe(false);
+
+    act(() => {
+      window.history.replaceState(null, "", "/#route-toilet-stop-1");
+      window.dispatchEvent(new Event("hashchange"));
+    });
+
+    expect(target?.hasAttribute("open")).toBe(true);
+  });
+
+  it("同じハッシュへの再クリックでも対象の折りたたみを開く", () => {
+    window.history.replaceState(null, "", "/#route-toilet-origin");
+    render(
+      <RouteSearchResults result={directResult()} nearbyToilets={nearbyToilets()} />,
+    );
+    const target = document.getElementById("route-toilet-origin");
+    expect(target?.hasAttribute("open")).toBe(true);
+    act(() => {
+      if (target instanceof HTMLDetailsElement) {
+        target.open = false;
+      }
+    });
+
+    fireEvent.click(
+      screen.getByRole("link", { name: "出発地の施設のトイレ" }),
+    );
+
+    expect(target?.hasAttribute("open")).toBe(true);
+  });
+
+  it("場所の見出しはキーボードで操作できるネイティブのsummaryにある", () => {
+    render(
+      <RouteSearchResults result={directResult()} nearbyToilets={nearbyToilets()} />,
+    );
+    const details = document.getElementById("route-toilet-stop-0") as HTMLDetailsElement;
+    const summary = details.querySelector("summary") as HTMLElement;
+
+    summary.focus();
+    expect(summary).toHaveFocus();
+    expect(summary.querySelector("h3")).not.toBeNull();
+    fireEvent.click(summary);
+    expect(details.open).toBe(true);
   });
 });

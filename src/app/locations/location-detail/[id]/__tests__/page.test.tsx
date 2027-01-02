@@ -1562,10 +1562,13 @@ describe("/locations/location-detail/[id] の近くのトイレ", () => {
     const statusBadge = toiletList.querySelector(".badge");
     expect(baseText(statusBadge)).toBe("車いす対応");
     expect(statusBadge).toHaveClass("badge-success");
-    expect(mockResolveNearbyToilets).toHaveBeenCalledWith({
-      lat: completeLocation.lat,
-      lng: completeLocation.lng,
-    });
+    expect(mockResolveNearbyToilets).toHaveBeenCalledWith(
+      {
+        lat: completeLocation.lat,
+        lng: completeLocation.lng,
+      },
+      { placeElement: completeLocation.osmElement },
+    );
   });
 
   it("300m以内にトイレがないときは見出しを含む節を表示しない", async () => {

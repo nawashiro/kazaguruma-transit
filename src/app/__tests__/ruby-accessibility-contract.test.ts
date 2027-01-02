@@ -50,6 +50,20 @@ describe("ルビのアクセシビリティCSS契約", () => {
     );
   });
 
+  it("バッジのルビは高さを変えず、注釈を上へ逃がす", () => {
+    expect(readTopLevelRule("\\.badge rt")).toMatch(/top:\s*-\d/);
+    expect(globalsCss).not.toMatch(
+      /\.badge:has\(ruby\)\s*\{[^}]*height:\s*auto/,
+    );
+    expect(readTopLevelRule("rt")).not.toMatch(/margin(?:-[a-z-]+)?\s*:/);
+  });
+
+  it("バッジの基底文字はルビで折り返さない", () => {
+    expect(readTopLevelRule("\\.badge:has\\(ruby\\)")).toMatch(
+      /white-space:\s*nowrap/,
+    );
+  });
+
   it("ボタンのルビはボタンの文字色で読む", () => {
     expect(readTopLevelRule("\\.btn rt")).toMatch(/color:\s*currentColor/);
   });
@@ -57,6 +71,13 @@ describe("ルビのアクセシビリティCSS契約", () => {
   it("フッターの規約リンクはルビの行の高さを詰める", () => {
     const rule = globalsCss.match(/\.site-footer-link ruby\s*\{([^}]*)\}/);
     expect(rule?.[1]).toMatch(/line-height:\s*1\.5/);
+  });
+
+  it("経路結果のスコープではルビの行の高さを詰める", () => {
+    const rule = globalsCss.match(/\.route-result ruby\s*\{([^}]*)\}/);
+    expect(rule?.[1]).toMatch(/line-height:\s*2(?:\.\d+)?/);
+    const value = rule?.[1].match(/line-height:\s*([\d.]+)/)?.[1];
+    expect(Number(value)).toBeLessThan(2.5);
   });
 });
 
@@ -76,5 +97,16 @@ describe("ルビ表示の切り替えのCSS契約", () => {
 
   it("旧来の専用ボタンと表示切替用の文字を残さない", () => {
     expect(globalsCss).not.toMatch(/\.ruby-toggle-(?:on|off)/);
+  });
+
+  it("ボタンとタブの上方向の補正はルビが有効なときだけに掛ける", () => {
+    expect(globalsCss).toMatch(
+      /html:not\(\[data-ruby="off"\]\)\s+\.btn:has\(ruby\)\s*\{[^}]*padding-top:\s*0\.5em/,
+    );
+    expect(globalsCss).toMatch(
+      /html:not\(\[data-ruby="off"\]\)\s+\.tab:has\(ruby\)\s*\{[^}]*padding-top:\s*0\.2em/,
+    );
+    expect(globalsCss).not.toMatch(/(?:^|\n)\.btn:has\(ruby\)\s*\{/);
+    expect(globalsCss).not.toMatch(/(?:^|\n)\.tab:has\(ruby\)\s*\{/);
   });
 });

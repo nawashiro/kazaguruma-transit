@@ -156,6 +156,63 @@ async function extract(items: unknown[] = ITEMS, bounds?: Parameters<typeof extr
   );
 }
 
+const CLASSIFICATION_ITEMS = [
+  {
+    type: "node",
+    id: 101,
+    lat: 35.69,
+    lon: 139.75,
+    tags: { amenity: "toilets", access: "customers", fee: "yes" },
+  },
+  {
+    type: "node",
+    id: 102,
+    lat: 35.691,
+    lon: 139.751,
+    tags: {
+      amenity: "library",
+      toilets: "yes",
+      access: "private",
+      fee: "no",
+    },
+  },
+  {
+    type: "node",
+    id: 103,
+    lat: 35.692,
+    lon: 139.752,
+    tags: { shop: "convenience", toilets: "yes", access: "private" },
+  },
+  {
+    type: "node",
+    id: 104,
+    lat: 35.693,
+    lon: 139.753,
+    tags: { amenity: "restaurant", toilets: "yes", access: "public", fee: "no" },
+  },
+  {
+    type: "node",
+    id: 105,
+    lat: 35.694,
+    lon: 139.754,
+    tags: { leisure: "park", toilets: "yes" },
+  },
+  {
+    type: "node",
+    id: 106,
+    lat: 35.695,
+    lon: 139.755,
+    tags: { railway: "station", toilets: "yes" },
+  },
+  {
+    type: "node",
+    id: 107,
+    lat: 35.696,
+    lon: 139.756,
+    tags: { amenity: "library", shop: "convenience", toilets: "yes" },
+  },
+];
+
 describe("extractToilets", () => {
   it("amenity=toiletsとtoiletsタグのnodeとwayを拾う", async () => {
     const result = await extract();
@@ -287,5 +344,31 @@ describe("extractToilets", () => {
     });
 
     expect(result.toilets.map((toilet) => toilet.element.id)).toEqual([1]);
+  });
+
+  it("宿主種別を単独・公共施設・コンビニ・その他に分類する", async () => {
+    const result = await extract(CLASSIFICATION_ITEMS);
+    const byId = new Map(
+      result.toilets.map((toilet) => [toilet.element.id, toilet.hostKind]),
+    );
+
+    expect(byId.get(101)).toBe("standalone");
+    expect(byId.get(102)).toBe("public");
+    expect(byId.get(103)).toBe("convenience");
+    expect(byId.get(104)).toBe("other");
+    expect(byId.get(105)).toBe("public");
+    expect(byId.get(106)).toBe("public");
+    expect(byId.get(107)).toBe("public");
+  });
+
+  it("宿主のaccessとfeeを宿主種別の根拠にしない", async () => {
+    const result = await extract(CLASSIFICATION_ITEMS);
+    const byId = new Map(
+      result.toilets.map((toilet) => [toilet.element.id, toilet.hostKind]),
+    );
+
+    expect(byId.get(102)).toBe("public");
+    expect(byId.get(103)).toBe("convenience");
+    expect(byId.get(104)).toBe("other");
   });
 });

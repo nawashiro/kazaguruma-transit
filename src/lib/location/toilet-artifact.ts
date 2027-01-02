@@ -1,9 +1,10 @@
 import { isAbsolute, join } from "node:path";
 
-export const TOILET_ARTIFACT_VERSION = 2;
+export const TOILET_ARTIFACT_VERSION = 3;
 export const TOILET_ARTIFACT_FILE_NAME = "toilets.json";
 
 export type ToiletWheelchair = "yes" | "limited" | "no" | null;
+export type ToiletHostKind = "standalone" | "public" | "convenience" | "other";
 
 export interface ToiletOSMElement {
   type: "node" | "way";
@@ -18,6 +19,7 @@ export interface ToiletEntry {
   wheelchair: ToiletWheelchair;
   accessCustomers: boolean;
   fee: boolean;
+  hostKind: ToiletHostKind;
 }
 
 export interface ToiletArtifact {
@@ -85,6 +87,18 @@ function parseWheelchair(value: unknown, field: string): ToiletWheelchair {
   fail(`${field} は yes/limited/no/null である必要があります`);
 }
 
+function parseHostKind(value: unknown, field: string): ToiletHostKind {
+  if (
+    value === "standalone" ||
+    value === "public" ||
+    value === "convenience" ||
+    value === "other"
+  ) {
+    return value;
+  }
+  fail(`${field} は standalone/public/convenience/other である必要があります`);
+}
+
 function parseBoolean(value: unknown, field: string): boolean {
   if (typeof value !== "boolean") {
     fail(`${field} は真偽値である必要があります`);
@@ -125,6 +139,7 @@ function parseEntry(value: unknown, field: string): ToiletEntry {
       `${field}.accessCustomers`,
     ),
     fee: parseBoolean(value.fee, `${field}.fee`),
+    hostKind: parseHostKind(value.hostKind, `${field}.hostKind`),
   };
 }
 
@@ -179,6 +194,7 @@ export function serializeToiletArtifact(artifact: ToiletArtifact): string {
       wheelchair: entry.wheelchair,
       accessCustomers: entry.accessCustomers,
       fee: entry.fee,
+      hostKind: entry.hostKind,
     })),
   });
 }

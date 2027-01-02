@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import SidebarLayout from "../SidebarLayout";
@@ -29,11 +30,16 @@ function baseText(element: Element): string {
 function renderShell({
   pathname = "/",
   koFiUsername = null as string | null,
+  children = <div>ページ本文</div>,
+}: {
+  pathname?: string;
+  koFiUsername?: string | null;
+  children?: ReactNode;
 } = {}) {
   mockUsePathname.mockReturnValue(pathname);
   return render(
     <SidebarLayout koFiUsername={koFiUsername} koFiContent={koFiContent}>
-      <div>ページ本文</div>
+      {children}
     </SidebarLayout>,
   );
 }
@@ -49,6 +55,7 @@ describe("SidebarLayout", () => {
     localStorage.clear();
     delete document.documentElement.dataset.ruby;
     document.documentElement.removeAttribute("data-theme");
+    window.history.replaceState(null, "", "/");
   });
 
   it("主ナビゲーションは3つの実リンクだけを1つのランドマークとして表示する", () => {
@@ -78,7 +85,18 @@ describe("SidebarLayout", () => {
     expect(navigation).toHaveClass("lg:self-stretch", "lg:bottom-auto");
     expect(navigation).not.toHaveClass("lg:self-start");
     const navigationLinks = within(navigation).getByTestId("navigation-links");
-    expect(navigationLinks).toHaveClass("grid", "grid-cols-3", "lg:sticky", "lg:top-0");
+    expect(navigationLinks).toHaveClass(
+      "grid",
+      "grid-cols-3",
+      "lg:sticky",
+      "lg:top-[var(--site-header-height,4rem)]",
+    );
+    expect(navigationLinks).not.toHaveClass("lg:top-0");
+    expect(navigation).toHaveClass(
+      "lg:sticky",
+      "lg:top-[var(--site-header-height,4rem)]",
+    );
+    expect(navigation).not.toHaveClass("lg:top-0");
     expect(navigationLinks).not.toHaveClass("pt-4");
     expect(links[0]).toHaveClass(
       "min-h-[6.5rem]",
@@ -86,6 +104,103 @@ describe("SidebarLayout", () => {
       "pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
       "aria-[current]:bg-selected",
     );
+  });
+
+  it("ヘッダを上端に固定し、下部ナビより手前に重ねる", () => {
+    renderShell();
+    const header = screen.getByRole("banner");
+    const navigation = primaryNavigation();
+
+    expect(header).toHaveClass("sticky", "top-0", "z-50");
+    expect(navigation).toHaveClass("z-40");
+    expect(header).not.toHaveClass("z-40");
+  });
+
+  it("ヘッダの高さを初回計測とResizeObserverでCSS変数へ反映し、監視を解除する", () => {
+    const originalObserver = globalThis.ResizeObserver;
+    const originalRect = HTMLElement.prototype.getBoundingClientRect;
+    const observe = jest.fn();
+    const disconnect = jest.fn();
+    const callbacks: ResizeObserverCallback[] = [];
+    class MockResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        callbacks.push(callback);
+      }
+      observe = observe;
+      unobserve = jest.fn();
+      disconnect = disconnect;
+    }
+    globalThis.ResizeObserver =
+      MockResizeObserver as unknown as typeof ResizeObserver;
+    let height = 72;
+    HTMLElement.prototype.getBoundingClientRect = jest.fn(
+      () => ({ height }) as DOMRect,
+    );
+
+    try {
+      const { unmount } = renderShell();
+      const header = screen.getByRole("banner");
+      expect(observe).toHaveBeenCalledWith(header);
+      expect(
+        document.documentElement.style.getPropertyValue(
+          "--site-header-height",
+        ),
+      ).toBe("72px");
+
+      height = 96;
+      callbacks[0]([], {} as ResizeObserver);
+      expect(
+        document.documentElement.style.getPropertyValue(
+          "--site-header-height",
+        ),
+      ).toBe("96px");
+
+      unmount();
+      expect(disconnect).toHaveBeenCalledTimes(1);
+      expect(
+        document.documentElement.style.getPropertyValue(
+          "--site-header-height",
+        ),
+      ).toBe("");
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = originalRect;
+      globalThis.ResizeObserver = originalObserver;
+    }
+  });
+
+  it("ヘッダの高さ確定時にヘッダの下へ隠れたフラグメントの位置を補正する", () => {
+    const originalRect = HTMLElement.prototype.getBoundingClientRect;
+    const originalScrollBy = window.scrollBy;
+    const scrollBy = jest.fn();
+    window.scrollBy = scrollBy as typeof window.scrollBy;
+    HTMLElement.prototype.getBoundingClientRect = jest.fn(function (
+      this: HTMLElement,
+    ) {
+      if (this.id === "target") {
+        return { top: 72, bottom: 200, height: 128 } as DOMRect;
+      }
+      return { height: 72 } as DOMRect;
+    });
+    window.history.replaceState(null, "", "#target");
+
+    try {
+      const { unmount } = renderShell({
+        children: <section id="target">見出し</section>,
+      });
+
+      expect(
+        document.documentElement.style.getPropertyValue(
+          "--site-header-height",
+        ),
+      ).toBe("72px");
+      expect(scrollBy).toHaveBeenCalledTimes(1);
+      expect(scrollBy).toHaveBeenCalledWith(0, -8);
+      unmount();
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = originalRect;
+      window.scrollBy = originalScrollBy;
+      window.history.replaceState(null, "", "/");
+    }
   });
 
   it.each([

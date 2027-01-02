@@ -10,9 +10,9 @@ import { DiscussionMetaReadState } from "@/components/discussion/DiscussionMetaR
 import { useAuth } from "@/lib/auth/auth-context";
 import { useDiscussionDetail } from "@/components/discussion/DiscussionDetailProvider";
 import type { CompletionReason } from "@/lib/nostr/nostr-service";
-import { Info } from "lucide-react";
 import type { Discussion } from "@/types/discussion";
 import RubyText from "@/lib/ruby/RubyText";
+import { DiscussionRoleGuidance } from "./DiscussionRoleCard";
 
 interface DiscussionTabLayoutProps {
   /** タブナビゲーションのベースURL（例: "/discussions" または "/discussions/[naddr]"） */
@@ -30,6 +30,28 @@ type DiscussionTabReadState = {
   completionReason: CompletionReason | null;
   reload: () => Promise<void>;
 };
+
+const ROLE_GUIDANCE = {
+  creator: {
+    title: "あなたは作成者です。",
+    items: [
+      "ユーザーとして、新しい意見を投稿できます。",
+      "モデレーターとして、投稿を承認できます。",
+      "作成者として、会話を編集できます（説明を書く、モデレーターを指名するなど）。",
+    ],
+  },
+  moderator: {
+    title: "あなたはモデレーターです。",
+    items: [
+      "ユーザーとして、新しい意見を投稿できます。",
+      "モデレーターとして、投稿を承認できます。",
+    ],
+  },
+  user: {
+    title: "あなたはユーザーです。",
+    items: ["ユーザーとして、新しい意見を投稿できます。"],
+  },
+} as const;
 
 function useDetailTabReadState(): DiscussionTabReadState {
   const detail = useDiscussionDetail();
@@ -101,6 +123,11 @@ function DiscussionTabLayoutContent({
   const isDiscussionRoleReady = Boolean(
     discussion && !isDiscussionLoading && discussionCompletionReason,
   );
+  const roleGuidance = isCreator
+    ? ROLE_GUIDANCE.creator
+    : isMod
+      ? ROLE_GUIDANCE.moderator
+      : ROLE_GUIDANCE.user;
 
   const tabs = [
     {
@@ -188,36 +215,10 @@ function DiscussionTabLayoutContent({
           />
 
           {isDiscussionRoleReady && (
-            <div className="alert alert-soft text-base-content! mb-8" role="status">
-              <Info className="h-6 w-6 text-info" aria-hidden="true" />
-              <div>
-                {isCreator ? (
-                  <>
-                    <p className="font-semibold"><RubyText>あなたは作成者です。</RubyText></p>
-                    <ul className="list-disc pl-5 mt-2 space-y-1">
-                      <RubyText><li>ユーザーとして、新しい意見を投稿できます。</li>
-                      <li>モデレーターとして、投稿を承認できます。</li>
-                      <li>作成者として、会話を編集できます（説明を書く、モデレーターを指名するなど）。</li>
-                    </RubyText></ul>
-                  </>
-                ) : isMod ? (
-                  <>
-                    <p className="font-semibold"><RubyText>あなたはモデレーターです。</RubyText></p>
-                    <ul className="list-disc pl-5 mt-2 space-y-1">
-                      <RubyText><li>ユーザーとして、新しい意見を投稿できます。</li>
-                      <li>モデレーターとして、投稿を承認できます。</li>
-                    </RubyText></ul>
-                  </>
-                ) : (
-                  <>
-                    <p className="font-semibold"><RubyText>あなたはユーザーです。</RubyText></p>
-                    <ul className="list-disc pl-5 mt-2 space-y-1">
-                      <RubyText><li>ユーザーとして、新しい意見を投稿できます。</li>
-                    </RubyText></ul>
-                  </>
-                )}
-              </div>
-            </div>
+            <DiscussionRoleGuidance
+              title={roleGuidance.title}
+              items={roleGuidance.items}
+            />
           )}
         </DiscussionMetaReadState>
 

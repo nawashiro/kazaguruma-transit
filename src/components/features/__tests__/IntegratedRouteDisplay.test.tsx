@@ -116,8 +116,8 @@ describe("IntegratedRouteDisplay", () => {
   const timelineRows = () =>
     [...document.querySelectorAll("ol.timeline > li")].map((li) => baseText(li));
 
-  const walkEdge = "bg-accent";
-  const rideEdge = "bg-secondary-content dark:bg-secondary";
+  const walkEdge = "bg-primary";
+  const rideEdge = "bg-accent";
 
   const edgeClasses = (li: Element) =>
     [...li.children]
@@ -383,7 +383,7 @@ describe("IntegratedRouteDisplay", () => {
     expect(elementsWithBaseText("時刻不明").length).toBeGreaterThan(0);
   });
 
-  it("路線名をsecondary系の太字で示す", () => {
+  it("路線名をaccentの太字で示す", () => {
     render(
       <IntegratedRouteDisplay
         originStop={mockOriginStop}
@@ -394,8 +394,85 @@ describe("IntegratedRouteDisplay", () => {
     );
     const routeName = screen.getByText("ルート1");
     expect(routeName).toHaveClass("font-bold");
-    expect(routeName).toHaveClass("text-secondary-content");
-    expect(routeName).toHaveClass("dark:text-secondary");
+    expect(routeName).toHaveClass("text-accent");
+    expect(routeName).not.toHaveClass("text-secondary-content");
+    expect(routeName).not.toHaveClass("dark:text-secondary");
+  });
+
+  it("バス区間と徒歩区間、停留所の丸、路線名をテーマのアクセント色で示す", () => {
+    const { container } = render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+      />,
+    );
+    const section = container.querySelector("section.route-result");
+    expect(section).not.toBeNull();
+    const nodes = [
+      ...container.querySelectorAll(
+        "ol.timeline > li > .timeline-middle > span",
+      ),
+    ];
+    expect(
+      nodes.some(
+        (node) =>
+          node.classList.contains("bg-accent") &&
+          node.classList.contains("border-accent"),
+      ),
+    ).toBe(true);
+    expect(
+      nodes.some(
+        (node) =>
+          node.classList.contains("bg-primary") &&
+          node.classList.contains("border-primary"),
+      ),
+    ).toBe(true);
+    expect(
+      container.querySelector(
+        ".bg-secondary, .bg-secondary-content, .text-secondary, .text-secondary-content",
+      ),
+    ).toBeNull();
+  });
+
+  it("地点名の下のトイレリンクと徒歩の距離の行を詰める", () => {
+    const { container } = render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkMeters={120}
+        destinationWalkMeters={120}
+        toiletDirectory={{
+          groups: [],
+          originLink: "route-toilet-origin",
+          stopLinks: {
+            [mockOriginStop.stopId]: "route-toilet-stop-0",
+            [mockDestinationStop.stopId]: "route-toilet-stop-1",
+          },
+          destinationLink: "route-toilet-destination",
+        }}
+      />,
+    );
+    const originToilet = container.querySelector(
+      'a[href="#route-toilet-origin"]',
+    );
+    expect(originToilet).not.toBeNull();
+    expect(originToilet?.closest("p")).not.toHaveClass("mt-1");
+
+    const walkLink = screen.getAllByRole("link", {
+      name: /徒歩で移動\(Googleマップ\)/,
+    })[0];
+    expect(walkLink.parentElement).toHaveClass(
+      "flex",
+      "flex-col",
+      "gap-1",
+    );
+    expect(walkLink.parentElement).not.toHaveClass("gap-2");
   });
 
   it("本文を16px相当で表現しカードで囲まない", () => {
@@ -649,7 +726,7 @@ describe("IntegratedRouteDisplay", () => {
     // リンク、距離の行、階段の行を縦に積み、行の間をgapで空ける。
     expect(stepsLine.parentElement).toBe(block);
     expect(stepsLine).not.toBe(distanceLine);
-    expect(block).toHaveClass("flex-col", "gap-2");
+    expect(block).toHaveClass("flex-col", "gap-1");
   });
 
   it("距離も遠さもない区間では階段の警告だけを1行で出す", () => {

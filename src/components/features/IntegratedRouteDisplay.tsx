@@ -96,28 +96,28 @@ function placeOf(
   };
 }
 
-function AccentEdge() {
-  return <hr className="bg-accent" />;
+function WalkEdge() {
+  return <hr className="bg-primary" />;
 }
 
-function SecondaryEdge() {
-  return <hr className="bg-secondary-content dark:bg-secondary" />;
+function BusEdge() {
+  return <hr className="bg-accent" />;
 }
 
 function BusNode() {
   return <div className="timeline-middle w-4">
-    <span className="block size-4 rounded-full border-2 shadow-sm border-secondary-content bg-secondary"></span>
+    <span className="block size-4 rounded-full border-2 shadow-sm border-accent bg-accent"></span>
   </div>;
 }
 
 function WalkNode() {
   return <div className="timeline-middle w-4">
-    <span className="block size-4 rounded-full border-2 shadow-sm border-accent-content bg-accent"></span>
+    <span className="block size-4 rounded-full border-2 shadow-sm border-primary bg-primary"></span>
   </div>;
 }
 
 function RouteName({ routeName }: { routeName: string }) {
-  return <p className="py-1 font-bold text-secondary-content dark:text-secondary"><RubyText>{routeName}</RubyText></p>;
+  return <p className="py-1 font-bold text-accent"><RubyText>{routeName}</RubyText></p>;
 }
 
 function TransferLabel() {
@@ -132,7 +132,7 @@ function ToiletIndexLink({
   placeName: string;
 }) {
   return (
-    <p className="mt-1">
+    <p>
       <a href={`#${href}`} className="link text-base">
         <span className="sr-only">{`${placeName}の`}</span>
         <RubyText>トイレ</RubyText>
@@ -156,7 +156,7 @@ function WalkLink({
     return <a href={href} target="_blank" rel="noopener noreferrer" className="link"><RubyText>徒歩で移動(Googleマップ)</RubyText></a>;
   }
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-1">
       <a href={href} target="_blank" rel="noopener noreferrer" className="link"><RubyText>徒歩で移動(Googleマップ)</RubyText></a>
       {walkMeters !== undefined && (
         <p className="flex flex-wrap items-center gap-2 text-base">
@@ -239,7 +239,7 @@ export default function IntegratedRouteDisplay({
     return href === undefined ? null : <ToiletIndexLink href={href} placeName={placeName} />;
   };
 
-  return <section className="min-w-0 space-y-4 break-words text-base">
+  return <section className="route-result min-w-0 space-y-4 break-words text-base">
     <ol className="timeline timeline-vertical timeline-compact">
       {originPoint && originDeparture && <li>
         <WalkNode />
@@ -260,10 +260,10 @@ export default function IntegratedRouteDisplay({
             />
           )}
         </div>
-        <AccentEdge />
+        <WalkEdge />
       </li>}
       {originMap && <li>
-        <AccentEdge />
+        <WalkEdge />
         <div className="timeline-middle w-4"></div>
         <div className="timeline-end my-3 min-w-0 w-full">
           <WalkLink
@@ -273,7 +273,7 @@ export default function IntegratedRouteDisplay({
             containsSteepSlope={originWalkHasSteepSlope}
           />
         </div>
-        <AccentEdge />
+        <WalkEdge />
       </li>}
       {routes.map((route) => {
         const departure = route.departureTime || "時刻不明";
@@ -282,27 +282,27 @@ export default function IntegratedRouteDisplay({
         const afterRideStop = transfer?.transferStop ?? destinationStop;
         const transferDeparture = transfer?.nextRoute.departureTime || calculateArrivalTime(arrival, 15);
         const transferArrival = transfer?.nextRoute.arrivalTime || calculateArrivalTime(calculateArrivalTime(arrival, 15), 30);
-        const afterRideEdge = (transfer || destinationMap) ? <AccentEdge /> : null;
+        const afterRideEdge = (transfer || destinationMap) ? <WalkEdge /> : null;
         return <Fragment key={route.routeId}>
           <li>
-            {originMap ? <AccentEdge /> : null}
+            {originMap ? <WalkEdge /> : null}
             <BusNode />
             <div className="timeline-end my-3 min-w-0 w-full">
               <StopTimeDisplay stopName={originStop.stopName} time={formatTime(departure)} dateTime={departure} />
               {toiletLinkForStop(originStop.stopId, originStop.stopName)}
             </div>
-            <SecondaryEdge />
+            <BusEdge />
           </li>
           <li>
-            <SecondaryEdge />
+            <BusEdge />
             <div className="timeline-middle w-4"></div>
             <div className="timeline-end my-3 min-w-0 w-full">
               <RouteName routeName={route.routeName} />
             </div>
-            <SecondaryEdge />
+            <BusEdge />
           </li>
           <li>
-            <SecondaryEdge />
+            <BusEdge />
             <BusNode />
             <div className="timeline-end my-3 min-w-0 w-full">
               <StopTimeDisplay stopName={afterRideStop.stopName} time={formatTime(arrival)} dateTime={arrival} />
@@ -312,43 +312,43 @@ export default function IntegratedRouteDisplay({
           </li>
           {transfer && <Fragment key={transfer.transferStop.stopId}>
             <li>
-              <AccentEdge />
+              <WalkEdge />
               <div className="timeline-middle w-4"></div>
               <div className="timeline-end my-3 min-w-0 w-full">
                 <TransferLabel />
               </div>
-              <AccentEdge />
+              <WalkEdge />
             </li>
             <li>
-              <AccentEdge />
+              <WalkEdge />
               <BusNode />
               <div className="timeline-end my-3 min-w-0 w-full">
                 <StopTimeDisplay stopName={transfer.transferStop.stopName} time={formatTime(transferDeparture)} dateTime={transferDeparture} />
               </div>
-              <SecondaryEdge />
+              <BusEdge />
             </li>
             <li>
-              <SecondaryEdge />
+              <BusEdge />
               <div className="timeline-middle w-4"></div>
               <div className="timeline-end my-3 min-w-0 w-full">
                 <RouteName routeName={transfer.nextRoute.routeName} />
               </div>
-              <SecondaryEdge />
+              <BusEdge />
             </li>
             <li>
-              <SecondaryEdge />
+              <BusEdge />
               <BusNode />
               <div className="timeline-end my-3 min-w-0 w-full">
                 <StopTimeDisplay stopName={destinationStop.stopName} time={formatTime(transferArrival)} dateTime={transferArrival} />
                 {toiletLinkForStop(destinationStop.stopId, destinationStop.stopName)}
               </div>
-              {destinationMap ? <AccentEdge /> : null}
+              {destinationMap ? <WalkEdge /> : null}
             </li>
           </Fragment>}
         </Fragment>;
       })}
       {destinationMap && <li>
-        <AccentEdge />
+        <WalkEdge />
         <div className="timeline-middle w-4"></div>
         <div className="timeline-end my-3 min-w-0 w-full">
           <WalkLink
@@ -358,10 +358,10 @@ export default function IntegratedRouteDisplay({
               containsSteepSlope={destinationWalkHasSteepSlope}
             />
         </div>
-        <AccentEdge />
+        <WalkEdge />
       </li>}
       {destinationPoint && destinationArrival && <li>
-        <AccentEdge />
+        <WalkEdge />
         <WalkNode />
         <div className="timeline-end my-3 min-w-0 w-full">
           <StopTimeDisplay

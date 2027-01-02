@@ -7,37 +7,73 @@ interface DiscussionRoleCardProps {
   role: DiscussionRole;
 }
 
-export function DiscussionRoleCard({ role }: DiscussionRoleCardProps) {
+interface DiscussionRoleGuidanceProps {
+  title: string;
+  items: readonly string[];
+}
+
+export function DiscussionRoleGuidance({
+  title,
+  items,
+}: DiscussionRoleGuidanceProps) {
   return (
-    <div className="alert alert-soft text-base-content! mb-8" role="status">
-      <Info className="h-6 w-6 text-info" aria-hidden="true" />
-      <div>
-        {role === "admin" ? (
-          <>
-            <p className="font-semibold"><RubyText>あなたは管理人です。</RubyText></p>
-            <ul className="list-disc pl-5 mt-2 space-y-1">
-              <RubyText><li>ユーザーとして、会話に参加できます。</li>
-              <li>モデレーターとして、会話の掲載申請を承認できます。</li>
-              <li>管理人として、モデレーターを指名できます。</li>
-            </RubyText></ul>
-          </>
-        ) : role === "moderator" ? (
-          <>
-            <p className="font-semibold"><RubyText>あなたはモデレーターです。</RubyText></p>
-            <ul className="list-disc pl-5 mt-2 space-y-1">
-              <RubyText><li>ユーザーとして、会話に参加できます。</li>
-              <li>モデレーターとして、会話の掲載申請を承認できます。</li>
-            </RubyText></ul>
-          </>
-        ) : (
-          <>
-            <p className="font-semibold"><RubyText>あなたはユーザーです。</RubyText></p>
-            <ul className="list-disc pl-5 mt-2 space-y-1">
-              <RubyText><li>ユーザーとして、会話に参加できます。</li>
-            </RubyText></ul>
-          </>
-        )}
+    <div
+      className="alert alert-soft text-base-content! role-guidance mb-8"
+      role="status"
+    >
+      <div className="w-full min-w-0 break-words">
+        <p className="flex items-start gap-2 font-semibold">
+          <Info
+            className="mt-0.5 h-6 w-6 shrink-0 text-info"
+            aria-hidden="true"
+          />
+          <span className="min-w-0 break-words">
+            <RubyText>{title}</RubyText>
+          </span>
+        </p>
+        <ul className="list-disc pl-5 mt-2 space-y-1">
+          {items.map((item) => (
+            <li key={item} className="break-words">
+              <RubyText>{item}</RubyText>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
+  );
+}
+
+const ROLE_GUIDANCE: Record<
+  DiscussionRole,
+  DiscussionRoleGuidanceProps
+> = {
+  user: {
+    title: "あなたはユーザーです。",
+    items: ["ユーザーとして、会話に参加できます。"],
+  },
+  moderator: {
+    title: "あなたはモデレーターです。",
+    items: [
+      "ユーザーとして、会話に参加できます。",
+      "モデレーターとして、会話の掲載申請を承認できます。",
+    ],
+  },
+  admin: {
+    title: "あなたは管理人です。",
+    items: [
+      "ユーザーとして、会話に参加できます。",
+      "モデレーターとして、会話の掲載申請を承認できます。",
+      "管理人として、モデレーターを指名できます。",
+    ],
+  },
+};
+
+export function DiscussionRoleCard({ role }: DiscussionRoleCardProps) {
+  const guidance = ROLE_GUIDANCE[role];
+  return (
+    <DiscussionRoleGuidance
+      title={guidance.title}
+      items={guidance.items}
+    />
   );
 }

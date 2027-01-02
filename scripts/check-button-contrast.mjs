@@ -4,11 +4,15 @@ import puppeteer from "puppeteer";
 
 const url = process.env.ACCESSIBILITY_BASE_URL ?? "http://127.0.0.1:3000";
 const sharedSelector = "button.transit-button";
+const browserUrl = process.env.ACCESSIBILITY_BROWSER_URL;
 const failures = [];
 const counts = {};
-const browser = await puppeteer.launch({
-  args: ["--no-sandbox", "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4"],
-});
+const connected = browserUrl !== undefined;
+const browser = connected
+  ? await puppeteer.connect({ browserURL: browserUrl })
+  : await puppeteer.launch({
+      args: ["--no-sandbox", "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4"],
+    });
 const pause = () => new Promise((resolve) => setTimeout(resolve, 250));
 
 async function theme(page, value) {
@@ -76,6 +80,7 @@ async function measure(page, button, label) {
       const style = getComputedStyle(element);
       const adjacent = background(element.parentElement);
       const fill = background(element);
+      const secondary = element.matches(".btn-secondary");
       const visualRoot = element.matches('input[type="checkbox"]')
         ? element.closest("label") ?? element
         : element;
@@ -91,6 +96,7 @@ async function measure(page, button, label) {
       return {
         text, icons,
         hasText: visualRoot.textContent.trim().length > 0,
+        secondary,
         boundary: Math.max(contrast(fill, adjacent), hasBorder ? contrast(border, adjacent) : 0),
         focus: contrast(over(rgba(style.outlineColor), adjacent), adjacent),
         focusVisible: element.matches(":focus-visible"),
@@ -115,6 +121,9 @@ async function measure(page, button, label) {
     // 境界だけが識別手段となる操作でのみ1.4.11の境界基準を要求する。
     if (!result.hasText && result.icons.length === 0 && result.boundary < 3) {
       failures.push(`${label} ${state}: boundary ${result.boundary.toFixed(3)} < 3`);
+    }
+    if (result.secondary && result.boundary < 3) {
+      failures.push(`${label} ${state}: secondary boundary ${result.boundary.toFixed(3)} < 3`);
     }
     if ((state === "hover" || state === "active") && !result.hover) failures.push(`${label}: hover not exercised`);
     if (state === "active" && !result.active) failures.push(`${label}: active not exercised`);
@@ -163,10 +172,11 @@ import Button from "./src/components/ui/Button.tsx";
 import RubyToggle from "./src/components/ui/RubyToggle.tsx";
 const icon = <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 12h16M12 4v16"/></svg>;
 const cases = ["text", "icon", "joined-text", "joined-icon", "loading", "disabled"];
-createRoot(document.getElementById("component-fixture")).render(<><RubyToggle />{[false,true].flatMap(secondary => cases.map(kind => <div key={secondary+kind} style={{padding:24,background:"var(--color-base-100)"}} className={kind.startsWith("joined") ? "join" : ""}>
+const surfaces = ["--color-base-100", "--color-base-200", "--color-base-300"];
+createRoot(document.getElementById("component-fixture")).render(<><RubyToggle />{[false,true].flatMap(secondary => cases.flatMap(kind => surfaces.map(surface => <div key={secondary+kind+surface} data-surface={surface} style={{padding:24,background:"var("+surface+")"}} className={kind.startsWith("joined") ? "join" : ""}>
 <Button secondary={secondary} iconOnly={kind.includes("icon")} joined={kind.startsWith("joined")} className={kind.startsWith("joined") ? "join-item h-11" : ""} loading={kind==="loading"} disabled={kind==="disabled"} testId={(secondary?"secondary":"primary")+"-"+kind} aria-label={kind.includes("icon")?"追加":undefined}>{kind.includes("icon") ? icon : "検索"}</Button>
 {kind.startsWith("joined") && <Button secondary={secondary} joined className="join-item h-11">隣接</Button>}
-</div>))}</>);`,
+</div>)))}</>);`,
     },
     bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic",
     define: { "process.env.NODE_ENV": '"production"' },
@@ -193,10 +203,15 @@ createRoot(document.getElementById("component-fixture")).render(<><RubyToggle />
       seen.add(rubyState);
       for (const button of await fixture.$$("#component-fixture button[data-testid]")) {
         const id = await button.evaluate((element) => element.dataset.testid);
+        const surface = await button.evaluate(
+          (element) =>
+            element.closest("[data-surface]")?.getAttribute("data-surface") ??
+            "unknown",
+        );
         assert.equal(await button.evaluate((element, selector) => element.matches(selector), sharedSelector), true);
         if (id.endsWith("loading")) assert.equal(await button.evaluate((element) => element.getAttribute("aria-busy")), "true");
         if (id.endsWith("loading") || id.endsWith("disabled")) assert.equal(await button.evaluate((element) => element.disabled), true);
-        await measure(fixture, button, `component-integration ${value} ${rubyState} ${id}`);
+        await measure(fixture, button, `component-integration ${value} ${rubyState} ${id} ${surface}`);
       }
       await ruby.click();
       await pause();
@@ -206,5 +221,9 @@ createRoot(document.getElementById("component-fixture")).render(<><RubyToggle />
   console.log("Coverage (measured control states):", counts);
   assert.deepEqual(failures, []);
 } finally {
-  await browser.close();
+  if (connected) {
+    await browser.disconnect();
+  } else {
+    await browser.close();
+  }
 }

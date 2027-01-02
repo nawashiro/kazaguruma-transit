@@ -17,6 +17,15 @@ function parseProperties(block: string): Record<string, string> {
   );
 }
 
+function parseDeclarations(block: string): Record<string, string> {
+  return Object.fromEntries(
+    [...block.matchAll(/([\w-]+)\s*:\s*([^;]+);/g)].map((match) => [
+      match[1].toLowerCase(),
+      match[2].trim().toLowerCase(),
+    ]),
+  );
+}
+
 function themeProperties(name: string): Record<string, string> {
   const blocks = [
     ...styles.matchAll(/@plugin\s+"daisyui\/theme"\s*\{([\s\S]*?)\n\}/g),
@@ -32,7 +41,7 @@ function selectorProperties(selector: string): Record<string, string> {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = styles.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`));
   if (!match) throw new Error(`selector ${selector} was not found`);
-  return parseProperties(match[1]);
+  return parseDeclarations(match[1]);
 }
 
 function luminance(hex: string): number {
@@ -107,6 +116,7 @@ describe("公開シェルのテーマ契約", () => {
       expectContrast(palette, "--ink-3", "--color-base-300", 4.5);
       expectContrast(palette, "--color-primary", "--color-base-100", 4.5);
       expectContrast(palette, "--color-primary", "--color-base-300", 4.5);
+      expectContrast(palette, "--color-primary", "--color-base-200", 3);
       expectContrast(palette, "--color-primary-content", "--color-primary", 4.5);
       expectContrast(palette, "--control-line", "--color-base-100", 3);
       expectContrast(palette, "--control-line", "--color-base-200", 3);
@@ -143,6 +153,22 @@ describe("公開シェルのテーマ契約", () => {
     expect(styles).toMatch(
       /@theme inline\s*\{[\s\S]*--color-control-line:\s*var\(--control-line\)/,
     );
+  });
+
+  it("選択タブとセカンダリボタンは薄い面を残して境界で状態を示す", () => {
+    const ring = styles.match(
+      /\.tabs\.tabs-box\s*>\s*:is\(\.tab-active,\s*\[aria-selected="true"\]\)::after\s*\{([^}]*)\}/,
+    );
+    if (ring === null) {
+      throw new Error("selected tab ring rule was not found");
+    }
+    expect(parseDeclarations(ring[1])).toMatchObject({
+      border: "2px solid var(--color-primary)",
+      "pointer-events": "none",
+    });
+    expect(selectorProperties(".btn-secondary")).toMatchObject({
+      "border-color": "var(--control-line)",
+    });
   });
 
   it("文字拡大時にフォームと折りたたみの列が最小内容幅で横へ広がらない", () => {

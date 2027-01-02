@@ -42,7 +42,7 @@ type ContrastSpec = {
   route: string;
   theme: "kazaguruma-light" | "kazaguruma-dark";
   selector: string;
-  kind: "text" | "border";
+  kind: "text" | "border" | "outer-border";
   threshold: number;
   minimumFontSize?: number;
   pseudo?: string;
@@ -530,6 +530,28 @@ async function measureContrast(
 
     const style = getComputedStyle(element, input.pseudo);
 
+    if (input.kind === "outer-border") {
+      const borderWidth = Number.parseFloat(style.borderTopWidth);
+      const outer =
+        element.parentElement === null
+          ? "rgb(255, 255, 255)"
+          : backgroundOf(element.parentElement);
+      const hasVisibleBorder =
+        borderWidth > 0 &&
+        style.borderTopStyle !== "none" &&
+        style.borderTopStyle !== "hidden";
+      const indicator = hasVisibleBorder
+        ? style.borderTopColor
+        : backgroundOf(element);
+      return {
+        ratio: ratio(indicator, outer),
+        fontSize: Number.parseFloat(style.fontSize),
+        color: indicator,
+        background: outer,
+        threshold: input.threshold,
+      };
+    }
+
     if (input.kind === "border") {
       const border = style.borderTopColor;
       const inner = backgroundOf(element);
@@ -573,6 +595,26 @@ async function auditContrast(page: Page): Promise<void> {
         'nav[aria-label="会話管理"] [role="tab"][aria-selected="false"]',
       kind: "text",
       threshold: 4.5,
+    },
+    {
+      label: "selected tab state boundary",
+      route: "/discussions",
+      theme: "kazaguruma-light",
+      selector:
+        'nav[aria-label="会話管理"] [role="tab"][aria-selected="true"]',
+      kind: "outer-border",
+      pseudo: "::after",
+      threshold: 3,
+    },
+    {
+      label: "selected tab state boundary (dark)",
+      route: "/discussions",
+      theme: "kazaguruma-dark",
+      selector:
+        'nav[aria-label="会話管理"] [role="tab"][aria-selected="true"]',
+      kind: "outer-border",
+      pseudo: "::after",
+      threshold: 3,
     },
     {
       label: "form label text",

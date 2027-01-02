@@ -219,6 +219,19 @@ textarea:focus-visible {
   color: var(--color-base-content);
 }
 
+.tabs.tabs-box > :is(.tab-active, [aria-selected="true"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--color-primary);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.btn-secondary {
+  border-color: var(--control-line);
+}
+
 /* Form labels and placeholders must stay readable at the project's 16px floor. */
 .label-text {
   font-size: 1rem;

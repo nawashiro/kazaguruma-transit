@@ -44,16 +44,18 @@ const StopTimeDisplay: React.FC<StopTimeDisplayProps> = ({
     <div
       className="flex w-full max-w-xl flex-wrap items-center justify-between gap-2 text-base"
     >
-      <div className="min-w-0 flex-1 break-words font-bold">
-      {href ? (
-        <a href={href} target="_blank" rel="noopener noreferrer" className="link">
-          {place}
-        </a>
-      ) : (
-        place
-      )}
-      {children && <div className="font-normal">{children}</div>}
-    </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="break-words font-bold">
+          {href ? (
+            <a href={href} target="_blank" rel="noopener noreferrer" className="link">
+              {place}
+            </a>
+          ) : (
+            place
+          )}
+        </div>
+        {children && <div className="break-words font-normal">{children}</div>}
+      </div>
       <time className="badge badge-md bg-base-200 text-base-content h-auto shrink-0 p-3 text-base" dateTime={dateTime}>{time}</time>
     </div>
   );

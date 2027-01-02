@@ -437,7 +437,7 @@ describe("IntegratedRouteDisplay", () => {
     ).toBeNull();
   });
 
-  it("地点名の下のトイレリンクと徒歩の距離の行を詰める", () => {
+  it("地点名の下のトイレリンクと徒歩の距離の行を同じ間隔で詰める", () => {
     const { container } = render(
       <IntegratedRouteDisplay
         originStop={mockOriginStop}
@@ -465,6 +465,7 @@ describe("IntegratedRouteDisplay", () => {
     expect(originToilet?.closest("p")).not.toHaveClass("mt-1");
     const originColumn = originToilet?.closest(".flex-1");
     expect(originColumn).not.toBeNull();
+    expect(originColumn).toHaveClass("flex", "flex-col", "gap-1");
     expect(originColumn?.querySelector("time")).toBeNull();
     expect(
       originColumn?.querySelector('a[href^="https://www.google.com/maps"]'),

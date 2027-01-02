@@ -93,25 +93,27 @@ it("地点表記を折り返し、時刻は折り返さない", () => {
     />,
   );
 
-  const label = document.querySelector(".break-words");
-  expect(label).toHaveClass("min-w-0", "flex-1");
-  expect(label?.firstElementChild ?? label).toHaveClass("break-words");
-  expect(screen.getByText("09時57分").closest("time")).toHaveClass("shrink-0");
-  expect(label?.parentElement).toHaveClass("text-base");
+  const time = screen.getByText("09時57分").closest("time")!;
+  const row = time.parentElement!;
+  const leftColumn = row.firstElementChild as HTMLElement;
+  const place = leftColumn.firstElementChild as HTMLElement;
+
+  expect(leftColumn).toHaveClass("min-w-0", "flex-1", "flex", "flex-col", "gap-1");
+  expect(place).toHaveClass("break-words", "font-bold");
+  expect(place.querySelector(".break-words")).not.toBeNull();
+  expect(time).toHaveClass("shrink-0");
+  expect(row).toHaveClass("text-base");
 });
 
 it("時刻を行の右端に置く", () => {
   render(<StopTimeDisplay stopName="千代田区役所" time="09時57分" />);
 
-  const row = document.querySelector(".break-words")?.closest(".flex");
-  if (!(row instanceof HTMLElement)) {
-    throw new Error("expected the row");
-  }
   const time = screen.getByText("09時57分").closest("time")!;
+  const row = time.parentElement!;
 
   expect(row).toHaveClass("w-full", "justify-between");
   expect(row.lastElementChild).toBe(time);
-  expect(document.querySelector(".break-words")).toHaveClass("flex-1");
+  expect(row.firstElementChild).toHaveClass("flex-1");
 });
 
 it("地点の下に添える内容を同じ左列へ置き、時刻は行の右端に保つ", () => {
@@ -132,7 +134,9 @@ it("地点の下に添える内容を同じ左列へ置き、時刻は行の右�
   const time = screen.getByText("09時57分").closest("time")!;
 
   expect(leftColumn).not.toBeNull();
+  expect(leftColumn).toHaveClass("flex", "flex-col", "gap-1");
   expect(leftColumn).toContainElement(toiletLink);
   expect(placeLink).not.toContainElement(toiletLink);
+  expect(leftColumn?.lastElementChild).toBe(toiletLink.closest(".font-normal"));
   expect(leftColumn?.parentElement?.lastElementChild).toBe(time);
 });

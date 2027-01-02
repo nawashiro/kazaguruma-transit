@@ -435,7 +435,7 @@ function WeekSchedule({ week }: { week?: OpeningDay[] }) {
                 className={
                   day.isToday
                     ? "badge badge-primary badge-lg whitespace-nowrap text-base font-bold"
-                    : undefined
+                    : ""
                 }
               >
                 {day.isToday ? "今日" : text}

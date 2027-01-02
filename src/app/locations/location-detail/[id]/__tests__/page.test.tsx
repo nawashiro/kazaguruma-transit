@@ -1409,6 +1409,22 @@ describe("location opening hours", () => {
         "2026-11-20",
         "2026-11-21",
       ]);
+      const todayLabel = rows[3]?.querySelector("dt time");
+      expect(todayLabel).toHaveClass(
+        "badge",
+        "badge-primary",
+        "badge-lg",
+        "text-base",
+        "whitespace-nowrap",
+      );
+      expect(todayLabel).not.toHaveClass("badge-outline");
+      expect(todayLabel?.className).not.toMatch(
+        /badge-(success|warning|error|neutral)/,
+      );
+      expect(todayLabel?.closest("ruby")).toBeNull();
+      for (const row of rows.filter((_, index) => index !== 3)) {
+        expect(row.querySelector("dt time")).not.toHaveClass("badge");
+      }
       expect(baseText(rows[0] ?? null)).toContain("休み");
       expect(baseText(rows[1] ?? null)).toContain("08:30-17:00");
       expect(baseText(rows[2] ?? null)).toContain("08:30-17:00");

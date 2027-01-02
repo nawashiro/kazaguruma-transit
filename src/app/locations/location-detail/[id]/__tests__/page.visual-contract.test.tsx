@@ -532,7 +532,21 @@ describe("location detail hours visual contract", () => {
         "11/21(土)",
       ]);
       expect(dayLabels[3]).toHaveAttribute("dateTime", "2026-11-18");
+      expect(dayLabels[3]).toHaveClass(
+        "badge",
+        "badge-primary",
+        "badge-lg",
+        "text-base",
+        "whitespace-nowrap",
+      );
+      expect(dayLabels[3]).not.toHaveClass("badge-outline");
+      expect(dayLabels[3]?.className).not.toMatch(
+        /badge-(success|warning|error|neutral)/,
+      );
       expect(dayLabels[3]?.closest("ruby")).toBeNull();
+      for (const label of dayLabels.filter((_, index) => index !== 3)) {
+        expect(label).not.toHaveClass("badge");
+      }
       expect(week?.querySelector('time[dateTime="2026-11-22"]')).toBeNull();
     } finally {
       jest.useRealTimers();

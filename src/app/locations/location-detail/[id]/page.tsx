@@ -430,7 +430,16 @@ function WeekSchedule({ week }: { week?: OpeningDay[] }) {
         return (
           <div key={iso} className="flex gap-2 text-base">
             <dt>
-              <time dateTime={iso}>{day.isToday ? "今日" : text}</time>
+              <time
+                dateTime={iso}
+                className={
+                  day.isToday
+                    ? "badge badge-primary badge-lg whitespace-nowrap text-base font-bold"
+                    : undefined
+                }
+              >
+                {day.isToday ? "今日" : text}
+              </time>
             </dt>
             <dd>
               {day.closed || day.intervals.length === 0 ? (

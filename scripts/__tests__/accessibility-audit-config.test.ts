@@ -7,6 +7,7 @@ import {
 const REQUIRED_ROUTES = [
   "/",
   "/beginners-guide",
+  "/site-guide",
   "/locations",
   "/license",
   "/login",

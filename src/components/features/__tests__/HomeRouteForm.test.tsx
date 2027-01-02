@@ -192,6 +192,42 @@ describe("HomeRouteForm", () => {
     expect(notice).not.toContainElement(operationLink);
   });
 
+  it("優先条件を4番目の段として見出し、現行の2択を保つ", () => {
+    render(<HomeRouteForm routeDestinations={[]} />);
+
+    const group = screen.getByRole("group", { name: "4 優先条件" });
+    const legend = group.querySelector("legend");
+    const badge = legend?.querySelector(".badge");
+    expect(baseText(legend)).toBe("4 優先条件");
+    expect(badge).toHaveClass("badge", "badge-primary", "badge-md", "text-base");
+    expect(baseText(badge ?? null)).toBe("4");
+    const radios = within(group).getAllByRole("radio");
+    expect(radios).toHaveLength(2);
+    expect(radios.map((radio) => radio.getAttribute("value"))).toEqual([
+      "false",
+      "true",
+    ]);
+  });
+
+  it("運賃をひと乗り100円で示し、公式案内を千代田区の料金ページへ開く", () => {
+    render(<HomeRouteForm routeDestinations={[]} />);
+
+    const fare = screen.getByTestId("fare-summary");
+    expect(baseText(fare)).toContain("ひと乗り100円");
+    const link = within(fare).getByRole("link", { name: "公式案内" });
+    expect(link).toHaveAttribute(
+      "href",
+      "https://www.city.chiyoda.lg.jp/koho/kenko/koresha/gaishutsu/shin-kazaguruma/ryokin.html",
+    );
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link.getAttribute("rel")).toContain("noopener");
+    expect(link.getAttribute("rel")).toContain("noreferrer");
+    const body = fare.querySelector(".card-body");
+    expect(body).toHaveClass("gap-3");
+    expect(body).not.toHaveClass("justify-between");
+    expect(fare.querySelector("p")).toHaveClass("grow-0");
+  });
+
   it("最新の運行情報の案内を公式バスロケーションシステムへのリンクで表示する", () => {
     const { container } = render(<HomeRouteForm routeDestinations={[]} />);
 

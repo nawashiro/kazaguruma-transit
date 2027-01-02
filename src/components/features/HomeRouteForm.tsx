@@ -7,8 +7,10 @@ import OriginSelector from "@/components/features/OriginSelector";
 import DestinationSelector from "@/components/features/DestinationSelector";
 import Button from "@/components/ui/Button";
 import PageHeader from "@/components/layouts/PageHeader";
+import SiteSymbol from "@/components/layouts/SiteSymbol";
 import Announcement from "@/components/features/Announcement";
 import SiteNotice from "@/components/features/SiteNotice";
+import StepLegend from "@/components/features/StepLegend";
 import { DESTINATION_FACILITY_ID_PARAM } from "@/lib/location/facility-id";
 import {
   DESTINATION_OSM_ID_PARAM,
@@ -26,6 +28,8 @@ import RubyText from "@/lib/ruby/RubyText";
 
 const UNSEARCHABLE_MESSAGE =
   "経路を検索できない地点があります。地点を選び直してください。";
+const FARE_GUIDE_URL =
+  "https://www.city.chiyoda.lg.jp/koho/kenko/koresha/gaishutsu/shin-kazaguruma/ryokin.html";
 
 /**
  * 施設詳細は徒歩距離を目的地のJSONへ載せて渡す。載っていないときは距離を
@@ -129,13 +133,36 @@ export default function HomeRouteForm({
 
   return (
     <div className="min-w-0">
-      <PageHeader title="風ぐるま乗換案内" description={SITE_DESCRIPTION} />
+      <PageHeader
+        title="風ぐるま乗換案内"
+        description={SITE_DESCRIPTION}
+        symbol={<SiteSymbol />}
+      />
+      <section
+        data-testid="fare-summary"
+        aria-label="運賃"
+        className="card card-border mb-6 bg-base-100"
+      >
+        <div className="card-body flex-row flex-wrap items-center gap-3 p-4">
+          <p className="grow-0 text-base font-bold">
+            <RubyText>ひと乗り100円</RubyText>
+          </p>
+          <a
+            href={FARE_GUIDE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="link inline-flex min-h-[44px] items-center text-base"
+          >
+            <RubyText>公式案内</RubyText>
+          </a>
+        </div>
+      </section>
       <div className="mb-6"><Announcement /></div>
       <div ref={locationInputs} className="space-y-4 min-w-0">
-        <DestinationSelector categories={routeDestinations} selectedLocation={selectedDestination}
+        <DestinationSelector categories={routeDestinations} stepNumber={1} selectedLocation={selectedDestination}
           onDestinationSelected={setSelectedDestination} onEdit={() => setSelectedDestination(null)}
           validationError={validateLocations && !selectedDestination ? "目的地を確定してください" : undefined} />
-        <OriginSelector selectedLocation={selectedOrigin} onOriginSelected={setSelectedOrigin} onEdit={() => setSelectedOrigin(null)}
+        <OriginSelector stepNumber={2} selectedLocation={selectedOrigin} onOriginSelected={setSelectedOrigin} onEdit={() => setSelectedOrigin(null)}
           validationError={validateLocations && !selectedOrigin ? "出発地を確定してください" : undefined} />
         <form action="/routes" method="get" onSubmit={validateSearch} className="space-y-4 min-w-0">
           {selectedOrigin?.osmElement !== undefined
@@ -152,9 +179,9 @@ export default function HomeRouteForm({
                   <input type="hidden" name={DESTINATION_OSM_ID_PARAM} value={String(selectedDestination.osmElement.id)} />
                 </>
               : selectedDestination && <input type="hidden" name="destination" value={`${selectedDestination.lat},${selectedDestination.lng}`} />}
-          <DateTimeSelector />
-          <fieldset className="fieldset min-w-0 w-full border border-base-300 rounded-box bg-base-200 p-4 text-base">
-            <legend className="fieldset-legend text-xl"><RubyText>優先条件</RubyText></legend>
+          <DateTimeSelector stepNumber={3} />
+          <fieldset className="fieldset min-w-0 w-full border border-line rounded-box bg-base-200 p-4 text-base">
+            <StepLegend number={4} label="優先条件" />
             {[{ value: false, label: "なるべく歩きたくない、時間がかかってもいい" }, { value: true, label: "歩いてもいい、早く着きたい" }].map(option => (
               <label key={String(option.value)} className="flex items-center gap-2 text-base cursor-pointer">
                 <input type="radio" className="radio shrink-0" name="prioritizeSpeed" value={String(option.value)} checked={prioritizeSpeed === option.value} onChange={() => selectPriority(option.value)} />

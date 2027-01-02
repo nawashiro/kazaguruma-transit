@@ -16,6 +16,26 @@ describe("LocationFieldset", () => {
     const legend = screen.getByRole("group", { name: "目的地" }).querySelector("legend");
     expect(legend).toHaveClass("fieldset-legend", "text-xl");
     expect(legend).not.toHaveClass("text-base");
+    expect(legend?.querySelector(".badge")).toBeNull();
+  });
+
+  it("段番号を見出しの一部として読み上げ、装飾だけに隠さない", () => {
+    render(
+      <LocationFieldset label="目的地" stepNumber={1} testId="selected">
+        <input aria-label="目的地" />
+      </LocationFieldset>,
+    );
+
+    const group = screen.getByRole("group", { name: "1 目的地" });
+    const legend = group.querySelector("legend");
+    expect(legend).not.toBeNull();
+    const badge = legend?.querySelector(".badge");
+    expect(badge).toHaveClass("badge", "badge-primary", "badge-md", "text-base");
+    expect(baseText(badge ?? null)).toBe("1");
+    expect(baseText(legend)).toBe("1 目的地");
+    expect(
+      legend?.querySelector('[aria-hidden="true"]:not(rt)'),
+    ).toBeNull();
   });
 
   it("非同期の確定前に別グループへ移ったフォーカスを奪わない", () => {

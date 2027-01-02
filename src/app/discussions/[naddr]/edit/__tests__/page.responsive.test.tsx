@@ -9,6 +9,10 @@ const globalStyles = fs.readFileSync(
   path.join(process.cwd(), "src/app/globals.css"),
   "utf8"
 );
+const layoutSource = fs.readFileSync(
+  path.join(process.cwd(), "src/components/layouts/SidebarLayout.tsx"),
+  "utf8"
+);
 
 describe("DiscussionEditPage responsive layout contract", () => {
   it("uses a responsive action layout instead of a fixed horizontal row", () => {
@@ -16,9 +20,12 @@ describe("DiscussionEditPage responsive layout contract", () => {
     expect(editPageSource).toContain("join w-full");
   });
 
-  it("reserves space for the fixed ruby control at the end of the page", () => {
-    expect(globalStyles).toContain("#main-content");
-    expect(globalStyles).toContain("padding-bottom: max(5rem");
-    expect(globalStyles).toContain("z-index: 30");
+  it("reserves space for the mobile bottom navigation instead of a fixed ruby control", () => {
+    expect(globalStyles).not.toContain("#main-content");
+    expect(globalStyles).not.toMatch(/position:\s*fixed/);
+    expect(layoutSource).toContain(
+      "pb-[calc(7rem+env(safe-area-inset-bottom))]",
+    );
+    expect(layoutSource).toContain("lg:pb-0");
   });
 });

@@ -10,12 +10,14 @@ import {
   walkAccessLevel,
 } from "@/lib/transit/walk-access-level";
 import { WalkWarning } from "./WalkDistance";
+import StepLegend from "./StepLegend";
 import RubyText from "@/lib/ruby/RubyText";
 
 export interface LocationSelectionProps {
   selectedLocation?: Location | null;
   onEdit?: () => void;
   validationError?: string;
+  stepNumber?: number;
 }
 
 function tooFarWarning(location: Location): string | null {
@@ -61,7 +63,7 @@ function SelectedLocationWarnings({ location }: { location: Location }) {
 }
 
 export default function LocationFieldset({
-  label, selectedLocation, onEdit, children, testId,
+  label, selectedLocation, onEdit, children, testId, stepNumber,
 }: LocationSelectionProps & { label: string; children: ReactNode; testId: string }) {
   const fieldset = useRef<HTMLFieldSetElement>(null);
   const previous = useRef(selectedLocation);
@@ -78,8 +80,8 @@ export default function LocationFieldset({
 
   return (
     <section className="min-w-0">
-      <fieldset ref={fieldset} onFocusCapture={event => { lastFocused.current = event.target; }} className="fieldset min-w-0 w-full border border-base-300 rounded-box bg-base-200 p-4 text-base">
-        <legend className="fieldset-legend text-xl"><RubyText>{label}</RubyText></legend>
+      <fieldset ref={fieldset} onFocusCapture={event => { lastFocused.current = event.target; }} className="fieldset min-w-0 w-full border border-line rounded-box bg-base-200 p-4 text-base">
+        <StepLegend number={stepNumber} label={label} />
         {selectedLocation ? (
           <>
             <p data-selected-location tabIndex={-1} data-testid={testId} className="min-w-0 break-words text-base focus-visible:outline-2 focus-visible:outline-offset-2">

@@ -3,12 +3,14 @@
 import React, { useState, useEffect, useId, useRef } from "react";
 import { TransitFormData } from "@/types/core";
 import RubyText from "@/lib/ruby/RubyText";
+import StepLegend from "./StepLegend";
 
 interface DateTimeSelectorProps {
   initialStopId?: string;
   onSubmit?: (formData: TransitFormData) => void;
   onDateTimeSelected?: (formData: TransitFormData) => void;
   disabled?: boolean;
+  stepNumber?: number;
 }
 
 const DateTimeSelector: React.FC<DateTimeSelectorProps> = ({
@@ -16,6 +18,7 @@ const DateTimeSelector: React.FC<DateTimeSelectorProps> = ({
   onSubmit,
   onDateTimeSelected,
   disabled = false,
+  stepNumber,
 }) => {
   const [dateTime, setDateTime] = useState("");
   const [isDeparture, setIsDeparture] = useState(true);
@@ -52,8 +55,8 @@ const DateTimeSelector: React.FC<DateTimeSelectorProps> = ({
   };
 
   return (
-    <fieldset className="fieldset min-w-0 w-full space-y-4 border border-base-300 rounded-box bg-base-200 p-4 text-base">
-        <legend className="fieldset-legend text-xl"><RubyText>日時</RubyText></legend>
+    <fieldset className="fieldset min-w-0 w-full space-y-4 border border-line rounded-box bg-base-200 p-4 text-base">
+        <StepLegend number={stepNumber} label="日時" />
         <div className="space-y-2">
           <label htmlFor={`departure-radio-${uniqueId}`} className="flex cursor-pointer items-center gap-2 text-base">
             <input

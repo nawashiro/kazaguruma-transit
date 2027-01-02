@@ -1,446 +1,266 @@
-import type { ReactNode } from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { LocationWithArea } from "@/lib/location/location-page-data";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import "@testing-library/jest-dom";
 import SidebarLayout from "../SidebarLayout";
 
-const mockLoadLocationPageData = jest.fn();
+const mockUsePathname = jest.fn(() => "/");
 
-const locationDetailFixture: LocationWithArea = {
-  id: "urn:uuid:00000000-0000-4000-8000-000000000072",
-  name: "千代田区役所",
-  lat: 35.694,
-  lng: 139.753,
-  area: "神田",
-  relatedPages: [],
-  osmElement: { type: "node", id: 72 },
-  wheelchair: "yes",
-  osmEditUrl: "https://www.openstreetmap.org/edit?node=72",
+jest.mock("next/navigation", () => ({
+  usePathname: () => mockUsePathname(),
+  useRouter: () => ({ push: jest.fn() }),
+}));
+
+const koFiContent = {
+  heading: "開発者を支援する",
+  message: "支援をお願いします。",
 };
 
-jest.mock("@/lib/location/location-page-data", () => ({
-  loadLocationPageData: mockLoadLocationPageData,
-}));
+const PRIMARY_LINKS = [
+  { name: "検索", href: "/" },
+  { name: "場所", href: "/locations" },
+  { name: "はじめて", href: "/beginners-guide" },
+] as const;
 
-type LocationDetailPage = (props: {
-  params: Promise<{ id: string }>;
-}) => ReactNode | Promise<ReactNode>;
-
-function getLocationDetailPage(): LocationDetailPage {
-  // Load after the loader spy is initialized so the real route observes it.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const loaded: unknown = require("@/app/locations/location-detail/[id]/page");
-  if (typeof loaded !== "object" || loaded === null) {
-    throw new Error("location detail page module did not export an object");
-  }
-
-  const page = (loaded as { default?: unknown }).default;
-  if (typeof page !== "function") {
-    throw new Error("location detail page module did not export a default page");
-  }
-  return page as LocationDetailPage;
+function baseText(element: Element): string {
+  const clone = element.cloneNode(true) as Element;
+  clone.querySelectorAll("rt").forEach((rt) => rt.remove());
+  return clone.textContent?.replace(/\s+/g, "") ?? "";
 }
 
-jest.mock("@/lib/preferences/ruby-preference", () => ({
-  loadRubyPreference: () => true,
-  saveRubyPreference: () => true,
-  rubyDisplayAttribute: (enabled: boolean) => (enabled ? "on" : "off"),
-}));
-jest.mock("../Sidebar", () => ({
-  __esModule: true,
-  default: ({ toggleSidebar }: { toggleSidebar: () => void }) => (
-    <nav id="site-navigation" aria-label="サイドバー">
-      <a href="https://example.com/home" onClick={toggleSidebar}>ホーム</a>
-      <a href="https://example.com/settings" onClick={toggleSidebar}>設定</a>
-    </nav>
-  ),
-}));
-jest.mock("../../ui/ThemeToggle", () => ({
-  __esModule: true,
-  default: () => <button type="button">テーマ</button>,
-}));
-jest.mock("../../ui/SkipToContent", () => ({
-  __esModule: true,
-  default: () => null,
-}));
+function renderShell({
+  pathname = "/",
+  koFiUsername = null as string | null,
+} = {}) {
+  mockUsePathname.mockReturnValue(pathname);
+  return render(
+    <SidebarLayout koFiUsername={koFiUsername} koFiContent={koFiContent}>
+      <div>ページ本文</div>
+    </SidebarLayout>,
+  );
+}
+
+function primaryNavigation() {
+  return screen.getByRole("navigation", { name: "メインメニュー" });
+}
 
 describe("SidebarLayout", () => {
-  it("ルビ表示の切り替えを置き、押すと属性と保存値を更新する", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockUsePathname.mockReturnValue("/");
+    localStorage.clear();
     delete document.documentElement.dataset.ruby;
+    document.documentElement.removeAttribute("data-theme");
+  });
 
-    render(
-      <SidebarLayout
-        koFiUsername={null}
-        koFiContent={{
-          heading: "開発者を支援する",
-          message: "支援をお願いします。",
-        }}
-      >
-        <div>ページ本文</div>
-      </SidebarLayout>,
+  it("主ナビゲーションは3つの実リンクだけを1つのランドマークとして表示する", () => {
+    const { container } = renderShell();
+    const navigation = primaryNavigation();
+    const links = within(navigation).getAllByRole("link");
+
+    expect(screen.getAllByRole("navigation")).toHaveLength(1);
+    expect(links).toHaveLength(3);
+    expect(links.map((link) => baseText(link))).toEqual(
+      PRIMARY_LINKS.map((link) => link.name),
+    );
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(
+      PRIMARY_LINKS.map((link) => link.href),
     );
 
-    const toggle = screen.getByRole("button", { name: /ルビ/ });
-    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.queryByRole("button", { name: /メニュー/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(container.querySelector("#drawer")).toBeNull();
+    expect(container.querySelector(".drawer-side")).toBeNull();
+    expect(container.querySelector(".drawer-content")).toBeNull();
+    expect(container.querySelector(".drawer-overlay")).toBeNull();
 
+    expect(navigation).toHaveClass("fixed", "inset-x-0", "bottom-0", "lg:sticky");
+    expect(navigation).toHaveClass("lg:self-stretch", "lg:bottom-auto");
+    expect(navigation).not.toHaveClass("lg:self-start");
+    const navigationLinks = within(navigation).getByTestId("navigation-links");
+    expect(navigationLinks).toHaveClass("grid", "grid-cols-3", "lg:sticky", "lg:top-0");
+    expect(navigationLinks).not.toHaveClass("pt-4");
+    expect(links[0]).toHaveClass(
+      "min-h-[6.5rem]",
+      "pt-4",
+      "pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
+      "aria-[current]:bg-selected",
+    );
+  });
+
+  it.each([
+    { pathname: "/", active: "検索", current: "page" },
+    { pathname: "/routes", active: "検索", current: "true" },
+    { pathname: "/locations", active: "場所", current: "page" },
+    { pathname: "/locations/1302", active: "場所", current: "true" },
+    { pathname: "/beginners-guide", active: "はじめて", current: "page" },
+    { pathname: "/site-guide", active: null, current: null },
+    { pathname: "/usage", active: null, current: null },
+  ])(
+    "$pathname で $active の現在地を $current として示す",
+    ({ pathname, active, current }) => {
+      renderShell({ pathname });
+      const navigation = primaryNavigation();
+
+      for (const link of PRIMARY_LINKS) {
+        const element = within(navigation).getByRole("link", {
+          name: link.name,
+        });
+        if (link.name === active) {
+          expect(element).toHaveAttribute("aria-current", current);
+        } else {
+          expect(element).not.toHaveAttribute("aria-current");
+        }
+      }
+    },
+  );
+
+  it("ヘッダー左端にサイト案内、右端に表示操作を置き、ブランドを持たない", () => {
+    renderShell({ pathname: "/site-guide" });
+    const header = screen.getByRole("banner");
+    const actions = within(header).getByTestId("header-actions");
+    const guide = within(header).getByRole("link", { name: "サイト案内" });
+    const ruby = within(header).getByRole("switch", { name: "ルビ" });
+    const theme = within(header).getByRole("switch", { name: "テーマ" });
+
+    expect(header).toHaveClass("flex-wrap", "justify-between");
+    expect(guide).toHaveAttribute("href", "/site-guide");
+    expect(guide).toHaveAttribute("aria-current", "page");
+    expect(guide.tagName).toBe("A");
+    expect(guide).toHaveClass("link", "font-normal");
+    expect(guide).not.toHaveClass("btn");
+    expect(guide).not.toHaveAttribute("aria-expanded");
+    expect(guide).not.toHaveAttribute("aria-controls");
+    expect(within(header).queryByRole("link", { name: "案内" })).not.toBeInTheDocument();
+    expect(
+      within(header).queryByRole("link", { name: "風ぐるま乗換案内" }),
+    ).not.toBeInTheDocument();
+    expect(header.querySelector('a[href="/"]')).toBeNull();
+    expect(header.querySelector("h1, h2")).toBeNull();
+    expect(within(header).getAllByRole("link")).toEqual([guide]);
+    expect(actions).toHaveClass(
+      "ml-auto",
+      "min-w-0",
+      "flex-wrap",
+      "justify-end",
+      "gap-4",
+    );
+    expect(actions).not.toHaveClass("gap-1");
+    expect(
+      guide.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(actions).toContainElement(ruby);
+    expect(actions).toContainElement(theme);
+    expect(ruby).toHaveClass("toggle");
+    expect(ruby.parentElement).toHaveClass("min-h-[44px]", "min-w-[44px]");
+    expect(theme.parentElement).toHaveClass("min-h-[44px]", "min-w-[44px]");
+    expect(within(header).queryByRole("button")).not.toBeInTheDocument();
+
+    expect(
+      within(header).queryByRole("button", { name: /メニュー/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(header).queryByRole("button", { name: /文字.*サイズ/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("ルビ切替はヘッダー右上に移り、属性と保存値を更新する", () => {
+    renderShell();
+    const header = screen.getByRole("banner");
+    const toggle = within(header).getByRole("switch", { name: "ルビ" });
+
+    expect(toggle).toBeChecked();
     fireEvent.click(toggle);
 
     expect(document.documentElement.dataset.ruby).toBe("off");
-    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(toggle).not.toBeChecked();
+    expect(toggle.parentElement).toHaveTextContent("ルビ");
   });
 
-  it("drawerの実装用checkboxを支援技術とTab順から隠し、メニューボタンからナビゲーションを制御する", () => {
-    const { container } = render(
-      <SidebarLayout
-        koFiUsername={null}
-        koFiContent={{
-          heading: "開発者を支援する",
-          message: "支援をお願いします。",
-        }}
-      >
-        <div>ページ本文</div>
-      </SidebarLayout>,
+  it("本文とフッターに下部固定ナビ分の余白を確保する", () => {
+    const { container } = renderShell();
+    const body = container.querySelector<HTMLElement>(
+      '[data-testid="shell-body"]',
     );
+    const footer = container.querySelector("footer");
 
-    const drawerToggle = container.querySelector<HTMLInputElement>("#drawer");
-    const menuButton = screen.getByRole("button", { name: "メニュー" });
-    const navigation = screen.getByRole("navigation", { name: "サイドバー" });
+    expect(body).not.toBeNull();
+    expect(body).toHaveClass(
+      "pb-[calc(7rem+env(safe-area-inset-bottom))]",
+      "lg:pb-0",
+    );
+    expect(footer).not.toBeNull();
+    expect(body).toContainElement(footer);
+    const content = body?.querySelector("main > div");
+    expect(content).toHaveClass("pb-8");
+  });
 
-    expect(drawerToggle).not.toBeNull();
-    expect(drawerToggle).toHaveAttribute("aria-hidden", "true");
-    expect(drawerToggle).toHaveAttribute("tabindex", "-1");
+  it("既存の規約リンクだけをフッターに残し、サイト案内へのリンクを重複させない", () => {
+    const { container } = renderShell();
+    const footer = container.querySelector("footer");
+    if (!(footer instanceof HTMLElement)) {
+      throw new Error("expected the shared footer");
+    }
+
+    const links = within(footer).getAllByRole("link");
+    expect(links.map((link) => baseText(link))).toEqual([
+      "利用規約",
+      "プライバシーポリシー",
+      "クッキーポリシー",
+    ]);
+    for (const link of links) {
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link.getAttribute("rel")).toContain("noopener");
+      expect(link.getAttribute("rel")).toContain("noreferrer");
+      expect(link).toHaveClass("site-footer-link", "min-h-[24px]");
+      expect(link).not.toHaveClass("min-h-[44px]");
+    }
+    const linkList = footer.firstElementChild;
+    expect(linkList).toHaveClass("flex", "flex-col", "items-start", "gap-0");
+    expect(linkList).not.toHaveClass("flex-wrap");
+    expect(linkList).not.toHaveClass("gap-x-6");
     expect(
-      screen.queryByRole("checkbox", { name: "ナビゲーションメニュー" }),
+      within(footer).queryByRole("link", { name: /案内/ }),
     ).not.toBeInTheDocument();
-    expect(navigation).toHaveAttribute("id", "site-navigation");
-    expect(menuButton).toHaveAttribute("aria-controls", "site-navigation");
-    expect(menuButton).toHaveAttribute("aria-expanded", "false");
+    expect(footer.querySelector('a[href="/site-guide"]')).toBeNull();
   });
 
-  it("メニューを開くと可視の閉じる操作へフォーカスを移し、本文をinertにする", async () => {
-    const { container } = render(
-      <SidebarLayout
-        koFiUsername={null}
-        koFiContent={{
-          heading: "開発者を支援する",
-          message: "支援をお願いします。",
-        }}
-      >
-        <div>ページ本文</div>
-      </SidebarLayout>,
-    );
-
-    const menuButton = screen.getByRole("button", { name: "メニュー" });
-    const closeButton = screen.getByRole("button", { name: "閉じる" });
-    const drawerContent = container.querySelector(".drawer-content");
-    const dialog = screen.getByRole("dialog", { name: "メニュー" });
-
-    fireEvent.click(menuButton);
-
-    expect(menuButton).toHaveAttribute("aria-expanded", "true");
-    await waitFor(() => expect(closeButton).toHaveFocus());
-    expect(dialog).toContainElement(closeButton);
-    expect(drawerContent).toHaveAttribute("inert");
-  });
-
-  it("Escapeと閉じる操作で閉じ、フォーカスをメニューボタンへ戻す", async () => {
-    const { container } = render(
-      <SidebarLayout
-        koFiUsername={null}
-        koFiContent={{
-          heading: "開発者を支援する",
-          message: "支援をお願いします。",
-        }}
-      >
-        <div>ページ本文</div>
-      </SidebarLayout>,
-    );
-
-    const menuButton = screen.getByRole("button", { name: "メニュー" });
-    const closeButton = screen.getByRole("button", { name: "閉じる" });
-    const drawerContent = container.querySelector(".drawer-content");
-
-    fireEvent.click(menuButton);
-    await waitFor(() => expect(closeButton).toHaveFocus());
-
-    fireEvent.keyDown(closeButton, { key: "Escape" });
-
-    await waitFor(() => expect(menuButton).toHaveFocus());
-    expect(menuButton).toHaveAttribute("aria-expanded", "false");
-    expect(drawerContent).not.toHaveAttribute("inert");
-
-    fireEvent.click(menuButton);
-    await waitFor(() => expect(closeButton).toHaveFocus());
-    fireEvent.click(closeButton);
-
-    await waitFor(() => expect(menuButton).toHaveFocus());
-    expect(menuButton).toHaveAttribute("aria-expanded", "false");
-  });
-
-  it("Tabをナビゲーション内で循環させる", async () => {
-    render(
-      <SidebarLayout
-        koFiUsername={null}
-        koFiContent={{
-          heading: "開発者を支援する",
-          message: "支援をお願いします。",
-        }}
-      >
-        <div>ページ本文</div>
-      </SidebarLayout>,
-    );
-
-    const menuButton = screen.getByRole("button", { name: "メニュー" });
-    const closeButton = screen.getByRole("button", { name: "閉じる" });
-    const navigation = screen.getByRole("navigation", { name: "サイドバー" });
-
-    fireEvent.click(menuButton);
-    await waitFor(() => expect(closeButton).toHaveFocus());
-
-    const links = within(navigation).getAllByRole("link");
-    const lastLink = links[links.length - 1];
-
-    lastLink.focus();
-    fireEvent.keyDown(lastLink, { key: "Tab" });
-    expect(closeButton).toHaveFocus();
-
-    fireEvent.keyDown(closeButton, { key: "Tab", shiftKey: true });
-    expect(lastLink).toHaveFocus();
-  });
-
-  it("デスクトップ幅では本文をinertにしない", async () => {
-    const originalMatchMedia = window.matchMedia;
-    window.matchMedia = jest.fn().mockReturnValue({
-      matches: true,
-      media: "(min-width: 1024px)",
-      onchange: null,
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
-      addListener: jest.fn(),
-      removeListener: jest.fn(),
-      dispatchEvent: jest.fn(),
-    }) as unknown as typeof window.matchMedia;
-
-    try {
-      const { container } = render(
-        <SidebarLayout
-          koFiUsername={null}
-          koFiContent={{
-            heading: "開発者を支援する",
-            message: "支援をお願いします。",
-          }}
-        >
-          <div>ページ本文</div>
-        </SidebarLayout>,
-      );
-
-      const drawerContent = container.querySelector(".drawer-content");
-      await waitFor(() => expect(drawerContent).not.toHaveAttribute("inert"));
-
-      fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
-      expect(drawerContent).not.toHaveAttribute("inert");
-    } finally {
-      window.matchMedia = originalMatchMedia;
-    }
-  });
-
-  it("drawerを閉じる面は読み上げ名を隠す", () => {
-    const { container } = render(
-      <SidebarLayout
-        koFiUsername={null}
-        koFiContent={{
-          heading: "開発者を支援する",
-          message: "支援をお願いします。",
-        }}
-      >
-        <div>ページ本文</div>
-      </SidebarLayout>,
-    );
-
-    const overlay = container.querySelector(".drawer-overlay");
-    if (!(overlay instanceof HTMLElement)) {
-      throw new Error("expected the drawer overlay");
-    }
-    expect(overlay).not.toHaveAttribute("aria-label");
-    expect(overlay).toHaveAttribute("aria-hidden", "true");
-  });
-
-  it("ヘッダーはスマホの左右配置を維持しつつPC幅でテーマ切替を右寄せにする", () => {
-    render(
-      <SidebarLayout
-        koFiUsername={null}
-        koFiContent={{
-          heading: "開発者を支援する",
-          message: "支援をお願いします。",
-        }}
-      >
-        <div>ページ本文</div>
-      </SidebarLayout>,
-    );
-
-    const themeToggle = screen.getByRole("button", { name: "テーマ" });
-    const menuButton = screen.getByRole("button", { name: "メニュー" });
-    const header = themeToggle.parentElement;
-    expect(header).not.toBeNull();
-    expect(menuButton).toHaveClass("lg:hidden");
-    expect(menuButton.compareDocumentPosition(themeToggle)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
-    expect(header).toHaveClass("justify-between", "lg:justify-end");
-  });
-
-  it("共通のメインコンテンツ枠内でページ本文後にKo-fi支援欄を表示する", () => {
-    render(
-      <SidebarLayout
-        koFiUsername="nawashiro"
-        koFiContent={{
-          heading: "開発者を支援する",
-          message: "支援をお願いします。",
-        }}
-      >
-        <div>ページ本文</div>
-      </SidebarLayout>,
-    );
+  it("本文の後、フッターの前に開発者支援の埋め込みを残す", () => {
+    renderShell({ koFiUsername: "nawashiro" });
 
     const pageContent = screen.getByText("ページ本文");
-    const cookiePolicyLink = screen.getByRole("link", {
-      name: "クッキーポリシー",
-    });
     const supportFrame = screen.getByTitle("開発者を支援する（Ko-fi）");
+    const footer = screen
+      .getByRole("link", { name: "クッキーポリシー" })
+      .closest("footer");
     const mainContent = pageContent.closest("#main-content");
-    const footer = cookiePolicyLink.closest("footer");
 
-    expect(mainContent).toContainElement(supportFrame);
     expect(mainContent?.tagName).toBe("MAIN");
+    expect(mainContent).toContainElement(supportFrame);
     expect(footer).not.toContainElement(supportFrame);
     expect(pageContent.compareDocumentPosition(supportFrame)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
-    expect(supportFrame.compareDocumentPosition(cookiePolicyLink)).toBe(
+    expect(supportFrame.compareDocumentPosition(footer as Element)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
   });
 
-  it("renders the location detail page through the shared main host and keeps Ko-fi after page content", async () => {
-    mockLoadLocationPageData.mockResolvedValue({
-      status: "success",
-      categories: [
-        {
-          category: "公共施設",
-          categoryId: "public-facilities",
-          locations: [locationDetailFixture],
-        },
-      ],
-    });
-
-    const page = await getLocationDetailPage()({
-      params: Promise.resolve({ id: locationDetailFixture.id }),
-    });
-
-    render(
-      <SidebarLayout
-        koFiUsername="nawashiro"
-        koFiContent={{
-          heading: "開発者を支援する",
-          message: "支援をお願いします。",
-        }}
-      >
-        {page}
-      </SidebarLayout>,
-    );
-
-    const mains = screen.getAllByRole("main");
-    expect(mains).toHaveLength(1);
-
-    const mainContent = mains[0];
-    const locationHeading = within(mainContent).getByRole("heading", {
-      level: 1,
-      name: locationDetailFixture.name,
-    });
-    const sectionHeadings = within(mainContent).getAllByRole("heading", {
-      level: 2,
-      name: "車いす情報",
-    });
-    const supportFrame = within(mainContent).getByTitle("開発者を支援する（Ko-fi）");
-    const cookiePolicyLink = screen.getByRole("link", {
-      name: "クッキーポリシー",
-    });
-
-    expect(mainContent).toHaveAttribute("id", "main-content");
-    expect(mainContent).toHaveAttribute("tabindex", "-1");
-    expect(within(mainContent).getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(sectionHeadings).toHaveLength(1);
-    expect(locationHeading.closest("header")).not.toBeNull();
-
-    expect(mainContent).toContainElement(supportFrame);
-    expect(locationHeading.compareDocumentPosition(supportFrame)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
-    expect(cookiePolicyLink.closest("footer")).not.toContainElement(supportFrame);
-  });
-
-  it("規約リンクを共通幅の左端に揃えて最下部に表示する", () => {
-    render(
-      <SidebarLayout
-        koFiUsername="nawashiro"
-        koFiContent={{
-          heading: "開発者を支援する",
-          message: "支援をお願いします。",
-        }}
-      >
-        <div>ページ本文</div>
-      </SidebarLayout>,
-    );
-
-    const termsLink = screen.getByRole("link", { name: "利用規約" });
-    const footerLinkContainer = termsLink.parentElement;
-    const footer = termsLink.closest("footer");
-
-    expect(footerLinkContainer).toHaveClass("flex-col", "items-start");
-    expect(footerLinkContainer).not.toHaveClass("sm:flex-row");
-    expect(footer?.parentElement?.lastElementChild).toBe(footer);
-    within(footer as HTMLElement)
-      .getAllByRole("link")
-      .forEach((link) => {
-        expect(link).toHaveClass("text-base-content");
-        expect(link).not.toHaveClass("text-base-content/60");
-      });
-  });
-
-  it("FUNDING.ymlにko_fiがなければ支援欄を表示しない", () => {
-    render(
-      <SidebarLayout
-        koFiUsername={null}
-        koFiContent={{
-          heading: "開発者を支援する",
-          message: "支援をお願いします。",
-        }}
-      >
-        <div>ページ本文</div>
-      </SidebarLayout>,
-    );
+  it("開発者支援が設定されていないときは埋め込みを表示しない", () => {
+    renderShell({ koFiUsername: null });
 
     expect(
       screen.queryByTitle("開発者を支援する（Ko-fi）"),
     ).not.toBeInTheDocument();
+    expect(screen.getAllByRole("main")).toHaveLength(1);
   });
 
-  it("public layout exposes exactly one keyboard-focusable main-content landmark", () => {
-    render(
-      <SidebarLayout
-        koFiUsername={null}
-        koFiContent={{
-          heading: "開発者を支援する",
-          message: "支援をお願いします。",
-        }}
-      >
-        <div>公開ページ本文</div>
-      </SidebarLayout>,
-    );
+  it("共通のメインコンテンツは1つだけで、キーボードから到達できる", () => {
+    renderShell();
 
     const mains = screen.getAllByRole("main");
     expect(mains).toHaveLength(1);
     expect(mains[0]).toHaveAttribute("id", "main-content");
     expect(mains[0]).toHaveAttribute("tabindex", "-1");
-    expect((mains[0] as HTMLElement).tabIndex).toBe(-1);
   });
 });

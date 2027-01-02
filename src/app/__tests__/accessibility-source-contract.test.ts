@@ -172,7 +172,8 @@ describe("アクセシビリティ実装契約", () => {
       ],
       "src/components/features/OriginSelector.tsx": [/<form\b/, /<InputField\b/, /<LocationFieldset\b/],
       "src/components/features/DestinationSelector.tsx": [/<form\b/, /<InputField\b/, /<LocationFieldset\b/],
-      "src/components/features/LocationFieldset.tsx": [/<fieldset\b/, /<legend\b/],
+      "src/components/features/LocationFieldset.tsx": [/<fieldset\b/, /<StepLegend\b/],
+      "src/components/features/StepLegend.tsx": [/<legend\b/],
       "src/components/features/RouteSearchResults.tsx": [
         /role="alert"/,
       ],

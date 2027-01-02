@@ -8,7 +8,7 @@ test("focused skip link leaves header targets unobscured and reaches main", asyn
   const browser = await puppeteer.launch({ args: ["--no-sandbox"] });
   try {
     const page = await browser.newPage();
-    for (const theme of ["cupcake", "dark"]) {
+    for (const theme of ["kazaguruma-light", "kazaguruma-dark"]) {
       for (const width of [320, 390, 1024, 1440]) {
         await page.setViewport({ width, height: 900 });
         await page.goto(baseUrl, { waitUntil: "networkidle2" });
@@ -17,7 +17,7 @@ test("focused skip link leaves header targets unobscured and reaches main", asyn
         assert.equal(await page.evaluate(() => document.activeElement.getAttribute("href")), "#main-content");
         const targets = await page.evaluate(() => {
           const skip = document.activeElement.getBoundingClientRect();
-          return [...document.querySelectorAll(".drawer-content > div button, .drawer-content > div label")]
+          return [...document.querySelectorAll('header [data-testid="header-actions"] button, header [data-testid="header-actions"] label')]
             .filter((element) => element.getClientRects().length && element.getBoundingClientRect().width > 0)
             .map((element) => {
               const rect = element.getBoundingClientRect();

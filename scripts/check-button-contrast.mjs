@@ -76,17 +76,21 @@ async function measure(page, button, label) {
       const style = getComputedStyle(element);
       const adjacent = background(element.parentElement);
       const fill = background(element);
+      const visualRoot = element.matches('input[type="checkbox"]')
+        ? element.closest("label") ?? element
+        : element;
+      const textFill = background(visualRoot);
       const border = over(rgba(style.borderTopColor), fill);
       const hasBorder = parseFloat(style.borderTopWidth) > 0 && !["none", "hidden"].includes(style.borderTopStyle);
-      const icons = [...element.querySelectorAll("svg")].map((svg) => {
+      const icons = [...visualRoot.querySelectorAll("svg")].map((svg) => {
         const icon = getComputedStyle(svg);
-        return contrast(over(rgba(icon.stroke !== "none" ? icon.stroke : icon.fill), fill), fill);
+        return contrast(over(rgba(icon.stroke !== "none" ? icon.stroke : icon.fill), textFill), textFill);
       });
-      const textNodes = [...element.querySelectorAll("span, rt")].filter((node) => getComputedStyle(node).display !== "none" && node.getClientRects().length);
-      const text = Math.min(...[element, ...textNodes].map((node) => contrast(over(rgba(getComputedStyle(node).color), fill), fill)));
+      const textNodes = [...visualRoot.querySelectorAll("span, rt")].filter((node) => getComputedStyle(node).display !== "none" && node.getClientRects().length);
+      const text = Math.min(...[visualRoot, ...textNodes].map((node) => contrast(over(rgba(getComputedStyle(node).color), textFill), textFill)));
       return {
         text, icons,
-        hasText: element.textContent.trim().length > 0,
+        hasText: visualRoot.textContent.trim().length > 0,
         boundary: Math.max(contrast(fill, adjacent), hasBorder ? contrast(border, adjacent) : 0),
         focus: contrast(over(rgba(style.outlineColor), adjacent), adjacent),
         focusVisible: element.matches(":focus-visible"),
@@ -125,15 +129,15 @@ try {
   await app.setViewport({ width: 1280, height: 1000 });
   await app.goto(url, { waitUntil: "networkidle2" });
   assert.equal(await app.evaluate(() => matchMedia("(hover: hover)").matches), true);
-  await app.waitForSelector(".my-toggle", { timeout: 30000 });
+  await app.waitForSelector("#ruby-toggle", { timeout: 30000 });
   assert.ok(await app.$(sharedSelector), "actual shared Button marker must exist; no synthetic replacement is permitted");
-  for (const value of ["default", "cupcake", "dark"]) {
+  for (const value of ["default", "kazaguruma-light", "kazaguruma-dark"]) {
     await theme(app, value);
     await assertColorScope(app);
-    const ruby = await app.$(".my-toggle");
+    const ruby = await app.$("#ruby-toggle");
     const seen = new Set();
     for (let i = 0; i < 2; i++) {
-      const text = await ruby.evaluate((element) => element.getAttribute("aria-pressed"));
+      const text = await ruby.evaluate((element) => String(element.checked));
       seen.add(text);
       const controls = await app.$$(sharedSelector);
       assert.ok(controls.length > 0, "actual application shared Buttons must be rendered");
@@ -144,7 +148,7 @@ try {
       await ruby.click();
       await pause();
     }
-    assert.equal(seen.size, 2, "the ruby toggle must change its pressed state");
+    assert.equal(seen.size, 2, "the ruby toggle must change its checked state");
     assert.ok([...seen].includes("true"));
     assert.ok([...seen].includes("false"));
   }
@@ -179,13 +183,13 @@ createRoot(document.getElementById("component-fixture")).render(<><RubyToggle />
   await fixture.addScriptTag({ content: bundle.outputFiles[0].text });
   await fixture.waitForSelector("[data-testid=primary-text]");
   await fixture.waitForSelector("#component-fixture ruby rt");
-  for (const value of ["default", "cupcake", "dark"]) {
+  for (const value of ["default", "kazaguruma-light", "kazaguruma-dark"]) {
     await theme(fixture, value);
     await assertColorScope(fixture);
-    const ruby = await fixture.$(".my-toggle");
+    const ruby = await fixture.$("#ruby-toggle");
     const seen = new Set();
     for (let i = 0; i < 2; i++) {
-      const rubyState = await ruby.evaluate((element) => element.getAttribute("aria-pressed"));
+      const rubyState = await ruby.evaluate((element) => String(element.checked));
       seen.add(rubyState);
       for (const button of await fixture.$$("#component-fixture button[data-testid]")) {
         const id = await button.evaluate((element) => element.dataset.testid);

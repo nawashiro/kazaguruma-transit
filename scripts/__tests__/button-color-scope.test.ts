@@ -3,28 +3,34 @@
 import { readFileSync } from "node:fs";
 import postcss from "postcss";
 
-function parentSelector(declaration: postcss.Declaration): string {
-  const parent = declaration.parent as postcss.Rule;
-  return parent.selector;
-}
-
-it("confines brand overrides to the shared Button and the Ruby toggle", () => {
+it("defines brand colors only in the project theme definitions", () => {
   const css = postcss.parse(readFileSync("src/app/globals.css", "utf8"));
 
   let count = 0;
   css.walkDecls(/^--color-(primary|secondary)(-content)?$/, (declaration) => {
     count += 1;
-    for (const selector of postcss.list.comma(parentSelector(declaration))) {
-      expect(selector).toMatch(/(?:\.transit-button|\.my-toggle)/);
-    }
+    const parent = declaration.parent;
+    expect(parent?.type).toBe("atrule");
+    if (parent === undefined || parent.type !== "atrule") return;
+    expect(parent.name).toBe("plugin");
+    expect(parent.params).toBe('"daisyui/theme"');
+    expect(parent.toString()).toMatch(/name:\s*"kazaguruma-(light|dark)"/);
   });
-  expect(count).toBeGreaterThanOrEqual(3);
+  expect(count).toBe(8);
+});
 
+it("defines focus colors only in the light and dark theme scopes", () => {
+  const css = postcss.parse(readFileSync("src/app/globals.css", "utf8"));
+
+  let count = 0;
   css.walkDecls(/^--focus-color(-light)?$/, (declaration) => {
-    if (parentSelector(declaration) === ":root") return;
-    for (const selector of postcss.list.comma(parentSelector(declaration))) {
-      expect(selector).toMatch(/\.transit-button/);
-      expect(selector).toMatch(/\.my-toggle/);
-    }
+    count += 1;
+    const parent = declaration.parent;
+    expect(parent?.type).toBe("rule");
+    if (parent === undefined || parent.type !== "rule") return;
+    expect([":root", '[data-theme="kazaguruma-dark"]']).toContain(
+      parent.selector,
+    );
   });
+  expect(count).toBe(4);
 });

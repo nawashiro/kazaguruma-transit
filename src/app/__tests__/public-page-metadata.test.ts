@@ -2,6 +2,7 @@ import { metadata as guideMetadata } from "@/app/beginners-guide/layout";
 import { metadata as usageMetadata } from "@/app/usage/layout";
 import { metadata as awardMetadata } from "@/app/award/layout";
 import { metadata as licenseMetadata } from "@/app/license/page";
+import { metadata as siteGuideMetadata } from "@/app/site-guide/page";
 import type { Metadata } from "next";
 
 function openGraphType(metadata: Metadata): string | undefined {
@@ -14,6 +15,7 @@ const pages = [
   { path: "/usage", metadata: usageMetadata },
   { path: "/award", metadata: awardMetadata },
   { path: "/license", metadata: licenseMetadata },
+  { path: "/site-guide", metadata: siteGuideMetadata },
 ];
 
 describe("公開ページのmetadata", () => {
@@ -33,4 +35,8 @@ describe("公開ページのmetadata", () => {
       expect(metadata.openGraph?.title).toBeTruthy();
     },
   );
+
+  it("/site-guide はインデックスを許可する", () => {
+    expect(siteGuideMetadata.robots).toBeUndefined();
+  });
 });

@@ -26,10 +26,44 @@ describe("PageHeader", () => {
 
     expect(header).not.toHaveClass("text-center");
     expect(heading).toHaveClass("text-3xl", "font-bold");
+    expect(heading).not.toHaveClass("text-center");
+    expect(header?.querySelector('[data-testid="page-symbol"]')).toBeNull();
     expect(header?.querySelector("p.font-semibold")).toHaveTextContent("補足");
     expect(baseText(header?.querySelector("p.whitespace-pre-line") ?? null)).toBe(
       "ページの説明",
     );
+  });
+
+  it("シンボルをh1の上に中央揃えで置き、h1だけを中央揃えにする", () => {
+    render(
+      <PageHeader
+        title="風ぐるま乗換案内"
+        description="ページの説明"
+        symbol={<span data-testid="symbol" aria-hidden="true" />}
+      />,
+    );
+
+    const heading = screen.getByRole("heading", {
+      level: 1,
+      name: "風ぐるま乗換案内",
+    });
+    const header = heading.closest("header");
+    const symbol = header?.querySelector('[data-testid="page-symbol"]');
+    const description = header?.querySelector("p.whitespace-pre-line");
+
+    expect(symbol).not.toBeNull();
+    expect(symbol).toHaveClass("flex", "justify-center");
+    expect(symbol?.querySelector('[data-testid="symbol"]')).not.toBeNull();
+    if (symbol === null || symbol === undefined) {
+      throw new Error("シンボルがありません");
+    }
+    expect(
+      symbol.compareDocumentPosition(heading) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(heading).toHaveClass("text-center");
+    expect(header).not.toHaveClass("text-center");
+    expect(description).not.toHaveClass("text-center");
   });
 
   it("public heading contract exposes exactly one level-one heading and optional description in a header", () => {

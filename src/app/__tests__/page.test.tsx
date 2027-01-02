@@ -177,6 +177,16 @@ function timeInput(): HTMLInputElement {
   return input;
 }
 
+function stepGroupName(label: string): string {
+  const names: Record<string, string> = {
+    目的地: "1 目的地",
+    出発地: "2 出発地",
+    日時: "3 日時",
+    優先条件: "4 優先条件",
+  };
+  return names[label] ?? label;
+}
+
 describe("Home", () => {
   let browserFetchSpy: jest.SpyInstance;
 
@@ -199,6 +209,34 @@ describe("Home", () => {
     expect(baseText(screen.getByRole("banner"))).toContain(SITE_DESCRIPTION);
   });
 
+  it("ホームのh1だけを中央揃えにし、faviconと同じSVGシンボルを上に表示する", async () => {
+    await renderPublicHome();
+
+    const heading = screen.getByRole("heading", {
+      level: 1,
+      name: "風ぐるま乗換案内",
+    });
+    const header = heading.closest("header");
+    const symbol = header?.querySelector('[data-testid="page-symbol"]');
+    const image = symbol?.querySelector('img[src*="icon.svg"]');
+    const description = header?.querySelector("p.whitespace-pre-line");
+
+    expect(heading).toHaveClass("text-center");
+    expect(symbol).not.toBeNull();
+    expect(image).not.toBeNull();
+    expect(image).toHaveAttribute("alt", "");
+    expect(image).toHaveAttribute("aria-hidden", "true");
+    if (symbol === null || symbol === undefined) {
+      throw new Error("ホームのシンボルがありません");
+    }
+    expect(
+      symbol.compareDocumentPosition(heading) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(header).not.toHaveClass("text-center");
+    expect(description).not.toHaveClass("text-center");
+  });
+
   it("施設データの読み込み失敗画面にも同じ説明文とエラーを表示する", async () => {
     mockReadLocationArtifact.mockReturnValueOnce({
       status: "error",
@@ -208,6 +246,14 @@ describe("Home", () => {
     await renderPublicHome();
 
     expect(baseText(screen.getByRole("banner"))).toContain(SITE_DESCRIPTION);
+    const heading = screen.getByRole("heading", {
+      level: 1,
+      name: "風ぐるま乗換案内",
+    });
+    expect(heading).toHaveClass("text-center");
+    expect(
+      heading.closest("header")?.querySelector('img[src*="icon.svg"]'),
+    ).not.toBeNull();
     expectJapaneseHomeDataError();
   });
 
@@ -334,7 +380,7 @@ describe("Home", () => {
     await userEvent
       .setup()
       .type(screen.getByRole("textbox", { name: label }), "神田駅{Enter}");
-    const group = screen.getByRole("group", { name: label });
+    const group = screen.getByRole("group", { name: stepGroupName(label) });
     const list = await within(group).findByRole("list", { name: `${label}の候補` });
     fireEvent.click(within(list).getAllByRole("button")[0]);
     expect(await screen.findByTestId(label === "目的地" ? "selected-destination" : "selected-origin")).toHaveTextContent(`確定${label}`);
@@ -360,7 +406,7 @@ describe("Home", () => {
     await userEvent
       .setup()
       .type(screen.getByRole("textbox", { name: "目的地" }), "神田警察署{Enter}");
-    const group = screen.getByRole("group", { name: "目的地" });
+    const group = screen.getByRole("group", { name: "1 目的地" });
     const list = await within(group).findByRole("list", {
       name: "目的地の候補",
     });
@@ -393,7 +439,7 @@ describe("Home", () => {
     await userEvent
       .setup()
       .type(screen.getByRole("textbox", { name: "目的地" }), "神田錦町三丁目{Enter}");
-    const group = screen.getByRole("group", { name: "目的地" });
+    const group = screen.getByRole("group", { name: "1 目的地" });
     const list = await within(group).findByRole("list", {
       name: "目的地の候補",
     });
@@ -405,14 +451,88 @@ describe("Home", () => {
     expect(button.querySelector("ruby")).toBeNull();
   });
 
-  it("4つのfieldsetを最初から順に表示し、フォームを入れ子にしない", async () => {
+  it("4つの番号付きfieldsetをバッジ付きで最初から順に表示し、フォームを入れ子にしない", async () => {
     const { container } = await renderPublicHome();
-    expect(Array.from(container.querySelectorAll("fieldset > legend"), node => baseText(node))).toEqual(["目的地", "出発地", "日時", "優先条件"]);
+    const legends = Array.from(container.querySelectorAll("fieldset > legend"));
+    expect(legends.map((node) => baseText(node))).toEqual(["1 目的地", "2 出発地", "3 日時", "4 優先条件"]);
+    legends.forEach((legend, index) => {
+      const badges = legend.querySelectorAll(".badge");
+      expect(badges).toHaveLength(1);
+      expect(badges[0]).toHaveClass(
+        "badge",
+        "badge-primary",
+        "badge-md",
+        "text-base",
+      );
+      expect(baseText(badges[0])).toBe(String(index + 1));
+      expect(legend.querySelector('[aria-hidden="true"]:not(rt)')).toBeNull();
+    });
+    for (const name of ["1 目的地", "2 出発地", "3 日時", "4 優先条件"]) {
+      expect(screen.getByRole("group", { name })).toBeInTheDocument();
+    }
     expect(container.querySelectorAll("form")).toHaveLength(3);
     expect(container.querySelector("form form")).toBeNull();
     expect(container.querySelector('[aria-live] form')).toBeNull();
     expect(container.querySelector("fieldset .card")).toBeNull();
     expect(screen.queryByRole("button", { name: /リセット/ })).not.toBeInTheDocument();
+  });
+
+  it("運賃を入力より先に示し、公式案内で詳細を確認できる", async () => {
+    await renderPublicHome();
+
+    const fare = screen.getByTestId("fare-summary");
+    expect(fare).toHaveAccessibleName("運賃");
+    expect(baseText(fare)).toContain("ひと乗り100円");
+    expect(baseText(fare)).not.toContain("1回100円");
+    const officialLink = within(fare).getByRole("link", {
+      name: "公式案内",
+    });
+    expect(officialLink).toHaveAttribute(
+      "href",
+      "https://www.city.chiyoda.lg.jp/koho/kenko/koresha/gaishutsu/shin-kazaguruma/ryokin.html",
+    );
+    expect(officialLink).toHaveAttribute("target", "_blank");
+    expect(officialLink.getAttribute("rel")).toContain("noopener");
+    expect(officialLink.getAttribute("rel")).toContain("noreferrer");
+    const fareBody = fare.querySelector(".card-body");
+    expect(fareBody).toHaveClass("gap-3");
+    expect(fareBody).not.toHaveClass("justify-between");
+    expect(fare.querySelector("p")).toHaveClass("grow-0");
+    expect(
+      within(fare).queryByRole("link", { name: /初心者ガイド/ }),
+    ).not.toBeInTheDocument();
+
+    const destination = screen.getByRole("group", { name: "1 目的地" });
+    expect(
+      fare.compareDocumentPosition(destination) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("見出し、運賃、お知らせ、4段、検索、注意書き、運行情報の順に並べる", async () => {
+    await renderPublicHome();
+
+    const ordered = [
+      screen.getByRole("heading", { level: 1 }),
+      screen.getByTestId("fare-summary"),
+      screen.getByRole("heading", { level: 2, name: "運営からのお知らせ" }),
+      screen.getByRole("group", { name: "1 目的地" }),
+      screen.getByRole("group", { name: "2 出発地" }),
+      screen.getByRole("group", { name: "3 日時" }),
+      screen.getByRole("group", { name: "4 優先条件" }),
+      screen.getByTestId("search-route"),
+      screen.getByTestId("site-notice"),
+      screen.getByRole("link", {
+        name: "最新の運行情報はこちら【千代田区公式】",
+      }),
+    ];
+
+    for (let index = 0; index < ordered.length - 1; index += 1) {
+      expect(
+        ordered[index].compareDocumentPosition(ordered[index + 1]) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
   });
 
   it("住所欄に検索ボタンを置かず、最終検索は可視文字「経路を検索」のsubmitにする", async () => {
@@ -464,7 +584,7 @@ describe("Home", () => {
     const time = timeInput();
     fireEvent.change(time, { target: { value: "2026-07-18T09:30" } });
     fireEvent.click(screen.getByRole("radio", { name: "歩いてもいい、早く着きたい" }));
-    const group = screen.getByRole("group", { name: label });
+    const group = screen.getByRole("group", { name: stepGroupName(label) });
     expect(within(group).getByTestId(label === "目的地" ? "selected-destination" : "selected-origin").tagName).toBe("P");
     fireEvent.click(within(group).getByRole("button", { name: "なおす" }));
     expect(screen.getByRole("textbox", { name: label })).toHaveFocus();
@@ -527,8 +647,8 @@ describe("Home", () => {
     window.history.replaceState({}, "", `/?destination=${encodeURIComponent(JSON.stringify({ lat: 35.7, lng: 139.78, address: "リンク目的地" }))}`);
     await renderPublicHome();
     expect(screen.getByTestId("selected-destination")).toHaveTextContent("リンク目的地");
-    expect(within(screen.getByRole("group", { name: "目的地" })).getByRole("button", { name: "なおす" })).toBeInTheDocument();
-    for (const name of ["出発地", "日時", "優先条件"]) expect(screen.getByRole("group", { name })).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "1 目的地" })).getByRole("button", { name: "なおす" })).toBeInTheDocument();
+    for (const name of ["2 出発地", "3 日時", "4 優先条件"]) expect(screen.getByRole("group", { name })).toBeInTheDocument();
     expect(browserFetchSpy).not.toHaveBeenCalled();
   });
 

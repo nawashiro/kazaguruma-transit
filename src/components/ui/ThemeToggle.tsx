@@ -1,6 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Moon, Sun } from "lucide-react";
+
+import RubyText from "@/lib/ruby/RubyText";
+
+const LIGHT_THEME = "kazaguruma-light";
+const DARK_THEME = "kazaguruma-dark";
+
 /**
  * ダークモードとライトモードを切り替えるトグルボタン
  */
@@ -25,7 +30,7 @@ export default function ThemeToggle() {
     // HTML要素のdata-theme属性を設定
     document.documentElement.setAttribute(
       "data-theme",
-      initialIsDark ? "dark" : "cupcake"
+      initialIsDark ? DARK_THEME : LIGHT_THEME
     );
   }, []);
 
@@ -37,7 +42,7 @@ export default function ThemeToggle() {
     // HTML要素のdata-theme属性を更新
     document.documentElement.setAttribute(
       "data-theme",
-      newTheme ? "dark" : "cupcake"
+      newTheme ? DARK_THEME : LIGHT_THEME
     );
 
     // localStorageに設定を保存
@@ -45,27 +50,21 @@ export default function ThemeToggle() {
   };
 
   return (
-    <div className="flex cursor-pointer gap-2 items-center">
-      <Sun className="h-5 w-5" aria-hidden="true" />
-      <label
-        htmlFor="theme-toggle"
-        className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center"
-      >
-        <span className="sr-only">
-          {isDarkMode ? "ライトモードに切り替え" : "ダークモードに切り替え"}
-        </span>
-        <input
-          id="theme-toggle"
-          type="checkbox"
-          checked={isDarkMode}
-          onChange={toggleTheme}
-          className="toggle theme-controller"
-          aria-label={
-            isDarkMode ? "ライトモードに切り替え" : "ダークモードに切り替え"
-          }
-        />
-      </label>
-      <Moon className="h-5 w-5" aria-hidden="true" />
-    </div>
+    <label
+      htmlFor="theme-toggle"
+      className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center gap-2"
+    >
+      <span className="text-base">
+        <RubyText>テーマ</RubyText>
+      </span>
+      <input
+        id="theme-toggle"
+        type="checkbox"
+        role="switch"
+        checked={isDarkMode}
+        onChange={toggleTheme}
+        className="toggle"
+      />
+    </label>
   );
 }

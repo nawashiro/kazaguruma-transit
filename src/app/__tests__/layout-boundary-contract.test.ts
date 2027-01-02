@@ -137,52 +137,27 @@ describe("Issue #106 layout boundary contract", () => {
     expect(violations).toEqual([]);
   });
 
-  it("Sidebarのmenu項目が単一のRubyTextラベルを持つ", () => {
-    const sidebar = readProductionSources().find(
-      ({ path: sourcePath }) => sourcePath === "src/components/layouts/Sidebar.tsx",
+  it("共通シェルはドロワーとブランドを持たず、主ナビゲーションとサイト案内リンクを1つずつ持つ", () => {
+    const layout = readProductionSources().find(
+      ({ path: sourcePath }) =>
+        sourcePath === "src/components/layouts/SidebarLayout.tsx",
     );
-    if (!sidebar) throw new Error("Sidebar.tsx was not found");
-    const sidebarSource = sidebar;
+    if (!layout) throw new Error("SidebarLayout.tsx was not found");
+    const source = layout.sourceFile.getFullText();
 
-    const violations: string[] = [];
-    let menuItemCount = 0;
-    const ancestors: string[] = [];
-
-    function visit(node: TypeScript.Node): void {
-      if (ts.isJsxElement(node)) {
-        const tagName = node.openingElement.tagName.getText(sidebarSource.sourceFile);
-        const className = getAttributeText(node, "className", sidebarSource.sourceFile);
-        const isMenuItem =
-          ancestors.includes("menu") && ["Link", "a", "summary"].includes(tagName);
-        if (isMenuItem) {
-          menuItemCount += 1;
-          const labelWrappers = node.children.filter(
-            (child): child is TypeScript.JsxElement =>
-              ts.isJsxElement(child) &&
-              child.openingElement.tagName.getText(sidebarSource.sourceFile) ===
-                "RubyText",
-          );
-          if (labelWrappers.length !== 1) {
-            violations.push(
-              `${sidebarSource.path}:${lineNumber(sidebarSource.sourceFile, node)} label-wrapper=${labelWrappers.length}`,
-            );
-          }
-          if (className.split(/\s+/).includes("ruby-text")) {
-            violations.push(
-              `${sidebarSource.path}:${lineNumber(sidebarSource.sourceFile, node)} parent-ruby-text`,
-            );
-          }
-        }
-        ancestors.push(...className.split(/\s+/).filter(Boolean));
-        ts.forEachChild(node, visit);
-        ancestors.splice(ancestors.length - className.split(/\s+/).filter(Boolean).length);
-        return;
-      }
-      ts.forEachChild(node, visit);
-    }
-
-    visit(sidebarSource.sourceFile);
-    expect(menuItemCount).toBe(12);
-    expect(violations).toEqual([]);
+    expect(source).not.toMatch(/drawer|drawer-button|drawer-side|drawer-overlay/);
+    expect(source).not.toMatch(/import Sidebar\b/);
+    expect(source).not.toContain("lg:drawer-open");
+    expect(source).not.toContain("風ぐるま");
+    expect(source).toContain("lg:self-stretch");
+    expect(source).not.toContain("lg:self-start");
+    expect(source).toContain('data-testid="navigation-links"');
+    expect(source.match(/<nav\b/g)).toHaveLength(1);
+    expect(source).toMatch(
+      /<nav\s+id="site-navigation"[\s\S]*?aria-label="メインメニュー"/,
+    );
+    expect(source.match(/\{ name: "/g)).toHaveLength(3);
+    expect(source).toContain('href="/site-guide"');
+    expect(source.match(/href="\/site-guide"/g)).toHaveLength(1);
   });
 });

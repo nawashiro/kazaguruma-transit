@@ -1,37 +1,123 @@
 @import "tailwindcss";
 
 @plugin "daisyui" {
-  themes: cupcake --default, dark;
+  themes: false;
+}
+
+@plugin "daisyui/theme" {
+  name: "kazaguruma-light";
+  default: true;
+  prefersdark: false;
+  color-scheme: light;
+
+  --color-base-100: #FFFFFF;
+  --color-base-200: #F7FBF9;
+  --color-base-300: #EEF4F1;
+  --color-base-content: #12241F;
+  --color-primary: #0D5A52;
+  --color-primary-content: #FFFFFF;
+  --color-secondary: #DCEEE9;
+  --color-secondary-content: #12241F;
+  --color-accent: #B03F6C;
+  --color-accent-content: #FFFFFF;
+  --color-neutral: #41544C;
+  --color-neutral-content: #FFFFFF;
+  --color-info: #0056B3;
+  --color-info-content: #FFFFFF;
+  --color-success: #1F6B3B;
+  --color-success-content: #FFFFFF;
+  --color-warning: #7A4C05;
+  --color-warning-content: #FFFFFF;
+  --color-error: #8E3123;
+  --color-error-content: #FFFFFF;
+
+  --radius-selector: 1rem;
+  --radius-field: 0.75rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "kazaguruma-dark";
+  default: false;
+  prefersdark: true;
+  color-scheme: dark;
+
+  --color-base-100: #12201C;
+  --color-base-200: #182923;
+  --color-base-300: #0B1512;
+  --color-base-content: #F2F7F4;
+  --color-primary: #8ADBCF;
+  --color-primary-content: #06211D;
+  --color-secondary: #8ADBCF;
+  --color-secondary-content: #06211D;
+  --color-accent: #F2A9C4;
+  --color-accent-content: #3A1426;
+  --color-neutral: #C7D4CE;
+  --color-neutral-content: #12201C;
+  --color-info: #80BFFF;
+  --color-info-content: #061426;
+  --color-success: #7BD89A;
+  --color-success-content: #06211D;
+  --color-warning: #F2C46D;
+  --color-warning-content: #241A00;
+  --color-error: #F08A7A;
+  --color-error-content: #340B06;
+
+  --radius-selector: 1rem;
+  --radius-field: 0.75rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
 }
 
 /* daisyuiとnostrの競合のため */
-@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+@custom-variant dark (&:where([data-theme=kazaguruma-dark], [data-theme=kazaguruma-dark] *));
 
 :root {
   --focus-color: #0056b3;
   --focus-color-light: rgba(0, 86, 179, 0.3);
+  --ink-2: #41544c;
+  --ink-3: #5c6f67;
+  --selected: #dceee9;
+  --line: #d5e3dd;
+  --control-line: #5f746c;
+  --focus: #0056b3;
 }
 
-:root:not([data-theme]) :is(.transit-button, .my-toggle),
-[data-theme="cupcake"] :is(.transit-button, .my-toggle) {
-  --color-primary-content: oklch(41% 0.078 188.216);
-}
-
-[data-theme="dark"] :is(.transit-button, .my-toggle) {
-  --color-primary: oklch(54% 0.233 277.117);
-  --color-secondary: oklch(54% 0.241 354.308);
+[data-theme="kazaguruma-dark"] {
   --focus-color: #80bfff;
   --focus-color-light: rgba(128, 191, 255, 0.3);
+  --ink-2: #c7d4ce;
+  --ink-3: #a2b2ab;
+  --selected: #1e443e;
+  --line: #2a4038;
+  --control-line: #7e968c;
+  --focus: #80bfff;
 }
 
 @theme inline {
   --font-sans: var(--font-noto-sans-jp), "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
   --font-mono: var(--font-geist-mono);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-selected: var(--selected);
+  --color-line: var(--line);
+  --color-control-line: var(--control-line);
+  --color-focus: var(--focus);
 }
 
 body {
   font-family: var(--font-sans);
   background-color: var(--color-base-300);
+  color: var(--color-base-content);
 }
 
 p,
@@ -86,8 +172,7 @@ textarea:focus-visible {
 
 /* タブ・アコーディオン・メニュー項目のフォーカス強調 */
 .tab:focus-visible,
-.collapse-title:focus-visible,
-.menu li a:focus-visible {
+.collapse-title:focus-visible {
   background-color: var(--focus-color-light);
   color: var(--foreground);
   font-weight: 500;
@@ -127,41 +212,7 @@ textarea:focus-visible {
   }
 }
 
-/* Safari用の暫定的な処置 */
-.menu span {
-  white-space: nowrap;
-}
-
 /* === ruby === */
-
-.my-toggle {
-  cursor: pointer;
-  padding: 4px 8px;
-  position: fixed;
-  bottom: 20px;
-  right: 20px;
-  z-index: 30;
-  background-color: var(--color-primary);
-  color: var(--color-primary-content);
-  box-shadow: none;
-  border-radius: var(--radius-md);
-}
-
-/* 固定ルビボタンが本文・フォーム・フッターを覆わないための予約領域 */
-#main-content {
-  padding-bottom: max(5rem, calc(4rem + env(safe-area-inset-bottom)));
-}
-
-@media print {
-  .my-toggle {
-    display: none;
-  }
-
-  #main-content {
-    padding-bottom: 0;
-  }
-}
-
 
 /* DaisyUI's muted inactive-tab rule must not override the contrast-safe token. */
 .tabs.tabs-box>.tab.text-base-content {
@@ -181,12 +232,16 @@ textarea:focus-visible {
 
 .input:not(.input-error),
 .select:not(.select-error),
-.textarea:not(.textarea-error) {
-  border-color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+.textarea:not(.textarea-error),
+.checkbox:not(:checked):not(:indeterminate),
+.radio,
+.toggle {
+  border-color: var(--control-line);
 }
 
-.checkbox:not(:checked):not(:indeterminate) {
-  border-color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+.fieldset,
+.collapse {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* Ruby annotations use the ruby line box for cross-browser vertical spacing. */
@@ -198,6 +253,10 @@ span:has(ruby) {
 
 ruby {
   line-height: 2.5;
+}
+
+.site-footer-link ruby {
+  line-height: 1.5;
 }
 
 html[data-ruby="off"] ruby {
@@ -214,11 +273,6 @@ rt {
   top: -0.3em;
 }
 
-html[data-ruby="off"] .ruby-toggle-on,
-html:not([data-ruby="off"]) .ruby-toggle-off {
-  display: none;
-}
-
 .badge rt {
   color: var(--color-base-content);
 }
@@ -233,8 +287,4 @@ html:not([data-ruby="off"]) .ruby-toggle-off {
 
 .tab:has(ruby) {
   padding-top: 0.2em;
-}
-
-.menu li a:has(ruby) {
-  padding-top: 1em;
 }

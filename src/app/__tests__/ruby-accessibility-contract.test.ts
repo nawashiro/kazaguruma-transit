@@ -25,8 +25,17 @@ describe("ルビのアクセシビリティCSS契約", () => {
     );
   });
 
-  it("切替ボタンはポインターで押せることを示す", () => {
-    expect(readTopLevelRule("\\.my-toggle")).toMatch(/cursor:\s*pointer/);
+  it("ヘッダーの表示操作はトグルスイッチの境界を操作部品の境界色で示す", () => {
+    expect(globalsCss).toMatch(
+      /\.toggle\s*\{[^}]*border-color:\s*var\(--control-line\)/,
+    );
+  });
+
+  it("ヘッダーへ移した表示操作を固定せず、本文に固定ボタン用の余白を残さない", () => {
+    expect(globalsCss).not.toMatch(/\.my-toggle/);
+    expect(globalsCss).not.toMatch(
+      /#main-content\s*\{[^}]*padding-bottom/,
+    );
   });
 
   it("カテゴリタブではDaisyUIの半透明色より本文色を優先する", () => {
@@ -44,6 +53,11 @@ describe("ルビのアクセシビリティCSS契約", () => {
   it("ボタンのルビはボタンの文字色で読む", () => {
     expect(readTopLevelRule("\\.btn rt")).toMatch(/color:\s*currentColor/);
   });
+
+  it("フッターの規約リンクはルビの行の高さを詰める", () => {
+    const rule = globalsCss.match(/\.site-footer-link ruby\s*\{([^}]*)\}/);
+    expect(rule?.[1]).toMatch(/line-height:\s*1\.5/);
+  });
 });
 
 describe("ルビ表示の切り替えのCSS契約", () => {
@@ -60,12 +74,7 @@ describe("ルビ表示の切り替えのCSS契約", () => {
     );
   });
 
-  it("切替ボタンは属性に応じてどちらか一方の文字だけを表示する", () => {
-    expect(globalsCss).toMatch(
-      /html\[data-ruby="off"\]\s+\.ruby-toggle-on[\s\S]*?display:\s*none/,
-    );
-    expect(globalsCss).toMatch(
-      /html:not\(\[data-ruby="off"\]\)\s+\.ruby-toggle-off[\s\S]*?display:\s*none/,
-    );
+  it("旧来の専用ボタンと表示切替用の文字を残さない", () => {
+    expect(globalsCss).not.toMatch(/\.ruby-toggle-(?:on|off)/);
   });
 });

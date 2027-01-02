@@ -107,6 +107,20 @@ describe("DateTimeSelector", () => {
     const legend = screen.getByRole("group", { name: "日時" }).querySelector("legend");
     expect(legend).toHaveClass("fieldset-legend", "text-xl");
     expect(legend).not.toHaveClass("text-base");
+    expect(legend?.querySelector(".badge")).toBeNull();
+  });
+
+  it("指定した段番号をグループ見出しの一部として読み上げる", () => {
+    render(<DateTimeSelector stepNumber={3} />);
+    const group = screen.getByRole("group", { name: "3 日時" });
+    const legend = group.querySelector("legend");
+    expect(legend).not.toBeNull();
+    const badge = legend?.querySelector(".badge");
+    expect(badge).toHaveClass("badge", "badge-primary", "badge-md", "text-base");
+    expect(badge?.textContent).toBe("3");
+    expect(
+      legend?.querySelector('[aria-hidden="true"]:not(rt)'),
+    ).toBeNull();
   });
 
   it("disabled時には日時と両ラジオを無効にする", () => {

@@ -17,7 +17,7 @@ interface DestinationSelectorProps extends LocationSelectionProps {
 }
 
 export default function DestinationSelector({
-  onDestinationSelected, categories = [], selectedLocation, onEdit, validationError,
+  onDestinationSelected, categories = [], selectedLocation, onEdit, validationError, stepNumber,
 }: DestinationSelectorProps) {
   const candidateListId = useId();
   const handleSelected = useCallback((location: Location) => onDestinationSelected(location), [onDestinationSelected]);
@@ -27,7 +27,7 @@ export default function DestinationSelector({
   } = useGeocodingSearch("destination", handleSelected);
 
   return (
-    <LocationFieldset label="目的地" selectedLocation={selectedLocation} onEdit={onEdit} testId="selected-destination">
+    <LocationFieldset label="目的地" stepNumber={stepNumber} selectedLocation={selectedLocation} onEdit={onEdit} testId="selected-destination">
       <form onSubmit={async event => { event.preventDefault(); await search(); }} className="space-y-4 min-w-0">
         <h3 className="text-lg font-bold"><RubyText>名前で検索</RubyText></h3>
         <InputField label="目的地" placeholder="神田駿河台" value={query}

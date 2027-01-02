@@ -10,11 +10,8 @@ function withoutForcedColors(css: string): string {
 }
 
 describe("共通ボタンの装飾枠線", () => {
-  it("transit-buttonとmy-toggleの枠線を文字色で強制しない", () => {
+  it("transit-buttonの枠線を文字色で強制しない", () => {
     const normal = withoutForcedColors(styles);
-    expect(normal).toMatch(/\.transit-button/);
-    expect(normal).toMatch(/\.my-toggle/);
     expect(normal).not.toMatch(/\.transit-button[^{]*\{[^}]*border-color:\s*currentColor/);
-    expect(normal).not.toMatch(/\.my-toggle[^{]*\{[^}]*border:[^;}]*currentColor/);
   });
 });

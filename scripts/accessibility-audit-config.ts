@@ -3,6 +3,7 @@ export const A11Y_NOT_FOUND_ROUTE = "/__missing__" as const;
 export const DEFAULT_A11Y_ROUTES = [
   "/",
   "/beginners-guide",
+  "/site-guide",
   "/locations",
   "/license",
   "/login",

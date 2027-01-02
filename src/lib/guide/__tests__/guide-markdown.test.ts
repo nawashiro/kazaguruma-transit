@@ -123,4 +123,30 @@ describe("案内ページの本文", () => {
       expect(raw).not.toMatch(/<[a-z]+[\s>]/iu);
     }
   });
+
+  it("ふりがなの節はヘッダー右上の切替を案内する", () => {
+    const document = readGuide("content/guides/usage.md");
+    const section = document.sections.find(
+      (entry) => plainText(entry.title) === "ふりがなをつける / 消す",
+    );
+    if (!section) throw new Error("ふりがなの節がありません");
+
+    const text = section.children
+      .filter((child) => child.type === "paragraph")
+      .map((child) => plainText(child.children))
+      .join("");
+    expect(text).toContain("ヘッダー");
+    expect(text).toContain("右上");
+    expect(text).toContain("ルビ");
+    expect(text).toContain("スイッチ");
+    expect(text).not.toContain("右下");
+
+    const image = section.children.find((child) => child.type === "image");
+    expect(image).toBeDefined();
+    if (image?.type !== "image") throw new Error("画像がありません");
+    expect(image.url).toBe("/images/rubyful.gif");
+    expect(image.alt).toContain("右上");
+    expect(image.alt).toContain("スイッチ");
+    expect(image.alt).not.toContain("右下");
+  });
 });

@@ -8,11 +8,8 @@ import {
   rubyDisplayAttribute,
   saveRubyPreference,
 } from "@/lib/preferences/ruby-preference";
+import RubyText from "@/lib/ruby/RubyText";
 
-/**
- * ルビ表示の切り替え。`<html>`の属性を変えるだけで、本文の再解析や再描画をしない。
- * 表示する文字は属性に応じてCSSが選ぶため、保存値は初回描画の前に反映される。
- */
 export default function RubyToggle() {
   const [enabled, setEnabled] = useState<boolean>(DEFAULT_RUBY_DISPLAY);
 
@@ -28,14 +25,21 @@ export default function RubyToggle() {
   };
 
   return (
-    <button
-      type="button"
-      className="my-toggle min-h-[44px] min-w-[44px] text-base"
-      aria-pressed={enabled}
-      onClick={toggle}
+    <label
+      htmlFor="ruby-toggle"
+      className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center gap-2"
     >
-      <span className="ruby-toggle-on">ルビ ON</span>
-      <span className="ruby-toggle-off">ルビ OFF</span>
-    </button>
+      <span className="text-base">
+        <RubyText>ルビ</RubyText>
+      </span>
+      <input
+        id="ruby-toggle"
+        type="checkbox"
+        role="switch"
+        className="toggle"
+        checked={enabled}
+        onChange={toggle}
+      />
+    </label>
   );
 }

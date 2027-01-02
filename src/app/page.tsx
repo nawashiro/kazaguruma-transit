@@ -1,4 +1,5 @@
 import PageHeader from "@/components/layouts/PageHeader";
+import SiteSymbol from "@/components/layouts/SiteSymbol";
 import HomeRouteForm from "@/components/features/HomeRouteForm";
 import {
   readLocationArtifact,
@@ -135,6 +136,7 @@ function HomeDataError() {
       <PageHeader
         title="風ぐるま乗換案内"
         description={SITE_DESCRIPTION}
+        symbol={<SiteSymbol />}
       />
       <div
         className="alert alert-error alert-soft text-base-content!"

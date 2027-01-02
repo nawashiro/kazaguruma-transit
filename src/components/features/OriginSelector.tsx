@@ -16,7 +16,7 @@ interface OriginSelectorProps extends LocationSelectionProps {
   onOriginSelected: (location: Location) => void;
 }
 
-export default function OriginSelector({ onOriginSelected, selectedLocation, onEdit, validationError }: OriginSelectorProps) {
+export default function OriginSelector({ onOriginSelected, selectedLocation, onEdit, validationError, stepNumber }: OriginSelectorProps) {
   const candidateListId = useId();
   const handleSelected = useCallback((location: Location) => onOriginSelected(location), [onOriginSelected]);
   const {
@@ -54,7 +54,7 @@ export default function OriginSelector({ onOriginSelected, selectedLocation, onE
   };
 
   return (
-    <LocationFieldset label="出発地" selectedLocation={selectedLocation} onEdit={onEdit} testId="selected-origin">
+    <LocationFieldset label="出発地" stepNumber={stepNumber} selectedLocation={selectedLocation} onEdit={onEdit} testId="selected-origin">
       <form onSubmit={async event => { event.preventDefault(); await search(); }} className="space-y-4 min-w-0">
         <InputField label="出発地" placeholder="千代田区役所" value={query}
           onChange={event => setQuery(event.target.value)} disabled={loading} testId="address-input" required

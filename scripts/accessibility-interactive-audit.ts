@@ -37,16 +37,10 @@ type AxeWindow = {
   };
 };
 
-type FocusState = {
-  name: string;
-  inDrawer: boolean;
-  covered: boolean;
-};
-
 type ContrastSpec = {
   label: string;
   route: string;
-  theme: "cupcake" | "dark";
+  theme: "kazaguruma-light" | "kazaguruma-dark";
   selector: string;
   kind: "text" | "border";
   threshold: number;
@@ -73,7 +67,10 @@ async function goTo(page: Page, route: string) {
   });
 }
 
-async function setTheme(page: Page, theme: "cupcake" | "dark"): Promise<void> {
+async function setTheme(
+  page: Page,
+  theme: "kazaguruma-light" | "kazaguruma-dark",
+): Promise<void> {
   await page.evaluate((value) => {
     document.documentElement.dataset.theme = value;
   }, theme);
@@ -100,106 +97,255 @@ async function runAxe(page: Page, label: string): Promise<void> {
   }
 }
 
-async function readFocusState(page: Page): Promise<FocusState> {
-  return page.evaluate(() => {
-    const element = document.activeElement as HTMLElement | null;
-    const drawer = document.querySelector(".drawer-side");
-    const rect = element?.getBoundingClientRect();
-    const x = rect ? Math.min(Math.max(rect.left + rect.width / 2, 0), innerWidth - 1) : 0;
-    const y = rect ? Math.min(Math.max(rect.top + rect.height / 2, 0), innerHeight - 1) : 0;
-    const top = rect ? document.elementFromPoint(x, y) : null;
-    const inDrawer = Boolean(
-      element && drawer && (drawer === element || drawer.contains(element)),
-    );
-    const covered = Boolean(
-      element &&
-        top &&
-        top !== element &&
-        !element.contains(top) &&
-        !top.contains(element),
-    );
-
-    return {
-      name: (element?.getAttribute("aria-label") ?? element?.innerText ?? "")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 48),
-      inDrawer,
-      covered,
-    };
-  });
-}
-
-async function auditDrawer(page: Page): Promise<void> {
+async function auditNavigation(page: Page): Promise<void> {
   await page.setViewport({ width: 390, height: 900 });
   await goTo(page, "/");
-  await setTheme(page, "cupcake");
+  await setTheme(page, "kazaguruma-light");
 
-  const hasMenuButton = await page.$(".drawer-button");
-  if (hasMenuButton === null) {
-    record(false, "drawer: menu button is missing");
-    return;
-  }
+  const mobile = await page.evaluate(() => {
+    const text = (element: Element | null) => {
+      const clone = element?.cloneNode(true) as Element | undefined;
+      clone?.querySelectorAll("rt").forEach((rt) => rt.remove());
+      return (clone?.textContent ?? "").replace(/\s+/g, " ").trim();
+    };
+    const navs = [...document.querySelectorAll("nav")].filter(
+      (nav) => nav.getAttribute("aria-label") === "メインメニュー",
+    );
+    const navigation = navs[0] ?? null;
+    const links = navigation ? [...navigation.querySelectorAll("a")] : [];
+    const style = navigation ? getComputedStyle(navigation) : null;
+    const rect = navigation?.getBoundingClientRect();
+    const shellBody = document.querySelector('[data-testid="shell-body"]');
+    const header = document.querySelector("header");
+    const guide = header?.querySelector('a[href="/site-guide"]') ?? null;
+    const actions = document.querySelector('[data-testid="header-actions"]');
+    const guideRect = guide?.getBoundingClientRect();
+    const actionsRect = actions?.getBoundingClientRect();
+    const guideStyle = guide ? getComputedStyle(guide) : null;
+    const actionsStyle = actions ? getComputedStyle(actions) : null;
+    const themeLabel = document.querySelector('label[for="theme-toggle"]');
+    const firstIcon = links[0]?.querySelector("svg");
+    const firstIconRect = firstIcon?.getBoundingClientRect();
+    const selected = links.find(
+      (link) => link.getAttribute("aria-current") === "page",
+    );
+    const selectedRect = selected?.getBoundingClientRect();
+    return {
+      navCount: navs.length,
+      labels: links.map(text),
+      hrefs: links.map((link) => link.getAttribute("href")),
+      current: links.map((link) => link.getAttribute("aria-current")),
+      position: style?.position ?? null,
+      bottomGap: rect ? innerHeight - rect.bottom : null,
+      bodyPaddingBottom: shellBody
+        ? Number.parseFloat(getComputedStyle(shellBody).paddingBottom)
+        : null,
+      navIconTopGap:
+        rect !== undefined && firstIconRect !== undefined
+          ? firstIconRect.top - rect.top
+          : null,
+      selectedBackgroundFillsNav:
+        rect !== undefined && selectedRect !== undefined
+          ? selectedRect.top <= rect.top + 1 &&
+            selectedRect.bottom >= rect.bottom - 1
+          : false,
+      selectedBackground:
+        selected !== undefined
+          ? getComputedStyle(selected).backgroundColor
+          : null,
+      drawerCount: document.querySelectorAll(
+        "#drawer, .drawer-side, .drawer-content, .drawer-overlay",
+      ).length,
+      menuButtonCount: [...document.querySelectorAll("button")].filter(
+        (button) => /メニュー/.test(text(button)),
+      ).length,
+      guideHref: guide?.getAttribute("href") ?? null,
+      guideLabel: text(guide),
+      guideCurrent: guide?.getAttribute("aria-current") ?? null,
+      guideAtLeft:
+        guideRect !== undefined &&
+        actionsRect !== undefined &&
+        guideRect.left < actionsRect.left,
+      headerLinkCount: header?.querySelectorAll("a").length ?? 0,
+      headerTitleCount: header?.querySelectorAll("h1, h2").length ?? 0,
+      guideUnderlined: guideStyle
+        ? guideStyle.textDecorationLine.includes("underline")
+        : false,
+      guideFontWeight: guideStyle
+        ? Number.parseInt(guideStyle.fontWeight, 10)
+        : null,
+      actionsColumnGap: actionsStyle
+        ? Number.parseFloat(actionsStyle.columnGap)
+        : null,
+      themeLabelText: text(themeLabel),
+      themeIconCount: themeLabel?.querySelectorAll("svg").length ?? 0,
+      rubyCount: document.querySelectorAll("#ruby-toggle").length,
+      themeCount: document.querySelectorAll("#theme-toggle").length,
+      overflow: document.documentElement.scrollWidth > innerWidth,
+    };
+  });
 
-  await page.focus(".drawer-button");
-  await page.keyboard.press("Enter");
-  await new Promise((resolve) => setTimeout(resolve, 300));
-
-  const opened = await page.evaluate(() => ({
-    checked: (document.getElementById("drawer") as HTMLInputElement | null)?.checked ?? null,
-    expanded: document.querySelector(".drawer-button")?.getAttribute("aria-expanded"),
-    controls: document.querySelector(".drawer-button")?.getAttribute("aria-controls"),
-  }));
-
-  record(opened.checked === true, "drawer: opens from the menu button");
-  record(opened.expanded === "true", "drawer: aria-expanded is true");
   record(
-    opened.controls === "site-navigation",
-    "drawer: aria-controls points to the navigation",
+    mobile.navCount === 1,
+    "navigation: exactly one primary navigation landmark",
   );
-
-  const initialFocus = await readFocusState(page);
-  record(initialFocus.inDrawer, `drawer: focus moves into the drawer (${initialFocus.name})`);
-  record(!initialFocus.covered, "drawer: initial focus is not covered");
-
-  for (let index = 0; index < 5; index += 1) {
-    await page.keyboard.press("Tab");
-    await new Promise((resolve) => setTimeout(resolve, 80));
-    const focus = await readFocusState(page);
-    record(focus.inDrawer, `drawer: tab ${index + 1} stays in the drawer (${focus.name})`);
-    record(!focus.covered, `drawer: tab ${index + 1} focus is not covered`);
-  }
-
-  await runAxe(page, "drawer-open");
-
-  await page.keyboard.press("Escape");
-  await new Promise((resolve) => setTimeout(resolve, 250));
-  const closed = await page.evaluate(() => ({
-    checked: (document.getElementById("drawer") as HTMLInputElement | null)?.checked ?? null,
-    expanded: document.querySelector(".drawer-button")?.getAttribute("aria-expanded"),
-    focusOnButton: document.activeElement === document.querySelector(".drawer-button"),
-    contentInert: document
-      .querySelector(".drawer-content")
-      ?.hasAttribute("inert") ?? false,
-  }));
-
-  record(closed.checked === false, "drawer: Escape closes the drawer");
-  record(closed.expanded === "false", "drawer: aria-expanded returns to false");
-  record(closed.focusOnButton, "drawer: focus returns to the menu button");
-  record(!closed.contentInert, "drawer: content is not inert after closing");
+  record(
+    mobile.labels.join(",") === "検索,場所,はじめて",
+    `navigation: three primary links (${mobile.labels.join(",")})`,
+  );
+  record(
+    mobile.hrefs.join(",") === "/,/locations,/beginners-guide",
+    "navigation: primary links have stable destinations",
+  );
+  record(
+    mobile.current[0] === "page" &&
+      mobile.current[1] === null &&
+      mobile.current[2] === null,
+    "navigation: current path is exposed with aria-current",
+  );
+  record(
+    mobile.position === "fixed",
+    "navigation: mobile navigation is fixed at the bottom",
+  );
+  record(
+    mobile.bottomGap !== null && mobile.bottomGap <= 1,
+    `navigation: mobile navigation sits at the viewport bottom (${mobile.bottomGap})`,
+  );
+  record(
+    mobile.bodyPaddingBottom !== null && mobile.bodyPaddingBottom >= 104,
+    `navigation: shell reserves space for the bottom navigation (${mobile.bodyPaddingBottom})`,
+  );
+  record(
+    mobile.navIconTopGap !== null && mobile.navIconTopGap >= 16,
+    `navigation: mobile bottom navigation leaves top padding (${mobile.navIconTopGap})`,
+  );
+  record(
+    mobile.selectedBackgroundFillsNav &&
+      mobile.selectedBackground !== "rgba(0, 0, 0, 0)",
+    `navigation: selected mobile navigation item fills the navigation height (${mobile.selectedBackground})`,
+  );
+  record(mobile.drawerCount === 0, "navigation: drawer markup is gone");
+  record(mobile.menuButtonCount === 0, "navigation: menu button is gone");
+  record(
+    mobile.guideHref === "/site-guide",
+    "navigation: header guide link is present",
+  );
+  record(
+    mobile.guideLabel === "サイト案内",
+    "navigation: header guide link has a descriptive label",
+  );
+  record(
+    mobile.guideAtLeft,
+    "navigation: header guide link sits at the left edge",
+  );
+  record(
+    mobile.guideUnderlined && mobile.guideFontWeight === 400,
+    "navigation: header guide link is styled as a normal-weight underlined link",
+  );
+  record(
+    mobile.headerLinkCount === 1,
+    "navigation: header has only the site guide link",
+  );
+  record(
+    mobile.headerTitleCount === 0,
+    "navigation: header has no site title or brand heading",
+  );
+  record(
+    mobile.guideCurrent === null,
+    "navigation: guide link is not current on the home page",
+  );
+  record(
+    mobile.rubyCount === 1 && mobile.themeCount === 1,
+    "navigation: header display controls are present once",
+  );
+  record(
+    mobile.actionsColumnGap !== null && mobile.actionsColumnGap >= 12,
+    "navigation: header display controls are spaced apart",
+  );
+  record(
+    mobile.themeLabelText === "テーマ" && mobile.themeIconCount === 0,
+    "navigation: theme toggle has a visible text label without ambiguous icons",
+  );
+  record(
+    !mobile.overflow,
+    "navigation: mobile layout does not overflow horizontally",
+  );
 
   await page.setViewport({ width: 1280, height: 900 });
   await goTo(page, "/");
-  const desktop = await page.evaluate(() => ({
-    contentInert: document
-      .querySelector(".drawer-content")
-      ?.hasAttribute("inert") ?? false,
-    navVisible: getComputedStyle(
-      document.querySelector(".drawer-side") as HTMLElement,
-    ).visibility,
-  }));
-  record(!desktop.contentInert, "drawer: desktop content is not inert");
-  record(desktop.navVisible === "visible", "drawer: desktop sidebar is visible");
+  await setTheme(page, "kazaguruma-light");
+  const desktop = await page.evaluate(() => {
+    const navigation = document.querySelector(
+      'nav[aria-label="メインメニュー"]',
+    );
+    const main = document.querySelector("#main-content");
+    if (!(navigation instanceof HTMLElement) || !(main instanceof HTMLElement)) {
+      return null;
+    }
+    const navRect = navigation.getBoundingClientRect();
+    const mainRect = main.getBoundingClientRect();
+    const header = document.querySelector("header");
+    const headerRect = header?.getBoundingClientRect();
+    const shellBody = document.querySelector('[data-testid="shell-body"]');
+    const shellBodyRect = shellBody?.getBoundingClientRect();
+    const navigationLinks = document.querySelector(
+      '[data-testid="navigation-links"]',
+    );
+    return {
+      position: getComputedStyle(navigation).position,
+      navVisible: navRect.width > 0 && navRect.height > 0,
+      sideBySide: navRect.right <= mainRect.left + 1,
+      navBelowHeader:
+        headerRect !== undefined && navRect.top >= headerRect.bottom - 1,
+      fillsSideColumn:
+        shellBodyRect !== undefined &&
+        navRect.height >= shellBodyRect.height - 1,
+      linksPosition: navigationLinks
+        ? getComputedStyle(navigationLinks).position
+        : null,
+      overflow: document.documentElement.scrollWidth > innerWidth,
+    };
+  });
+  record(
+    desktop !== null && desktop.position === "sticky",
+    "navigation: desktop navigation is the sticky side column",
+  );
+  record(
+    desktop !== null && desktop.navVisible,
+    "navigation: desktop navigation is visible",
+  );
+  record(
+    desktop !== null && desktop.sideBySide,
+    "navigation: desktop navigation sits beside main content",
+  );
+  record(
+    desktop !== null && desktop.navBelowHeader,
+    "navigation: desktop navigation starts below the header",
+  );
+  record(
+    desktop !== null && desktop.fillsSideColumn,
+    "navigation: desktop navigation fills the side column",
+  );
+  record(
+    desktop !== null && desktop.linksPosition === "sticky",
+    "navigation: desktop navigation links stay sticky",
+  );
+  record(
+    desktop !== null && !desktop.overflow,
+    "navigation: desktop layout does not overflow horizontally",
+  );
+
+  await goTo(page, "/site-guide");
+  const guideCurrent = await page.evaluate(
+    () =>
+      document
+        .querySelector('header a[href="/site-guide"]')
+        ?.getAttribute("aria-current") ?? null,
+  );
+  record(
+    guideCurrent === "page",
+    "navigation: header guide link is current on /site-guide",
+  );
 }
 
 async function auditSignupErrors(page: Page): Promise<void> {
@@ -216,8 +362,8 @@ async function auditSignupErrors(page: Page): Promise<void> {
     const inputs = [...document.querySelectorAll("input")].filter(
       (input) =>
         input.type !== "hidden" &&
-        input.id !== "drawer" &&
-        input.id !== "theme-toggle",
+        input.id !== "theme-toggle" &&
+        input.id !== "ruby-toggle",
     );
     const fields = inputs.map((input) => {
       const describedBy = input.getAttribute("aria-describedby");
@@ -413,7 +559,7 @@ async function auditContrast(page: Page): Promise<void> {
     {
       label: "inactive tab text",
       route: "/discussions",
-      theme: "cupcake",
+      theme: "kazaguruma-light",
       selector:
         'nav[aria-label="会話管理"] [role="tab"][aria-selected="false"]',
       kind: "text",
@@ -422,7 +568,7 @@ async function auditContrast(page: Page): Promise<void> {
     {
       label: "inactive tab text (dark)",
       route: "/discussions",
-      theme: "dark",
+      theme: "kazaguruma-dark",
       selector:
         'nav[aria-label="会話管理"] [role="tab"][aria-selected="false"]',
       kind: "text",
@@ -431,7 +577,7 @@ async function auditContrast(page: Page): Promise<void> {
     {
       label: "form label text",
       route: "/discussions/create",
-      theme: "cupcake",
+      theme: "kazaguruma-light",
       selector: ".label-text",
       kind: "text",
       threshold: 4.5,
@@ -440,7 +586,7 @@ async function auditContrast(page: Page): Promise<void> {
     {
       label: "form label text (dark)",
       route: "/discussions/create",
-      theme: "dark",
+      theme: "kazaguruma-dark",
       selector: ".label-text",
       kind: "text",
       threshold: 4.5,
@@ -449,7 +595,7 @@ async function auditContrast(page: Page): Promise<void> {
     {
       label: "placeholder text",
       route: "/",
-      theme: "cupcake",
+      theme: "kazaguruma-light",
       selector: 'input[type="text"][placeholder]',
       pseudo: "::placeholder",
       kind: "text",
@@ -458,7 +604,7 @@ async function auditContrast(page: Page): Promise<void> {
     {
       label: "text input border",
       route: "/",
-      theme: "cupcake",
+      theme: "kazaguruma-light",
       selector: 'input[type="text"].input',
       kind: "border",
       threshold: 3,
@@ -466,7 +612,7 @@ async function auditContrast(page: Page): Promise<void> {
     {
       label: "checkbox border",
       route: "/signup",
-      theme: "cupcake",
+      theme: "kazaguruma-light",
       selector: 'input[type="checkbox"][id*="terms"]',
       kind: "border",
       threshold: 3,
@@ -474,7 +620,7 @@ async function auditContrast(page: Page): Promise<void> {
     {
       label: "checkbox border (dark)",
       route: "/signup",
-      theme: "dark",
+      theme: "kazaguruma-dark",
       selector: 'input[type="checkbox"][id*="terms"]',
       kind: "border",
       threshold: 3,
@@ -548,7 +694,7 @@ async function main(): Promise<void> {
       "globalThis.__name = (value) => value;",
     );
     try {
-      await auditDrawer(page);
+      await auditNavigation(page);
       await auditSignupErrors(page);
       await auditTitles(page);
       await auditContrast(page);

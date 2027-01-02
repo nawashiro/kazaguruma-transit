@@ -159,6 +159,9 @@ export const RUBY_OVERRIDES: RubyReadings = {
     { text: "に" },
   ],
   他の: "ほかの",
+  右上: "みぎうえ",
+  回: "かい",
+  円: "えん",
   円です: "えんです",
   の人が: [
     { text: "の" },

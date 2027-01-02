@@ -57,6 +57,14 @@ function luminance(hex: string): number {
   return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
 }
 
+function hexChannels(hex: string): string[] {
+  const channels = hex.replace("#", "").match(/../g);
+  if (channels === null || channels.length !== 3) {
+    throw new Error(`unexpected color ${hex}`);
+  }
+  return channels;
+}
+
 function contrast(first: string, second: string): number {
   const left = luminance(first);
   const right = luminance(second);
@@ -146,6 +154,13 @@ describe("公開シェルのテーマ契約", () => {
         4.5,
       );
       expectContrast(palette, "--color-accent-content", "--color-accent", 4.5);
+    }
+  });
+
+  it("neutralはライト／ダークとも無彩色である", () => {
+    for (const palette of [light, dark]) {
+      const channels = hexChannels(palette["--color-neutral"]);
+      expect(new Set(channels).size).toBe(1);
     }
   });
 

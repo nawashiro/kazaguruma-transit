@@ -425,12 +425,12 @@ function WeekSchedule({ week }: { week?: OpeningDay[] }) {
   }
   return (
     <dl className="mt-2 space-y-1">
-      {week.map((day, index) => {
+      {week.map((day) => {
         const { text, iso } = formatDateTokyo(day.date);
         return (
           <div key={iso} className="flex gap-2 text-base">
             <dt>
-              <time dateTime={iso}>{index === 0 ? "今日" : text}</time>
+              <time dateTime={iso}>{day.isToday ? "今日" : text}</time>
             </dt>
             <dd>
               {day.closed || day.intervals.length === 0 ? (

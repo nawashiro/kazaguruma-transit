@@ -20,6 +20,7 @@ export interface OpeningDay {
   date: Date;
   intervals: OpeningDayInterval[];
   closed: boolean;
+  isToday: boolean;
 }
 
 export interface OpeningHoursEvaluation {
@@ -64,8 +65,15 @@ export function startOfTokyoDay(date: Date): Date {
   return new Date(shifted.getTime() - JST_OFFSET_MS);
 }
 
+function startOfTokyoWeek(date: Date): Date {
+  const dayStart = startOfTokyoDay(date);
+  const dayOfWeek = new Date(dayStart.getTime() + JST_OFFSET_MS).getUTCDay();
+  return new Date(dayStart.getTime() - dayOfWeek * DAY_MS);
+}
+
 function buildAllDayWeek(now: Date): OpeningDay[] {
-  const start = startOfTokyoDay(now);
+  const start = startOfTokyoWeek(now);
+  const today = startOfTokyoDay(now);
   return Array.from({ length: 7 }, (_, index) => {
     const dayStart = new Date(start.getTime() + index * DAY_MS);
     const dayEnd = new Date(dayStart.getTime() + DAY_MS);
@@ -73,6 +81,7 @@ function buildAllDayWeek(now: Date): OpeningDay[] {
       date: dayStart,
       intervals: [{ start: dayStart, end: dayEnd, endsAtDayEnd: true }],
       closed: false,
+      isToday: dayStart.getTime() === today.getTime(),
     };
   });
 }
@@ -82,7 +91,8 @@ function buildWeek(
   now: Date,
 ): OpeningDay[] | undefined {
   try {
-    const start = startOfTokyoDay(now);
+    const start = startOfTokyoWeek(now);
+    const today = startOfTokyoDay(now);
     const libraryStart = toLibraryDate(start);
     const libraryEnd = new Date(libraryStart.getTime() + 7 * DAY_MS);
     const rawIntervals = parsed.getOpenIntervals(libraryStart, libraryEnd) as unknown as Array<
@@ -108,6 +118,7 @@ function buildWeek(
         date: dayStart,
         intervals: dayIntervals,
         closed: dayIntervals.length === 0,
+        isToday: dayStart.getTime() === today.getTime(),
       };
     });
   } catch {

@@ -511,6 +511,33 @@ describe("location detail hours visual contract", () => {
       expect(time).toHaveAttribute("dateTime");
     });
   });
+
+  it("labels today's row in the Sunday-to-Saturday week", async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date("2026-11-18T08:21:00Z"));
+    try {
+      await renderDetailPageFor(hoursVisualLocation as any);
+
+      const hoursRow = findDefinitionTerm("営業時間")?.closest(".list-row") ?? null;
+      const week = hoursRow?.querySelector("dl") ?? null;
+      const rows = week === null ? [] : Array.from(week.children);
+      const dayLabels = rows.map((row) => row.querySelector("dt time"));
+      expect(dayLabels.map((time) => time?.textContent)).toEqual([
+        "11/15(日)",
+        "11/16(月)",
+        "11/17(火)",
+        "今日",
+        "11/19(木)",
+        "11/20(金)",
+        "11/21(土)",
+      ]);
+      expect(dayLabels[3]).toHaveAttribute("dateTime", "2026-11-18");
+      expect(dayLabels[3]?.closest("ruby")).toBeNull();
+      expect(week?.querySelector('time[dateTime="2026-11-22"]')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
 
 describe("location detail nearby toilets", () => {

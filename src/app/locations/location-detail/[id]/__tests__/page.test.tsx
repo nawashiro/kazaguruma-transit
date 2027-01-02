@@ -1363,8 +1363,60 @@ describe("location opening hours", () => {
       const today = container.querySelector('time[dateTime="2026-11-18"]');
       expect(today?.closest("div")).toHaveTextContent("08:30-17:00");
       expect(today?.closest("div")).not.toHaveTextContent("08:30-09:00");
-      const holiday = container.querySelector('time[dateTime="2026-11-23"]');
-      expect(holiday?.closest("div")).toHaveTextContent("休み");
+      const saturday = container.querySelector('time[dateTime="2026-11-21"]');
+      expect(saturday?.closest("div")).toHaveTextContent("休み");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("shows the Sunday-to-Saturday week and marks Wednesday as today", async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date("2026-11-18T08:21:00Z"));
+    try {
+      const wardOffice: LocationWithArea = {
+        ...openLocation,
+        id: "urn:uuid:00000000-0000-4000-8000-000000000207",
+        openingHours: "Mo-Fr 08:30-17:00; PH off",
+        osmEditUrl: "https://www.openstreetmap.org/edit?node=207",
+        osmElement: { type: "node", id: 207 },
+      };
+      await renderHoursLocation(wardOffice);
+
+      const hoursRow = getRow("営業時間");
+      const week = hoursRow.querySelector("dl");
+      const rows = week === null ? [] : Array.from(week.children);
+      expect(rows).toHaveLength(7);
+      expect(
+        rows.map((row) => row.querySelector("dt time")?.textContent),
+      ).toEqual([
+        "11/15(日)",
+        "11/16(月)",
+        "11/17(火)",
+        "今日",
+        "11/19(木)",
+        "11/20(金)",
+        "11/21(土)",
+      ]);
+      expect(
+        rows.map((row) => row.querySelector("dt time")?.getAttribute("dateTime")),
+      ).toEqual([
+        "2026-11-15",
+        "2026-11-16",
+        "2026-11-17",
+        "2026-11-18",
+        "2026-11-19",
+        "2026-11-20",
+        "2026-11-21",
+      ]);
+      expect(baseText(rows[0] ?? null)).toContain("休み");
+      expect(baseText(rows[1] ?? null)).toContain("08:30-17:00");
+      expect(baseText(rows[2] ?? null)).toContain("08:30-17:00");
+      expect(baseText(rows[3] ?? null)).toContain("08:30-17:00");
+      expect(baseText(rows[6] ?? null)).toContain("休み");
+      expect(
+        week?.querySelector('time[dateTime="2026-11-22"]'),
+      ).toBeNull();
     } finally {
       jest.useRealTimers();
     }

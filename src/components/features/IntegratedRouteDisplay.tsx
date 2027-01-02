@@ -252,13 +252,14 @@ export default function IntegratedRouteDisplay({
             time={formatTime(originDeparture)}
             dateTime={originDeparture}
             rubyStopName={!originPlaceRow.labelFromLocationIndex}
-          />
-          {toiletDirectory?.originLink !== undefined && (
-            <ToiletIndexLink
-              href={toiletDirectory.originLink}
-              placeName={originPlaceRow.label}
-            />
-          )}
+          >
+            {toiletDirectory?.originLink !== undefined && (
+              <ToiletIndexLink
+                href={toiletDirectory.originLink}
+                placeName={originPlaceRow.label}
+              />
+            )}
+          </StopTimeDisplay>
         </div>
         <WalkEdge />
       </li>}
@@ -288,8 +289,9 @@ export default function IntegratedRouteDisplay({
             {originMap ? <WalkEdge /> : null}
             <BusNode />
             <div className="timeline-end my-3 min-w-0 w-full">
-              <StopTimeDisplay stopName={originStop.stopName} time={formatTime(departure)} dateTime={departure} />
-              {toiletLinkForStop(originStop.stopId, originStop.stopName)}
+              <StopTimeDisplay stopName={originStop.stopName} time={formatTime(departure)} dateTime={departure}>
+                {toiletLinkForStop(originStop.stopId, originStop.stopName)}
+              </StopTimeDisplay>
             </div>
             <BusEdge />
           </li>
@@ -305,8 +307,9 @@ export default function IntegratedRouteDisplay({
             <BusEdge />
             <BusNode />
             <div className="timeline-end my-3 min-w-0 w-full">
-              <StopTimeDisplay stopName={afterRideStop.stopName} time={formatTime(arrival)} dateTime={arrival} />
-              {toiletLinkForStop(afterRideStop.stopId, afterRideStop.stopName)}
+              <StopTimeDisplay stopName={afterRideStop.stopName} time={formatTime(arrival)} dateTime={arrival}>
+                {toiletLinkForStop(afterRideStop.stopId, afterRideStop.stopName)}
+              </StopTimeDisplay>
             </div>
             {afterRideEdge}
           </li>
@@ -337,10 +340,11 @@ export default function IntegratedRouteDisplay({
             </li>
             <li>
               <BusEdge />
-              <BusNode />
-              <div className="timeline-end my-3 min-w-0 w-full">
-                <StopTimeDisplay stopName={destinationStop.stopName} time={formatTime(transferArrival)} dateTime={transferArrival} />
+            <BusNode />
+            <div className="timeline-end my-3 min-w-0 w-full">
+              <StopTimeDisplay stopName={destinationStop.stopName} time={formatTime(transferArrival)} dateTime={transferArrival}>
                 {toiletLinkForStop(destinationStop.stopId, destinationStop.stopName)}
+              </StopTimeDisplay>
               </div>
               {destinationMap ? <WalkEdge /> : null}
             </li>
@@ -372,13 +376,14 @@ export default function IntegratedRouteDisplay({
             time={formatTime(destinationArrival)}
             dateTime={destinationArrival}
             rubyStopName={!destinationPlaceRow.labelFromLocationIndex}
-          />
-          {toiletDirectory?.destinationLink !== undefined && (
-            <ToiletIndexLink
-              href={toiletDirectory.destinationLink}
-              placeName={destinationPlaceRow.label}
-            />
-          )}
+          >
+            {toiletDirectory?.destinationLink !== undefined && (
+              <ToiletIndexLink
+                href={toiletDirectory.destinationLink}
+                placeName={destinationPlaceRow.label}
+              />
+            )}
+          </StopTimeDisplay>
         </div>
       </li>}
     </ol>

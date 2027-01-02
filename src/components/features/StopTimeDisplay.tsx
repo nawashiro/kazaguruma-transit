@@ -13,6 +13,8 @@ interface StopTimeDisplayProps {
   roleLabel?: string;
   /** 主表示をルビ対象にするか。地点索引から得た名前を出す地点行ではfalseにする。 */
   rubyStopName?: boolean;
+  /** 地点名の下に添える内容。時刻の行とは分けず、同じ左列に置く。 */
+  children?: React.ReactNode;
 }
 
 const StopTimeDisplay: React.FC<StopTimeDisplayProps> = ({
@@ -23,6 +25,7 @@ const StopTimeDisplay: React.FC<StopTimeDisplayProps> = ({
   address,
   roleLabel,
   rubyStopName = true,
+  children,
 }) => {
   const place = (
     <>
@@ -42,14 +45,15 @@ const StopTimeDisplay: React.FC<StopTimeDisplayProps> = ({
       className="flex w-full max-w-xl flex-wrap items-center justify-between gap-2 text-base"
     >
       <div className="min-w-0 flex-1 break-words font-bold">
-        {href ? (
-          <a href={href} target="_blank" rel="noopener noreferrer" className="link">
-            {place}
-          </a>
-        ) : (
-          place
-        )}
-      </div>
+      {href ? (
+        <a href={href} target="_blank" rel="noopener noreferrer" className="link">
+          {place}
+        </a>
+      ) : (
+        place
+      )}
+      {children && <div className="font-normal">{children}</div>}
+    </div>
       <time className="badge badge-md bg-base-200 text-base-content h-auto shrink-0 p-3 text-base" dateTime={dateTime}>{time}</time>
     </div>
   );

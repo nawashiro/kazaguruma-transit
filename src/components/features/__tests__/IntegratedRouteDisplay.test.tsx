@@ -463,6 +463,13 @@ describe("IntegratedRouteDisplay", () => {
     );
     expect(originToilet).not.toBeNull();
     expect(originToilet?.closest("p")).not.toHaveClass("mt-1");
+    const originColumn = originToilet?.closest(".flex-1");
+    expect(originColumn).not.toBeNull();
+    expect(originColumn?.querySelector("time")).toBeNull();
+    expect(
+      originColumn?.querySelector('a[href^="https://www.google.com/maps"]'),
+    ).not.toBeNull();
+    expect(originToilet?.closest(".font-normal")).not.toBeNull();
 
     const walkLink = screen.getAllByRole("link", {
       name: /徒歩で移動\(Googleマップ\)/,

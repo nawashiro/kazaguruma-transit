@@ -113,3 +113,26 @@ it("時刻を行の右端に置く", () => {
   expect(row.lastElementChild).toBe(time);
   expect(document.querySelector(".break-words")).toHaveClass("flex-1");
 });
+
+it("地点の下に添える内容を同じ左列へ置き、時刻は行の右端に保つ", () => {
+  render(
+    <StopTimeDisplay
+      stopName="千代田区役所"
+      time="09時57分"
+      dateTime="09:57:00"
+      href="https://www.google.com/maps?q=35,139"
+    >
+      <a href="#route-toilet-origin">トイレ</a>
+    </StopTimeDisplay>,
+  );
+
+  const placeLink = screen.getByRole("link", { name: /千代田区役所/u });
+  const toiletLink = screen.getByRole("link", { name: "トイレ" });
+  const leftColumn = placeLink.closest(".flex-1");
+  const time = screen.getByText("09時57分").closest("time")!;
+
+  expect(leftColumn).not.toBeNull();
+  expect(leftColumn).toContainElement(toiletLink);
+  expect(placeLink).not.toContainElement(toiletLink);
+  expect(leftColumn?.parentElement?.lastElementChild).toBe(time);
+});

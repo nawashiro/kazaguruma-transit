@@ -213,6 +213,81 @@ describe("mapViewport", () => {
     expect(viewport.width).toBe(512);
     expect(Number.isFinite(viewport.centerX)).toBe(true);
   });
+
+  it("名前の外接矩形を渡しても、地点だけの計算結果を変えない", () => {
+    const points: [number, number][] = [ORIGIN, ORIGIN_STOP];
+    const size = { width: 1536, height: 700 };
+    const without = mapViewport(points, size);
+    const withEmpty = mapViewport(points, size, { extents: [] });
+
+    expect(withEmpty).toEqual(without);
+  });
+
+  it("名前の外接矩形を含めた広がりを枠の9割に収め、その中央を地図の中央にする", () => {
+    const points: [number, number][] = [ORIGIN, ORIGIN_STOP];
+    const size = { width: 1536, height: 700 };
+    const box = { left: -120, right: 120, top: -28, bottom: 120 };
+    const viewport = mapViewport(points, size, {
+      extents: [{ point: ORIGIN, box }],
+    });
+    const pixels = [...points, ORIGIN].map((point) =>
+      lngLatToWorldPixel(point, viewport.zoom),
+    );
+    const originPixels = lngLatToWorldPixel(ORIGIN, viewport.zoom);
+    const minX = Math.min(
+      ...pixels.map(([x]) => x),
+      originPixels[0] + box.left,
+    );
+    const maxX = Math.max(
+      ...pixels.map(([x]) => x),
+      originPixels[0] + box.right,
+    );
+    const minY = Math.min(
+      ...pixels.map(([, y]) => y),
+      originPixels[1] + box.top,
+    );
+    const maxY = Math.max(
+      ...pixels.map(([, y]) => y),
+      originPixels[1] + box.bottom,
+    );
+    const ratio = Math.max(
+      (maxX - minX) / viewport.width,
+      (maxY - minY) / viewport.height,
+    );
+
+    expect(ratio).toBeGreaterThan(0.9 - 0.001);
+    expect(ratio).toBeLessThanOrEqual(0.9 + 0.001);
+    expect(viewport.centerX).toBeCloseTo((minX + maxX) / 2, 4);
+    expect(viewport.centerY).toBeCloseTo((minY + maxY) / 2, 4);
+  });
+
+  it("地図の端の近くにある名前も、枠の内側に収める", () => {
+    const points: [number, number][] = [ORIGIN, ORIGIN_STOP];
+    const size = { width: 1536, height: 700 };
+    const box = { left: -150, right: 150, top: -28, bottom: 110 };
+    const viewport = mapViewport(points, size, {
+      extents: [{ point: ORIGIN, box }],
+    });
+    const [x, y] = lngLatToWorldPixel(ORIGIN, viewport.zoom);
+
+    expect(x + box.left - viewport.left).toBeGreaterThanOrEqual(0);
+    expect(x + box.right - viewport.left).toBeLessThanOrEqual(viewport.width);
+    expect(y + box.top - viewport.top).toBeGreaterThanOrEqual(0);
+    expect(y + box.bottom - viewport.top).toBeLessThanOrEqual(viewport.height);
+  });
+
+  it("名前の外接矩形があると、拡大率を下げる", () => {
+    const points: [number, number][] = [ORIGIN, ORIGIN_STOP];
+    const size = { width: 1536, height: 700 };
+    const without = mapViewport(points, size);
+    const withExtent = mapViewport(points, size, {
+      extents: [
+        { point: ORIGIN, box: { left: -150, right: 150, top: -28, bottom: 110 } },
+      ],
+    });
+
+    expect(withExtent.zoom).toBeLessThan(without.zoom);
+  });
 });
 
 describe("tileRange", () => {

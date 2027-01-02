@@ -42,6 +42,7 @@ import {
   type PrintedMapToilet,
   type PrintedToiletResolver,
 } from "./printed-toilets";
+import { printedToiletLabelExtents } from "./printed-toilet-labels";
 import { stepMarkPath } from "./step-marks";
 import { structureApi } from "./structure";
 import {
@@ -1101,7 +1102,9 @@ export async function renderRouteSheet(
       height: plan.mapHeight,
     });
     for (const section of plan.sections) {
-      const viewport = mapViewport(section.points, pixels);
+      const viewport = mapViewport(section.points, pixels, {
+        extents: printedToiletLabelExtents(section.toilets, fonts.bold),
+      });
       images.push(
         await renderPrintMap({
           viewport,
@@ -1118,6 +1121,7 @@ export async function renderRouteSheet(
             path: stepMarkPath(fonts.bold, section.endStep),
           },
           toilets: section.toilets,
+          toiletNameFont: fonts.bold,
         }),
       );
     }

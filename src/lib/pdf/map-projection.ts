@@ -48,6 +48,23 @@ export interface MapViewport {
   readonly centerY: number;
 }
 
+export interface MapPixelExtent {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+export interface MapContentExtent {
+  readonly point: LngLat;
+  readonly box: MapPixelExtent;
+}
+
+export interface MapViewportOptions {
+  /** 地点ごとに描く図形の、地点からの画素の張り出し。 */
+  readonly extents?: readonly MapContentExtent[];
+}
+
 export interface TileRange {
   readonly x0: number;
   readonly y0: number;
@@ -128,12 +145,94 @@ export function chooseZoom(
   return Math.floor(zoom * 1000) / 1000;
 }
 
+interface ContentBounds {
+  readonly minX: number;
+  readonly minY: number;
+  readonly maxX: number;
+  readonly maxY: number;
+}
+
+function contentBounds(
+  points: readonly LngLat[],
+  extents: readonly MapContentExtent[],
+  zoom: number,
+): ContentBounds {
+  const anchors = [...points, ...extents.map((extent) => extent.point)];
+  const pixels = anchors.map((point) => lngLatToWorldPixel(point, zoom));
+  let minX = Math.min(...pixels.map(([x]) => x));
+  let minY = Math.min(...pixels.map(([, y]) => y));
+  let maxX = Math.max(...pixels.map(([x]) => x));
+  let maxY = Math.max(...pixels.map(([, y]) => y));
+  for (const extent of extents) {
+    const [x, y] = lngLatToWorldPixel(extent.point, zoom);
+    minX = Math.min(minX, x + extent.box.left);
+    minY = Math.min(minY, y + extent.box.top);
+    maxX = Math.max(maxX, x + extent.box.right);
+    maxY = Math.max(maxY, y + extent.box.bottom);
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+function fitsWithExtents(
+  points: readonly LngLat[],
+  extents: readonly MapContentExtent[],
+  width: number,
+  height: number,
+  zoom: number,
+): boolean {
+  const bounds = contentBounds(points, extents, zoom);
+  return (
+    bounds.maxX - bounds.minX <= FIT_MARGIN * width &&
+    bounds.maxY - bounds.minY <= FIT_MARGIN * height
+  );
+}
+
+function chooseZoomWithExtents(
+  points: readonly LngLat[],
+  extents: readonly MapContentExtent[],
+  width: number,
+  height: number,
+): number {
+  if (!fitsWithExtents(points, extents, width, height, MIN_ZOOM)) {
+    return MIN_ZOOM;
+  }
+  if (fitsWithExtents(points, extents, width, height, MAX_DISPLAY_ZOOM)) {
+    return MAX_DISPLAY_ZOOM;
+  }
+  let low = MIN_ZOOM;
+  let high = MAX_DISPLAY_ZOOM;
+  for (let index = 0; index < 20; index += 1) {
+    const middle = (low + high) / 2;
+    if (fitsWithExtents(points, extents, width, height, middle)) {
+      low = middle;
+    } else {
+      high = middle;
+    }
+  }
+  return Math.floor(low * 1000) / 1000;
+}
+
 /** 与えた地点のすべてを含む枠を返す。 */
 export function mapViewport(
   points: readonly LngLat[],
   size: { width: number; height: number },
+  options: MapViewportOptions = {},
 ): MapViewport {
   const { width, height } = size;
+  const extents = options.extents ?? [];
+  if (extents.length > 0) {
+    const zoom = chooseZoomWithExtents(points, extents, width, height);
+    const bounds = contentBounds(points, extents, zoom);
+    return {
+      zoom,
+      width,
+      height,
+      left: (bounds.minX + bounds.maxX) / 2 - width / 2,
+      top: (bounds.minY + bounds.maxY) / 2 - height / 2,
+      centerX: (bounds.minX + bounds.maxX) / 2,
+      centerY: (bounds.minY + bounds.maxY) / 2,
+    };
+  }
   const zoom = chooseZoom(points, width, height);
   const safePoints =
     points.length === 0 ? ([[0, 0]] as const as readonly LngLat[]) : points;

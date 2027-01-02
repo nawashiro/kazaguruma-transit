@@ -20,6 +20,7 @@ import {
   type PrintedMapToilet,
   type PrintedToiletResolver,
 } from "./printed-toilets";
+import { printedToiletLabelExtents } from "./printed-toilet-labels";
 import {
   SLOPE_WARNING,
   STEPS_WARNING,
@@ -254,6 +255,9 @@ export async function renderLocationAccessSheet(
       ...toilets.map((toilet) => toilet.position),
     ],
     pixels,
+    {
+      extents: printedToiletLabelExtents(toilets, fonts.bold),
+    },
   );
   const image = await renderPrintMap({
     viewport,
@@ -264,6 +268,7 @@ export async function renderLocationAccessSheet(
     startMark: mapInput.startMark,
     endMark: mapInput.endMark,
     toilets,
+    toiletNameFont: fonts.bold,
   });
 
   const doc = new PDFDocument({

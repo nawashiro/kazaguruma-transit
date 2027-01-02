@@ -411,6 +411,114 @@ export function imageSizes(pdf: Buffer): Array<{ width: number; height: number }
   return sizes;
 }
 
+export interface EmbeddedImage {
+  readonly width: number;
+  readonly height: number;
+  readonly data: Buffer;
+}
+
+function paeth(a: number, b: number, c: number): number {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  if (pa <= pb && pa <= pc) {
+    return a;
+  }
+  return pb <= pc ? b : c;
+}
+
+function unfilterPng(data: Buffer, columns: number, colors: number): Buffer {
+  const rowLength = columns * colors;
+  if (data.length % (rowLength + 1) !== 0) {
+    throw new Error("画像の行長が一致しません");
+  }
+  const rowCount = data.length / (rowLength + 1);
+  const out = Buffer.alloc(rowCount * rowLength);
+  for (let row = 0; row < rowCount; row += 1) {
+    const filter = data[row * (rowLength + 1)];
+    const source = data.subarray(
+      row * (rowLength + 1) + 1,
+      row * (rowLength + 1) + 1 + rowLength,
+    );
+    const target = out.subarray(row * rowLength, (row + 1) * rowLength);
+    for (let index = 0; index < rowLength; index += 1) {
+      const left = index >= colors ? target[index - colors] : 0;
+      const up =
+        row > 0 ? out[(row - 1) * rowLength + index] : 0;
+      const upperLeft =
+        row > 0 && index >= colors
+          ? out[(row - 1) * rowLength + index - colors]
+          : 0;
+      let value = source[index];
+      switch (filter) {
+        case 1:
+          value += left;
+          break;
+        case 2:
+          value += up;
+          break;
+        case 3:
+          value += Math.floor((left + up) / 2);
+          break;
+        case 4:
+          value += paeth(left, up, upperLeft);
+          break;
+        default:
+          break;
+      }
+      target[index] = value & 0xff;
+    }
+  }
+  return out;
+}
+
+/** PDFに埋め込んだ画像を、伸張した画素で返す。 */
+export function embeddedImages(pdf: Buffer): EmbeddedImage[] {
+  const objects = parseObjects(pdf.toString("latin1"));
+  const images: EmbeddedImage[] = [];
+  for (const [id, body] of objects.bodies) {
+    if (
+      !/\/Subtype\s*\/Image\b/.test(body) ||
+      !/\/Filter\s*\/FlateDecode\b/.test(body)
+    ) {
+      continue;
+    }
+    const width = Number(/\/Width\s+(\d+)/.exec(body)?.[1]);
+    const height = Number(/\/Height\s+(\d+)/.exec(body)?.[1]);
+    const stream = objects.streams.get(id);
+    if (
+      !Number.isFinite(width) ||
+      !Number.isFinite(height) ||
+      stream === undefined
+    ) {
+      continue;
+    }
+    const reference = /\/DecodeParms\s+(\d+)\s+0\s+R/.exec(body);
+    const parameters =
+      reference === null
+        ? (/\/DecodeParms\s*<<([\s\S]*?)>>/.exec(body)?.[1] ?? "")
+        : (objects.bodies.get(Number(reference[1])) ?? "");
+    const predictor = Number(
+      /\/Predictor\s+(\d+)/.exec(parameters)?.[1] ?? "1",
+    );
+    const colors = Number(/\/Colors\s+(\d+)/.exec(parameters)?.[1] ?? "1");
+    const columns = Number(
+      /\/Columns\s+(\d+)/.exec(parameters)?.[1] ?? String(width),
+    );
+    const bits = Number(
+      /\/BitsPerComponent\s+(\d+)/.exec(parameters)?.[1] ?? "8",
+    );
+    const bytes = Buffer.from(stream, "latin1");
+    const data =
+      predictor >= 10 && bits === 8
+        ? unfilterPng(bytes, columns, colors)
+        : bytes;
+    images.push({ width, height, data });
+  }
+  return images;
+}
+
 /** 画像を置く変換行列の縦横の倍率を、置かれた順に返す。 */
 export function imagePlacements(
   pdf: Buffer,

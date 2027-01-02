@@ -2,6 +2,8 @@
 
 import sharp from "sharp";
 
+import { loadPrintFonts } from "../font-set";
+import { MARKER_DIAMETER } from "../icons";
 import { renderPrintMap } from "../map-image";
 import {
   MAX_DISPLAY_ZOOM,
@@ -9,7 +11,16 @@ import {
   mapPixelSize,
   mapViewport,
   projectToViewport,
+  worldPixelToLngLat,
 } from "../map-projection";
+import {
+  PRINTED_TOILET_NAME_GAP,
+  PRINTED_TOILET_NAME_LINE_HEIGHT,
+} from "../printed-toilet-labels";
+import {
+  printFontsAvailable,
+  printFontsDirectory,
+} from "../test-support/print-fonts";
 
 const START: [number, number] = [139.7499, 35.6901];
 const END: [number, number] = [139.7532, 35.6941];
@@ -427,6 +438,36 @@ async function pixelsInCircle(
   return values;
 }
 
+async function darkPixelsInRect(
+  png: Buffer,
+  rect: {
+    readonly left: number;
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+  },
+): Promise<number> {
+  const { data, width } = await grayPixels(png);
+  const height = data.length / width;
+  let count = 0;
+  for (
+    let y = Math.max(0, Math.floor(rect.top));
+    y < Math.min(height, Math.ceil(rect.bottom));
+    y += 1
+  ) {
+    for (
+      let x = Math.max(0, Math.floor(rect.left));
+      x < Math.min(width, Math.ceil(rect.right));
+      x += 1
+    ) {
+      if (data[y * width + x] < 64) {
+        count += 1;
+      }
+    }
+  }
+  return count;
+}
+
 describe("renderPrintMapのトイレ", () => {
   const toiletPosition: [number, number] = [139.7515, 35.6921];
 
@@ -444,7 +485,7 @@ describe("renderPrintMapのトイレ", () => {
       start: START,
       end: END,
       tiles: tileFetcher(),
-      toilets: [{ position: toiletPosition, accessible: false }],
+      toilets: [{ position: toiletPosition, accessible: false, name: null }],
     });
 
     expect(withToilet.equals(without)).toBe(false);
@@ -457,7 +498,7 @@ describe("renderPrintMapのトイレ", () => {
       start: START,
       end: END,
       tiles: tileFetcher(),
-      toilets: [{ position: toiletPosition, accessible: true }],
+      toilets: [{ position: toiletPosition, accessible: true, name: null }],
     });
     const plain = await renderPrintMap({
       viewport,
@@ -465,7 +506,7 @@ describe("renderPrintMapのトイレ", () => {
       start: START,
       end: END,
       tiles: tileFetcher(),
-      toilets: [{ position: toiletPosition, accessible: false }],
+      toilets: [{ position: toiletPosition, accessible: false, name: null }],
     });
 
     expect(accessible.equals(plain)).toBe(false);
@@ -507,13 +548,122 @@ describe("renderPrintMapのトイレ", () => {
       end: END,
       tiles: tileFetcher(),
       startMark: { kind: "place" },
-      toilets: [{ position: START, accessible: true }],
+      toilets: [{ position: START, accessible: true, name: null }],
     });
     const center = projectToViewport(viewport, START);
 
     expect(layered.equals(onlyPlace)).toBe(false);
     expect(await pixelsInCircle(layered, center, 20)).toEqual(
       await pixelsInCircle(onlyPlace, center, 20),
+    );
+  });
+});
+
+const fontDirectory = printFontsDirectory();
+
+const describeIfFonts = printFontsAvailable(fontDirectory)
+  ? describe
+  : describe.skip;
+
+describeIfFonts("renderPrintMapのトイレの名前", () => {
+  const fonts = printFontsAvailable(fontDirectory)
+    ? loadPrintFonts(fontDirectory)
+    : undefined;
+  const toiletPosition: [number, number] = [139.7515, 35.6921];
+  const center = projectToViewport(viewport, toiletPosition);
+
+  it("名前のあるトイレは記号の直下中央に文字を描く", async () => {
+    const named = await renderPrintMap({
+      viewport,
+      path: [],
+      start: START,
+      end: END,
+      tiles: tileFetcher(),
+      toilets: [{ position: toiletPosition, accessible: false, name: "公衆トイレ" }],
+      toiletNameFont: fonts!.bold,
+    });
+    const nameless = await renderPrintMap({
+      viewport,
+      path: [],
+      start: START,
+      end: END,
+      tiles: tileFetcher(),
+      toilets: [{ position: toiletPosition, accessible: false, name: null }],
+      toiletNameFont: fonts!.bold,
+    });
+    const labelTop =
+      center[1] + MARKER_DIAMETER / 2 + PRINTED_TOILET_NAME_GAP;
+    const rect = {
+      left: center[0] - 100,
+      top: labelTop,
+      right: center[0] + 100,
+      bottom: labelTop + PRINTED_TOILET_NAME_LINE_HEIGHT,
+    };
+
+    expect(await darkPixelsInRect(named, rect)).toBeGreaterThan(0);
+    expect(await darkPixelsInRect(nameless, rect)).toBe(0);
+    const metadata = await sharp(named).metadata();
+    expect(metadata.channels).toBe(1);
+    expect(metadata.space).toBe("b-w");
+  });
+
+  it("名前の無いトイレは書体を渡しても従来と同じ画像になる", async () => {
+    const withoutFont = await renderPrintMap({
+      viewport,
+      path: [],
+      start: START,
+      end: END,
+      tiles: tileFetcher(),
+      toilets: [{ position: toiletPosition, accessible: false, name: null }],
+    });
+    const withFont = await renderPrintMap({
+      viewport,
+      path: [],
+      start: START,
+      end: END,
+      tiles: tileFetcher(),
+      toilets: [{ position: toiletPosition, accessible: false, name: null }],
+      toiletNameFont: fonts!.bold,
+    });
+
+    expect(withFont.equals(withoutFont)).toBe(true);
+  });
+
+  it("名前が地点のマーカーに重なる場合も、マーカーを上に描く", async () => {
+    const startCenter = projectToViewport(viewport, START);
+    const world = worldPixelToLngLat(
+      [viewport.left + startCenter[0], viewport.top + startCenter[1] - 40],
+      viewport.zoom,
+    );
+    const toiletPositionOverMarker: [number, number] = [world[0], world[1]];
+    const onlyMarker = await renderPrintMap({
+      viewport,
+      path: [],
+      start: START,
+      end: END,
+      tiles: tileFetcher(),
+      startMark: { kind: "place" },
+    });
+    const layered = await renderPrintMap({
+      viewport,
+      path: [],
+      start: START,
+      end: END,
+      tiles: tileFetcher(),
+      startMark: { kind: "place" },
+      toilets: [
+        {
+          position: toiletPositionOverMarker,
+          accessible: true,
+          name: "あ".repeat(10),
+        },
+      ],
+      toiletNameFont: fonts!.bold,
+    });
+
+    expect(layered.equals(onlyMarker)).toBe(false);
+    expect(await pixelsInCircle(layered, startCenter, 20)).toEqual(
+      await pixelsInCircle(onlyMarker, startCenter, 20),
     );
   });
 });

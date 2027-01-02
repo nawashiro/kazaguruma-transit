@@ -17,6 +17,7 @@ export interface PrintedToiletCandidate {
   readonly lat: number;
   readonly lng: number;
   readonly wheelchair: ToiletWheelchair;
+  readonly name: string | null;
 }
 
 export type PrintedToiletResolver = (
@@ -27,6 +28,7 @@ export interface PrintedMapToilet {
   readonly element: ToiletOSMElement;
   readonly position: LngLat;
   readonly accessible: boolean;
+  readonly name: string | null;
 }
 
 export async function resolvePrintedToilets(
@@ -52,6 +54,7 @@ export async function resolvePrintedToilets(
       element: candidate.element,
       position: [candidate.lng, candidate.lat],
       accessible: isWheelchairAccessibleToilet(candidate.wheelchair),
+      name: candidate.name,
     });
   }
   return toilets;
@@ -76,5 +79,13 @@ export function describePrintedToilets(
     return undefined;
   }
   const accessible = toilets.filter((toilet) => toilet.accessible).length;
-  return `この地図には、トイレが${toilets.length}件あり、そのうち車いすで利用できるトイレが${accessible}件あります。`;
+  const names = [
+    ...new Set(
+      toilets
+        .map((toilet) => toilet.name)
+        .filter((name): name is string => name !== null && name.length > 0),
+    ),
+  ];
+  const nameText = names.length > 0 ? `（${names.join("、")}）` : "";
+  return `この地図には、トイレが${toilets.length}件あり${nameText}、そのうち車いすで利用できるトイレが${accessible}件あります。`;
 }

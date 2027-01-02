@@ -1,5 +1,6 @@
 import sharp from "sharp";
 import type { OverlayOptions } from "sharp";
+import type * as fontkit from "fontkit";
 
 import {
   MARKER_DIAMETER,
@@ -9,6 +10,7 @@ import {
   toiletMarkerSvg,
   type MapEndpointKind,
 } from "./icons";
+import { printedToiletNameSvg } from "./printed-toilet-labels";
 
 import {
   TILE_SIZE,
@@ -49,6 +51,7 @@ export type MapMark =
 export interface MapToiletMark {
   readonly position: LngLat;
   readonly accessible: boolean;
+  readonly name: string | null;
 }
 
 export interface TileSource {
@@ -67,6 +70,8 @@ export interface RenderPrintMapOptions {
   readonly endMark?: MapMark;
   /** 徒歩圏内のトイレ。経路の地点のマーカーより下に描く。 */
   readonly toilets?: readonly MapToiletMark[];
+  /** トイレの名前を描く組版書体。名前のあるトイレを描くときに必要。 */
+  readonly toiletNameFont?: fontkit.Font;
 }
 
 function markSvg(center: readonly [number, number], mark: MapMark): string {
@@ -181,15 +186,29 @@ export async function renderPrintMap(
       ? options.path.map((point) => projectToViewport(options.viewport, point))
       : [];
 
-  const toiletMarks = (options.toilets ?? []).map((toilet) => {
+  const toiletName = (toilet: MapToiletMark, point: [number, number]) => {
+    if (toilet.name === null) {
+      return "";
+    }
+    if (options.toiletNameFont === undefined) {
+      throw new Error("トイレ名を描く書体がありません");
+    }
+    return printedToiletNameSvg(options.toiletNameFont, toilet.name, point);
+  };
+  const toiletIcons = (options.toilets ?? []).map((toilet) => {
     const point = projectToViewport(options.viewport, toilet.position);
-    return toiletMarkerSvg(
-      point,
-      toilet.accessible,
-      MARKER_DIAMETER,
-      MARKER_ICON_SIZE,
-    );
+    return {
+      name: toiletName(toilet, point),
+      marker: toiletMarkerSvg(
+        point,
+        toilet.accessible,
+        MARKER_DIAMETER,
+        MARKER_ICON_SIZE,
+      ),
+    };
   });
+  const toiletNames = toiletIcons.map((toilet) => toilet.name);
+  const toiletMarks = toiletIcons.map((toilet) => toilet.marker);
   const overlay = `<svg xmlns="http://www.w3.org/2000/svg" width="${options.viewport.width}" height="${options.viewport.height}">
     ${
       pathPoints.length === 0
@@ -197,6 +216,7 @@ export async function renderPrintMap(
         : polylineSvg(pathPoints, { color: "#ffffff", width: LINE_HALO_WIDTH }) +
           polylineSvg(pathPoints, { color: "#111111", width: LINE_WIDTH })
     }
+    ${toiletNames.join("")}
     ${toiletMarks.join("")}
     ${markSvg(endPoint, options.endMark ?? { kind: "place" })}
     ${markSvg(startPoint, options.startMark ?? { kind: "place" })}

@@ -18,12 +18,14 @@ function candidate(
   lat: number,
   lng: number,
   wheelchair: ToiletWheelchair = "yes",
+  name: string | null = null,
 ): PrintedToiletCandidate {
   return {
     element: { type: "node", id },
     lat,
     lng,
     wheelchair,
+    name,
   };
 }
 
@@ -70,6 +72,18 @@ describe("resolvePrintedToilets", () => {
     expect(result).toHaveLength(1);
     expect(result[0]?.accessible).toBe(false);
   });
+
+  it("トイレの名前を結果へ渡す", async () => {
+    const result = await resolvePrintedToilets([point], async () => [
+      candidate(5, 35.6905, 139.7505, "yes", "公衆トイレA"),
+      candidate(6, 35.6906, 139.7506, "no", null),
+    ]);
+
+    expect(result.map((toilet) => toilet.name)).toEqual([
+      "公衆トイレA",
+      null,
+    ]);
+  });
 });
 
 describe("印刷地図のトイレの文言", () => {
@@ -90,16 +104,72 @@ describe("印刷地図のトイレの文言", () => {
         element: { type: "node", id: 1 },
         position: [139.75, 35.69],
         accessible: true,
+        name: null,
       },
       {
         element: { type: "node", id: 2 },
         position: [139.751, 35.691],
         accessible: false,
+        name: null,
       },
     ]);
 
     expect(text).toContain("トイレが2件");
     expect(text).toContain("車いすで利用できるトイレが1件");
+  });
+
+  it("トイレの名前を読み上げ名に入れる", () => {
+    const text = describePrintedToilets([
+      {
+        element: { type: "node", id: 1 },
+        position: [139.75, 35.69],
+        accessible: true,
+        name: "公衆トイレA",
+      },
+      {
+        element: { type: "node", id: 2 },
+        position: [139.751, 35.691],
+        accessible: false,
+        name: null,
+      },
+    ]);
+
+    expect(text).toContain("公衆トイレA");
+    expect(text).not.toContain("null");
+  });
+
+  it("同じ名前を読み上げ名で繰り返さない", () => {
+    const text = describePrintedToilets([
+      {
+        element: { type: "node", id: 1 },
+        position: [139.75, 35.69],
+        accessible: true,
+        name: "公衆トイレA",
+      },
+      {
+        element: { type: "node", id: 2 },
+        position: [139.751, 35.691],
+        accessible: false,
+        name: "公衆トイレA",
+      },
+    ]);
+
+    expect(text?.match(/公衆トイレA/g)).toHaveLength(1);
+  });
+
+  it("名前の無いトイレには名前を付けない", () => {
+    const text = describePrintedToilets([
+      {
+        element: { type: "node", id: 1 },
+        position: [139.75, 35.69],
+        accessible: true,
+        name: null,
+      },
+    ]);
+
+    expect(text).toBe(
+      "この地図には、トイレが1件あり、そのうち車いすで利用できるトイレが1件あります。",
+    );
   });
 
   it("トイレが無ければ文言を付けない", () => {

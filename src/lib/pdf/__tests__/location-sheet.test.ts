@@ -15,6 +15,7 @@ import {
 import {
   altTexts,
   colourSpaces,
+  embeddedImages,
   imagePlacements,
   imageSizes,
   extractText,
@@ -39,6 +40,13 @@ import {
 } from "@/lib/transit/walk-network";
 import { testWalkEnvelope } from "@/lib/transit/test-support/walk-network-envelope";
 import type { TileSource } from "../map-image";
+import { MARKER_DIAMETER } from "../icons";
+import { mapViewport, projectToViewport } from "../map-projection";
+import {
+  PRINTED_TOILET_NAME_GAP,
+  layoutPrintedToiletName,
+  printedToiletLabelExtents,
+} from "../printed-toilet-labels";
 import {
   TOILET_LEGEND_TEXT,
   type PrintedToiletCandidate,
@@ -137,12 +145,14 @@ function toiletCandidate(
   lat: number,
   lng: number,
   wheelchair: ToiletWheelchair = "yes",
+  name: string | null = null,
 ): PrintedToiletCandidate {
   return {
     element: { type: "node", id },
     lat,
     lng,
     wheelchair,
+    name,
   };
 }
 
@@ -348,6 +358,26 @@ describeIfFonts("場所のアクセス紙面", () => {
     expect(colourSpaces(pdf)).toEqual(["DeviceGray"]);
   });
 
+  it("トイレの名前を描いても地図の画像を1チャンネルの階調で置く", async () => {
+    const pdf = await render(
+      {},
+      {
+        resolveToilets: async () => [
+          toiletCandidate(
+            1,
+            base.stop.lat,
+            base.stop.lon,
+            "yes",
+            "公衆トイレA",
+          ),
+        ],
+      },
+    );
+
+    expect(imageSizes(pdf)).toHaveLength(1);
+    expect(colourSpaces(pdf)).toEqual(["DeviceGray"]);
+  });
+
   it("地図の代替テキストに両地点の名前を入れる", async () => {
     const pdf = await render();
     const raw = pdf.toString("latin1");
@@ -457,7 +487,7 @@ describeIfFonts("紙面の地図のトイレ", () => {
     expect(alt).toContain("車いすで利用できるトイレが1件");
   });
 
-  it("トイレの名前を紙面に出さない", async () => {
+  it("トイレの名前を本文に出さず、読み上げ名に含める", async () => {
     const stop = point(0);
     const graph = buildWalkGraph({
       ...testWalkEnvelope(),
@@ -493,7 +523,84 @@ describeIfFonts("紙面の地図のトイレ", () => {
     );
 
     expect(altTexts(pdf)[0]).toContain("トイレが1件");
+    expect(altTexts(pdf)[0]).toContain("公衆トイレA");
     expect(bodyText(pdf)).not.toContain("公衆トイレA");
+  });
+
+  it("名前のあるトイレは名前の分も表示範囲に含める", async () => {
+    const far = { lat: 35.691394, lng: 139.7532 };
+    const name = "千代田区立スポーツセンター公衆トイレ";
+    const toiletPosition: [number, number] = [far.lng, far.lat];
+    const pdf = await render(
+      {},
+      {
+        resolveToilets: async (position) =>
+          position.lat === stopPoint.lat
+            ? [toiletCandidate(1, far.lat, far.lng, "yes", name)]
+            : [],
+      },
+    );
+    const [image] = embeddedImages(pdf);
+    expect(image).toBeDefined();
+    const mapInput = locationSheetMapInput(base);
+    const toilets = [{ position: toiletPosition, name }];
+    const viewport = mapViewport(
+      [
+        mapInput.start,
+        mapInput.end,
+        ...mapInput.path,
+        toiletPosition,
+      ],
+      { width: image!.width, height: image!.height },
+      { extents: printedToiletLabelExtents(toilets, sheetFonts!.bold) },
+    );
+    const center = projectToViewport(viewport, toiletPosition);
+    const layout = layoutPrintedToiletName(sheetFonts!.bold, name)!;
+    const labelLeft = center[0] - layout.width / 2;
+    const labelTop = center[1] + MARKER_DIAMETER / 2 + PRINTED_TOILET_NAME_GAP;
+    const labelRight = center[0] + layout.width / 2;
+    const labelBottom = labelTop + layout.height;
+
+    expect(labelLeft).toBeGreaterThanOrEqual(0);
+    expect(labelTop).toBeGreaterThanOrEqual(0);
+    expect(labelRight).toBeLessThanOrEqual(image!.width);
+    expect(labelBottom).toBeLessThanOrEqual(image!.height);
+    let dark = 0;
+    for (
+      let y = Math.floor(labelTop);
+      y < Math.ceil(labelBottom);
+      y += 1
+    ) {
+      for (
+        let x = Math.floor(labelLeft);
+        x < Math.ceil(labelRight);
+        x += 1
+      ) {
+        if (image!.data[y * image!.width + x] < 64) {
+          dark += 1;
+        }
+      }
+    }
+    expect(dark).toBeGreaterThan(0);
+  });
+
+  it("トイレの名前に字形の無い文字があればPDFを返さない", async () => {
+    await expect(
+      render(
+        {},
+        {
+          resolveToilets: async () => [
+            toiletCandidate(
+              1,
+              stopPoint.lat,
+              stopPoint.lng,
+              "yes",
+              "🧻",
+            ),
+          ],
+        },
+      ),
+    ).rejects.toThrow(/組版に使う書体が字形を持ちません/);
   });
 
   it("同じトイレを1件だけ描く", async () => {

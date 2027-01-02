@@ -11,6 +11,7 @@ import {
   colourSpaces,
   contentLines,
   contentRects,
+  embeddedImages,
   extractText,
   imagePlacements,
   imageSizes,
@@ -29,6 +30,13 @@ import {
 } from "../route-sheet";
 import type { GeneratePdfRequest } from "../request";
 import type { TileSource } from "../map-image";
+import { MARKER_DIAMETER } from "../icons";
+import { mapViewport, projectToViewport } from "../map-projection";
+import {
+  PRINTED_TOILET_NAME_GAP,
+  layoutPrintedToiletName,
+  printedToiletLabelExtents,
+} from "../printed-toilet-labels";
 import {
   TOILET_LEGEND_TEXT,
   type PrintedToiletCandidate,
@@ -153,12 +161,14 @@ function toiletCandidate(
   lat: number,
   lng: number,
   wheelchair: ToiletWheelchair = "yes",
+  name: string | null = null,
 ): PrintedToiletCandidate {
   return {
     element: { type: "node", id },
     lat,
     lng,
     wheelchair,
+    name,
   };
 }
 
@@ -1285,6 +1295,28 @@ describeIfFonts("紙面に置く画像", () => {
     expect(raw).not.toContain("/DeviceRGB");
     expect(raw).not.toContain("/DeviceCMYK");
   });
+
+  it("トイレの名前を描いても地図の画像を1チャンネルの階調で埋め込む", async () => {
+    const pdf = await render(base, {
+      resolveToilets: async (point) =>
+        point.lat === base.originLat
+          ? [
+              toiletCandidate(
+                1,
+                point.lat,
+                point.lng ?? 0,
+                "yes",
+                "公衆トイレA",
+              ),
+            ]
+          : [],
+    });
+    const raw = pdf.toString("latin1");
+
+    expect(raw).toContain("/ColorSpace /DeviceGray");
+    expect(raw).not.toContain("/DeviceRGB");
+    expect(raw).not.toContain("/DeviceCMYK");
+  });
 });
 
 describeIfFonts("地図の縦横比と版面", () => {
@@ -1543,6 +1575,94 @@ describeIfFonts("印刷地図のトイレ", () => {
 
     expect(altTexts(pdf)[0]).toContain("トイレが2件");
     expect(altTexts(pdf)[0]).toContain("車いすで利用できるトイレが1件");
+  });
+
+  it("地図の読み上げ名にトイレの名前を入れる", async () => {
+    const pdf = await render(base, {
+      resolveToilets: async (point) =>
+        point.lat === origin.lat
+          ? [
+              toiletCandidate(
+                1,
+                origin.lat,
+                origin.lng,
+                "yes",
+                "公衆トイレA",
+              ),
+            ]
+          : [],
+    });
+
+    expect(altTexts(pdf)[0]).toContain("公衆トイレA");
+    expect(altTexts(pdf)[0]).toContain("トイレが1件");
+  });
+
+  it("名前のあるトイレは名前の分も表示範囲に含める", async () => {
+    const shortRoute: GeneratePdfRequest = {
+      ...base,
+      originLat: 35.69408,
+      originLng: 139.75318,
+      destLat: undefined,
+      destLng: undefined,
+    };
+    const farLat = originStop.lat - 0.0027;
+    const name = "千代田区立スポーツセンター公衆トイレ";
+    const pdf = await render(shortRoute, {
+      resolveToilets: async (point) =>
+        point.lat === originStop.lat || point.lat === 35.69408
+          ? [toiletCandidate(1, farLat, originStop.lng, "yes", name)]
+          : [],
+    });
+    const [image] = embeddedImages(pdf);
+    expect(image).toBeDefined();
+    const start: [number, number] = [139.75318, 35.69408];
+    const end: [number, number] = [originStop.lng, originStop.lat];
+    const toiletPosition: [number, number] = [originStop.lng, farLat];
+    const toilets = [{ position: toiletPosition, name }];
+    const viewport = mapViewport(
+      [start, end, toiletPosition],
+      { width: image!.width, height: image!.height },
+      { extents: printedToiletLabelExtents(toilets, sheetFonts!.bold) },
+    );
+    const center = projectToViewport(viewport, toiletPosition);
+    const layout = layoutPrintedToiletName(sheetFonts!.bold, name)!;
+    const labelLeft = center[0] - layout.width / 2;
+    const labelTop = center[1] + MARKER_DIAMETER / 2 + PRINTED_TOILET_NAME_GAP;
+    const labelRight = center[0] + layout.width / 2;
+    const labelBottom = labelTop + layout.height;
+
+    expect(labelLeft).toBeGreaterThanOrEqual(0);
+    expect(labelTop).toBeGreaterThanOrEqual(0);
+    expect(labelRight).toBeLessThanOrEqual(image!.width);
+    expect(labelBottom).toBeLessThanOrEqual(image!.height);
+    let dark = 0;
+    for (
+      let y = Math.floor(labelTop);
+      y < Math.ceil(labelBottom);
+      y += 1
+    ) {
+      for (
+        let x = Math.floor(labelLeft);
+        x < Math.ceil(labelRight);
+        x += 1
+      ) {
+        if (image!.data[y * image!.width + x] < 64) {
+          dark += 1;
+        }
+      }
+    }
+    expect(dark).toBeGreaterThan(0);
+  });
+
+  it("トイレの名前に字形の無い文字があればPDFを返さない", async () => {
+    await expect(
+      render(base, {
+        resolveToilets: async (point) =>
+          point.lat === origin.lat
+            ? [toiletCandidate(1, origin.lat, origin.lng, "yes", "🧻")]
+            : [],
+      }),
+    ).rejects.toThrow(/組版に使う書体が字形を持ちません/);
   });
 
   it("トイレの解決が例外になってもPDFを返し、トイレと凡例を描かない", async () => {

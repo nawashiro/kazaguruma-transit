@@ -281,6 +281,10 @@ ruby {
   line-height: 2;
 }
 
+html:not([data-ruby="off"]) .route-result .walk-warning-row {
+  padding-top: 0.5rem;
+}
+
 .site-footer-link ruby {
   line-height: 1.5;
 }

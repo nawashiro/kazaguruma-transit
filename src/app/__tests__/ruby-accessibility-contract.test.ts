@@ -79,6 +79,19 @@ describe("ルビのアクセシビリティCSS契約", () => {
     const value = rule?.[1].match(/line-height:\s*([\d.]+)/)?.[1];
     expect(Number(value)).toBeLessThan(2.5);
   });
+
+  it("経路結果の警告行はルビが有効なときだけ上余白を取る", () => {
+    const rule = globalsCss.match(
+      /html:not\(\[data-ruby="off"\]\)\s+\.route-result\s+\.walk-warning-row\s*\{([^}]*)\}/,
+    );
+    const paddingTop = rule?.[1]?.match(/padding-top:\s*([^;]+)/);
+
+    expect(paddingTop?.[1]).toBeTruthy();
+    expect(paddingTop?.[1]).not.toMatch(/^0(?:\.0+)?(?:rem|em|px)?\s*$/);
+    expect(globalsCss).not.toMatch(
+      /(?:^|\n)\.route-result\s+\.walk-warning-row\s*\{[^}]*padding-top/,
+    );
+  });
 });
 
 describe("ルビ表示の切り替えのCSS契約", () => {

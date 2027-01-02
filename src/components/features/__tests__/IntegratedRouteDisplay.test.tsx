@@ -815,6 +815,36 @@ describe("IntegratedRouteDisplay", () => {
     expect(badgesWithBaseText(SLOPE_BADGE)).toHaveLength(0);
   });
 
+  it("徒歩の警告バッジを含む行だけにルビ用の余白クラスを付ける", () => {
+    render(
+      <IntegratedRouteDisplay
+        originStop={mockOriginStop}
+        destinationStop={mockDestinationStop}
+        routes={directRoutes}
+        type="direct"
+        {...coordinateProps}
+        originWalkMeters={537}
+        destinationWalkMeters={120}
+        originWalkHasSteps
+        originWalkHasSteepSlope
+      />,
+    );
+
+    const warningDistance = screen.getByText("537m").closest("p") as HTMLElement;
+    const plainDistance = screen.getByText("120m").closest("p") as HTMLElement;
+    const stepsLine = badgeWithText(STEPS_BADGE).closest("p") as HTMLElement;
+    const slopeLine = badgeWithText(SLOPE_BADGE).closest("p") as HTMLElement;
+    const walkLinks = screen.getAllByRole("link", { name: /徒歩で移動\(Googleマップ\)/ });
+
+    expect(warningDistance).toHaveClass("walk-warning-row");
+    expect(stepsLine).toHaveClass("walk-warning-row");
+    expect(slopeLine).toHaveClass("walk-warning-row");
+    expect(plainDistance).not.toHaveClass("walk-warning-row");
+    for (const link of walkLinks) {
+      expect(link).not.toHaveClass("walk-warning-row");
+    }
+  });
+
   it("遠さと階段と坂が同時に出る", () => {
     render(
       <IntegratedRouteDisplay

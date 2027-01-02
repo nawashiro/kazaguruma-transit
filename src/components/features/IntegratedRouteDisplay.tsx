@@ -155,22 +155,23 @@ function WalkLink({
   if (walkMeters === undefined && !containsSteps && !containsSteepSlope) {
     return <a href={href} target="_blank" rel="noopener noreferrer" className="link"><RubyText>徒歩で移動(Googleマップ)</RubyText></a>;
   }
+  const showWalkWarning = walkMeters !== undefined && hasWalkWarning(walkMeters);
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <a href={href} target="_blank" rel="noopener noreferrer" className="link"><RubyText>徒歩で移動(Googleマップ)</RubyText></a>
       {walkMeters !== undefined && (
-        <p className="flex flex-wrap items-center gap-2 text-base">
-          {hasWalkWarning(walkMeters) && <WalkWarning walkMeters={walkMeters} />}
+        <p className={`${showWalkWarning ? "walk-warning-row " : ""}flex flex-wrap items-center gap-2 text-base`}>
+          {showWalkWarning && <WalkWarning walkMeters={walkMeters} />}
           <WalkDistance walkMeters={walkMeters} />
         </p>
       )}
       {containsSteps && (
-        <p className="flex items-center gap-2 text-base">
+        <p className="walk-warning-row flex items-center gap-2 text-base">
           <StepsWarning containsSteps={containsSteps} />
         </p>
       )}
       {containsSteepSlope && (
-        <p className="flex items-center gap-2 text-base">
+        <p className="walk-warning-row flex items-center gap-2 text-base">
           <SlopeWarning containsSteepSlope={containsSteepSlope} />
         </p>
       )}
